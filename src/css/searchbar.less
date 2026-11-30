@@ -51,6 +51,20 @@
     }
   }
 
+  .navbar .searchbar-expandable {
+    background-color: var(--f7-navbar-bg-color);
+  }
+
+  .navbar.with-searchbar-expandable-enabled,
+  .navbar.with-searchbar-expandable-enabled-no-transition {
+    .left,
+    .title,
+    .right {
+      opacity: 0;
+      pointer-events: none;
+    }
+  }
+
   
 
   .searchbar-inner:after {

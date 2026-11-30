@@ -19,7 +19,7 @@
         expandable
         custom-search
         disable-button-text=""
-        placeholder="Поиск в разделе"
+        placeholder="Поиск по списку"
         v-model:value="searchQuery"
       >
         <template #input-wrap-end>
