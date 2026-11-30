@@ -1,5 +1,11 @@
 <template>
+  <ValaamArticlePage
+    v-if="isValaamArticle"
+    :element-id="config.rawId"
+    :initial-title="config.initialTitle"
+  />
   <TextReaderPage
+    v-else
     :item-id="config.itemId"
     :initial-title="config.initialTitle"
     :book-path="bookPath"
@@ -15,9 +21,10 @@
 import { computed } from "vue";
 import type { Router } from "framework7/types";
 import TextReaderPage from "@/components/TextReaderPage.vue";
+import ValaamArticlePage from "@/components/prayers/ValaamArticlePage.vue";
 import type { ReaderTextDocument } from "@/components/textReader";
 import { resolvePrayerTextReaderConfig } from "@/components/prayers/prayerTextConfig";
-import { usePrayersStore } from "@/stores/prayers";
+import { ABOUT_APP_ELEMENT_ID, usePrayersStore } from "@/stores/prayers";
 
 const { elementId, sectionId, f7router } = defineProps<{
   elementId?: string;
@@ -29,6 +36,13 @@ const prayersStore = usePrayersStore();
 
 const config = computed(() =>
   resolvePrayerTextReaderConfig({ elementId, sectionId }, prayersStore)
+);
+
+const isValaamArticle = computed(
+  () =>
+    !config.value.isSection &&
+    (config.value.rawId === ABOUT_APP_ELEMENT_ID ||
+      prayersStore.isValaamArticle(config.value.rawId))
 );
 
 const bookPath = computed(() => prayersStore.getBookPath(config.value.rawId));

@@ -3,7 +3,7 @@
     <f7-page :page-content="false">
       <f7-page-content class="page-left-panel">
         <f7-list class="list-panel">
-          <f7-list-item title="О МОНАСТЫРЕ" link="#">
+          <f7-list-item title="О МОНАСТЫРЕ" link="/prayers/1736" view="current" panel-close>
             <template #media>
               <SvgIcon icon="about" :color="iconColor" />
             </template>
@@ -28,7 +28,7 @@
               <SvgIcon icon="settings" :color="iconColor" />
             </template>
           </f7-list-item>
-          <f7-list-item title="О ПРИЛОЖЕНИИ" link="/about/" view="current" panel-close>
+          <f7-list-item title="О ПРИЛОЖЕНИИ" link="/prayers/text/71195" view="current" panel-close>
             <template #media>
               <SvgIcon icon="info" :color="iconColor" />
             </template>

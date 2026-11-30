@@ -7,7 +7,13 @@ import {
   prayersIndexStorage,
   sectionsStorage,
 } from "@/services/storage";
-import { BIBLE_SECTION_ID, BOOKS_SECTION_ID, usePrayersStore } from "@/stores/prayers";
+import {
+  ABOUT_APP_ELEMENT_ID,
+  BIBLE_SECTION_ID,
+  BOOKS_SECTION_ID,
+  VALAAM_SECTION_ID,
+  usePrayersStore,
+} from "@/stores/prayers";
 import { prayerDetail, prayerElement, prayerSection, prayerText } from "@/test/helpers";
 
 vi.mock("@/services/storage", () => ({
@@ -299,5 +305,27 @@ describe("usePrayersStore", () => {
     expect(store.getBookPath(102)).toEqual([]);
     // Составная книга (сама book_root) не дублирует собственное название в подзаголовке
     expect(store.getBookPath(914)).toEqual([]);
+  });
+
+  it("в разделе 1736 скрывает элемент 71195 и распознаёт статьи раздела через isValaamArticle", async () => {
+    vi.mocked(sectionsStorage!.getAll).mockResolvedValue([
+      { ...prayerSection(VALAAM_SECTION_ID, null), name: "Валаам" },
+      { ...prayerSection(1858, VALAAM_SECTION_ID), name: "О монастыре" },
+      { ...prayerSection(842, null), name: "Молитвослов" },
+    ]);
+    vi.mocked(prayersIndexStorage!.getAll).mockResolvedValue([
+      { ...prayerElement(ABOUT_APP_ELEMENT_ID, [VALAAM_SECTION_ID]), name: "О приложении" },
+      { ...prayerElement(65480, [1858]), name: "Святыни" },
+      { ...prayerElement(500, [842]), name: "Молитвы утренние" },
+    ]);
+
+    const store = usePrayersStore();
+    await store.initStore();
+
+    const valaamItems = store.getItemsBySection(VALAAM_SECTION_ID);
+    expect(valaamItems.map((item) => item.id)).toEqual([1858]);
+    expect(store.isValaamArticle(ABOUT_APP_ELEMENT_ID)).toBe(true);
+    expect(store.isValaamArticle(65480)).toBe(true);
+    expect(store.isValaamArticle(500)).toBe(false);
   });
 });

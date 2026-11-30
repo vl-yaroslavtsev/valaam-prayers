@@ -36,6 +36,9 @@ export interface PrayerTextApiResponse {
   name: string;
   parent: number | null;
   text: string;
+  picture?: string | null;
+  picture_2x?: string | null;
+  picture_3x?: string | null;
   text_cs: string;
   text_cs_cf: string;
   text_ru: string;

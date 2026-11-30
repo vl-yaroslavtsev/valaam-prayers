@@ -31,6 +31,8 @@ export interface PrayerText extends PrayerTextApiResponse {
 export const BIBLE_SECTION_ID = 1078;
 const MOLITVOSLOV_SECTION_ID = 842;
 export const BOOKS_SECTION_ID = 1983;
+export const VALAAM_SECTION_ID = 1736;
+export const ABOUT_APP_ELEMENT_ID = 71195;
 
 const LANGUAGE_ORDER: Language[] = ["cs", "cs-cf", "ru"];
 
@@ -488,6 +490,7 @@ export const usePrayersStore = defineStore("prayers", () => {
 
     const isMolitvoslov = sectionId === MOLITVOSLOV_SECTION_ID;
     const isBooks = sectionId === BOOKS_SECTION_ID;
+    const isValaam = sectionId === VALAAM_SECTION_ID;
 
     items = sections.value.filter((s) => {
       // В полном молитвослове Библию не выводим.
@@ -499,7 +502,12 @@ export const usePrayersStore = defineStore("prayers", () => {
     });
 
     items = items.concat(
-      elements.value.filter(({ parents }) => {
+      elements.value.filter(({ id, parents }) => {
+        // В разделе «О монастыре» (1736) элемент «О приложении» (71195) скрыт:
+        // на него ведёт отдельный пункт левого меню.
+        if (isValaam && id === ABOUT_APP_ELEMENT_ID) {
+          return false;
+        }
         return parents.includes(sectionId);
       })
     );
@@ -549,6 +557,10 @@ export const usePrayersStore = defineStore("prayers", () => {
     }
 
     return [];
+  };
+
+  const isValaamArticle = (itemId: number) => {
+    return isItemInSection(itemId, VALAAM_SECTION_ID);
   };
 
   const isBible = (itemId: number) => {
@@ -652,6 +664,7 @@ export const usePrayersStore = defineStore("prayers", () => {
     getBookPath,
     isSection,
     isItemInSection,
+    isValaamArticle,
     isBible,
     isBook,
     getFavoriteType,

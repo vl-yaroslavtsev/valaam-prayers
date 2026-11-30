@@ -1,7 +1,6 @@
 import type { Router } from "framework7/types";
 
 import HomePage from "../pages/home.vue";
-import AboutPage from "../pages/about.vue";
 import FormPage from "../pages/form.vue";
 import PrayersPage from "../pages/prayers.vue";
 import PrayersTextPage from "../pages/prayersText.vue";
@@ -23,10 +22,6 @@ const routes: Router.RouteParameters[] = [
   {
     path: "/",
     component: HomePage,
-  },
-  {
-    path: "/about/",
-    component: AboutPage,
   },
   {
     path: "/form/",
