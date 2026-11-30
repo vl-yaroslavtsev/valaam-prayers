@@ -9,7 +9,13 @@
     </div>
     <div class="search-card__meta">
       <span class="search-card__type">{{ item.type_name }}</span>
-      <span v-if="pathLabel" class="search-card__path">{{ pathLabel }}</span>
+      <span v-if="pathSegments.length" class="search-card__path">
+        <span
+          v-for="(segment, index) in pathSegments"
+          :key="index"
+          class="search-card__path-segment"
+        >{{ segment }}</span>
+      </span>
     </div>
     <div v-if="item.text" class="search-card__text" v-html="item.text"></div>
   </a>
@@ -28,7 +34,7 @@ const { item } = defineProps<{
 
 const { isDarkMode } = useTheme();
 
-const pathLabel = computed(() => formatSearchPath(item.path));
+const pathSegments = computed(() => formatSearchPath(item.path));
 </script>
 
 <style scoped lang="less">
@@ -97,9 +103,19 @@ const pathLabel = computed(() => formatSearchPath(item.path));
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
-  // pre, а не nowrap: иначе ведущий пробел разделителя " * " у flex-элемента схлопывается
-  white-space: pre;
+  white-space: nowrap;
   color: var(--search-card-meta);
+}
+
+.search-card__path-segment::before {
+  content: "";
+  display: inline-block;
+  width: 5px;
+  height: 5px;
+  margin: 0 7.5px;
+  border-radius: 50%;
+  background-color: currentColor;
+  vertical-align: middle;
 }
 
 .search-card__text {

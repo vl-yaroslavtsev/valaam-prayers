@@ -275,4 +275,29 @@ describe("usePrayersStore", () => {
     expect(store.isBook(3003)).toBe(false);
     expect(store.getFavoriteType(3003)).toBe("prayers");
   });
+
+  it("getBookPath возвращает цепочку от book_root = true до родителя элемента и пустой массив вне книги", async () => {
+    vi.mocked(sectionsStorage!.getAll).mockResolvedValue([
+      { ...prayerSection(842, null), name: "Молитвослов" },
+      { ...prayerSection(937, 842), name: "Богослужебные книги" },
+      { ...prayerSection(947, 937), name: "Служебник", book_root: true },
+      { ...prayerSection(948, 947), name: "Божественная литургия" },
+      { ...prayerSection(843, 842), name: "Молитвы утренние и вечерние" },
+      { ...prayerSection(914, 842), name: "Псалтирь", book_root: true, compose: true },
+    ]);
+    vi.mocked(prayersIndexStorage!.getAll).mockResolvedValue([
+      { ...prayerElement(100, [948]), name: "Литургия свт. Иоанна Златоуста" },
+      { ...prayerElement(101, [947]), name: "Последование вечерни" },
+      { ...prayerElement(102, [843]), name: "Молитвы утренние" },
+    ]);
+
+    const store = usePrayersStore();
+    await store.initStore();
+
+    expect(store.getBookPath(100)).toEqual(["Служебник", "Божественная литургия"]);
+    expect(store.getBookPath(101)).toEqual(["Служебник"]);
+    expect(store.getBookPath(102)).toEqual([]);
+    // Составная книга (сама book_root) не дублирует собственное название в подзаголовке
+    expect(store.getBookPath(914)).toEqual([]);
+  });
 });

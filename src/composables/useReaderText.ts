@@ -19,6 +19,14 @@ const escapeHtml = (value: string): string =>
     .replace(/"/g, "&quot;")
     .replace(/'/g, "&#39;");
 
+const renderBookPathSubtitle = (bookPath?: readonly string[]): string => {
+  if (!bookPath?.length) return "";
+  const items = bookPath
+    .map((segment) => `<span class="subtitle-item">${escapeHtml(segment)}</span>`)
+    .join("");
+  return `<div class="subtitle">${items}</div>\n\n`;
+};
+
 /**
  * Подготавливает HTML текста документа для читалки и извлекает сноски.
  */
@@ -37,6 +45,11 @@ export function buildReaderText(
     html = html.replace(/^(\s*)<h2([^>]*)>/i, "$1<h1$2>").replace(/<\/h2>/i, "</h1>");
   } else {
     html = `<h1>${escapeHtml(title)}</h1>\n\n${html}`;
+  }
+
+  const subtitle = renderBookPathSubtitle(doc.bookPath);
+  if (subtitle) {
+    html = `${subtitle}${html}`;
   }
 
   return { html, footnotes: prepared.footnotes };

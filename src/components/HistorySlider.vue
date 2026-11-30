@@ -40,7 +40,16 @@
     >
       <f7-link :href="item.url">
         <div class="slide-main">
-          <div class="slide-header">{{ item.name }}</div>
+          <div class="slide-heading">
+            <div v-if="item.bookPath?.length" class="slide-path">
+              <span
+                v-for="(segment, index) in item.bookPath"
+                :key="index"
+                class="slide-path-segment"
+              >{{ segment }}</span>
+            </div>
+            <div class="slide-header">{{ item.name }}</div>
+          </div>
           <div class="slide-info">
             Страница {{ Math.ceil(item.progress * item.pages) || 1 }} из
               {{ item.pages }}
@@ -62,6 +71,7 @@ interface HistoryItem {
   id: string;
   name: string;
   url: string;
+  bookPath?: string[];
   progress: number;
   pages: number;
   lastReadAt: Date;
@@ -99,7 +109,7 @@ watch(
 swiper-slide {
   box-sizing: border-box;
   width: 240px;
-  height: 150px;
+  height: 164px;
   margin-top: 20px;
   margin-bottom: 30px;
   border-radius: 10px;
@@ -140,7 +150,33 @@ swiper-slide {
   flex-direction: column;
   width: 100%;
   overflow: hidden;
-  gap: 12px;
+  gap: 8px;
+}
+
+.slide-heading {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  width: 100%;
+  overflow: hidden;
+}
+
+.slide-path {
+  font-size: 14px;
+  line-height: 17px;
+  color: var(--history-swiper-info-text-color);
+  .text-ellipsis();
+}
+
+.slide-path-segment:not(:first-child)::before {
+  content: "";
+  display: inline-block;
+  width: 5px;
+  height: 5px;
+  margin: 0 7.5px;
+  border-radius: 50%;
+  background-color: currentColor;
+  vertical-align: middle;
 }
 
 .text-ellipsis() {

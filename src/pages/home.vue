@@ -442,8 +442,10 @@ const isHistoryLoading = computed(
 );
 
 const lastReadings = computed(() =>
-  buildLastReadingItems(historyStore.getRecentItems(10), (id) =>
-    prayersStore.getItemById(id)
+  buildLastReadingItems(
+    historyStore.getRecentItems(10),
+    (id) => prayersStore.getItemById(id),
+    (id) => prayersStore.getBookPath(id)
   )
 );
 
@@ -451,6 +453,7 @@ const homeDataLookups = {
   getPrayerById: (id: number) => prayersStore.getItemById(id),
   getPrayerLanguages: (item: { name: string; url: string }) =>
     prayersStore.getItemLanguages(item as PrayerElement | PrayerSection),
+  getPrayerBookPath: (id: number) => prayersStore.getBookPath(id),
   getSaintById: (id: number) => saintsStore.getSaintById(id),
   getHistoryItem: (id: string) => historyStore.getItem(id),
 };

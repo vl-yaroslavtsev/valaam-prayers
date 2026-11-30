@@ -520,6 +520,37 @@ export const usePrayersStore = defineStore("prayers", () => {
     return items;
   };
 
+  const sectionsById = computed(
+    () => new Map(sections.value.map((section) => [section.id, section]))
+  );
+
+  /**
+   * Возвращает цепочку названий разделов от ближайшего предка с `book_root = true`
+   * до непосредственного родителя элемента (не включая сам элемент).
+   * Если элемент не входит в раздел с `book_root = true`, возвращает пустой массив.
+   */
+  const getBookPath = (itemId: number): string[] => {
+    const item = getItemById(itemId);
+    if (!item || item.parent == null) return [];
+
+    const chain: string[] = [];
+    const visited = new Set<number>();
+    let id: number | null = item.parent;
+
+    while (id != null && !visited.has(id)) {
+      visited.add(id);
+      const section = sectionsById.value.get(id);
+      if (!section) break;
+      chain.push(section.name);
+      if (section.book_root) {
+        return chain.reverse();
+      }
+      id = section.parent;
+    }
+
+    return [];
+  };
+
   const isBible = (itemId: number) => {
     return isItemInSection(itemId, BIBLE_SECTION_ID);
   };
@@ -618,6 +649,7 @@ export const usePrayersStore = defineStore("prayers", () => {
     getItemsBySection,
     getItemLanguages,
     getItemById,
+    getBookPath,
     isSection,
     isItemInSection,
     isBible,

@@ -2,17 +2,17 @@ import { describe, expect, it } from "vitest";
 import { formatSearchPath } from "./formatSearchPath";
 
 describe("formatSearchPath", () => {
-  it("пустой путь — пустая строка", () => {
-    expect(formatSearchPath([])).toBe("");
+  it("пустой путь — пустой массив", () => {
+    expect(formatSearchPath([])).toEqual([]);
   });
 
   it("один и два сегмента показывает целиком", () => {
-    expect(formatSearchPath(["Евангелие"])).toBe(" * Евангелие");
-    expect(formatSearchPath(["Евангелие", "От Марка"])).toBe(" * Евангелие * От Марка");
+    expect(formatSearchPath(["Евангелие"])).toEqual(["Евангелие"]);
+    expect(formatSearchPath(["Евангелие", "От Марка"])).toEqual(["Евангелие", "От Марка"]);
   });
 
   it("больше двух сегментов: первый, «…» и последний", () => {
-    expect(formatSearchPath(["Минеи", "Сентябрь", "В 8-й день"])).toBe(" * Минеи * … * В 8-й день");
-    expect(formatSearchPath(["А", "Б", "В", "Г"])).toBe(" * А * … * Г");
+    expect(formatSearchPath(["Минеи", "Сентябрь", "В 8-й день"])).toEqual(["Минеи", "…", "В 8-й день"]);
+    expect(formatSearchPath(["А", "Б", "В", "Г"])).toEqual(["А", "…", "Г"]);
   });
 });

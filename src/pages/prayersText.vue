@@ -2,6 +2,7 @@
   <TextReaderPage
     :item-id="config.itemId"
     :initial-title="config.initialTitle"
+    :book-path="bookPath"
     :item-url="config.itemUrl"
     :load="load"
     :favorite="config.favorite"
@@ -30,6 +31,8 @@ const config = computed(() =>
   resolvePrayerTextReaderConfig({ elementId, sectionId }, prayersStore)
 );
 
+const bookPath = computed(() => prayersStore.getBookPath(config.value.rawId));
+
 const load = async (): Promise<ReaderTextDocument> => {
   const { rawId, isSection, initialTitle } = config.value;
   const prayerText = isSection
@@ -38,6 +41,7 @@ const load = async (): Promise<ReaderTextDocument> => {
   return {
     ...prayerText,
     title: prayerText.name || initialTitle,
+    bookPath: bookPath.value,
   };
 };
 </script>

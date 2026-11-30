@@ -43,6 +43,51 @@
     transition-duration: 300ms;
   }
 
+  .has-book-path {
+    .item-title {
+      display: block;
+      -webkit-line-clamp: unset;
+      line-clamp: unset;
+      max-height: none;
+    }
+
+    .item-header {
+      margin-bottom: 3px;
+      font-size: 14px;
+      line-height: 17px;
+      font-weight: 400;
+      text-transform: none;
+      letter-spacing: normal;
+      color: var(--content-color-black-60);
+      white-space: normal;
+      display: -webkit-box;
+      -webkit-box-orient: vertical;
+      -webkit-line-clamp: 2;
+      line-clamp: 2;
+      overflow: hidden;
+    }
+
+    .item-title-text {
+      display: -webkit-box;
+      -webkit-box-orient: vertical;
+      -webkit-line-clamp: 2;
+      line-clamp: 2;
+      max-height: calc(var(--f7-list-item-title-line-height) * 2);
+      overflow: hidden;
+    }
+  }
+
+  .item-book-path-segment:not(:first-child)::before {
+    content: "";
+    display: inline-block;
+    width: 5px;
+    height: 5px;
+    margin: 0 7.5px;
+    border-radius: 50%;
+    background-color: currentColor;
+    vertical-align: middle;
+  }
+
   .has-progress .item-inner {
     padding-bottom: 40px;
 
@@ -140,6 +185,10 @@
     .list.prayers {
       --f7-list-item-title-text-color: var(--content-color-baige-90);
       //Или var(--content-color-white-100); 
+
+      .has-book-path .item-header {
+        color: var(--content-color-baige-60);
+      }
     
 
       .swipeout-actions-right {

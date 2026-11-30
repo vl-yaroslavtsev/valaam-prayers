@@ -7,6 +7,8 @@ export interface ReaderTextDocument {
   title?: string;
   /** Заголовок для сохранения в Избранное (если отличается от заголовка в читалке) */
   favoriteTitle?: string;
+  /** Цепочка разделов от корня книги (book_root = true) до текущего элемента */
+  bookPath?: string[];
   text?: string;
   text_cs?: string;
   text_cs_cf?: string;

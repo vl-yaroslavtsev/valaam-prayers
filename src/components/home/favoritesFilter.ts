@@ -80,6 +80,7 @@ export function canFavoriteResetProgress(type: FavoriteType): boolean {
 export interface HomeDataLookups {
   getPrayerById(id: number): { name: string; url: string } | undefined;
   getPrayerLanguages(item: { name: string; url: string }): Language[];
+  getPrayerBookPath?(id: number): string[];
   getSaintById(id: number): { name: string } | undefined;
   getHistoryItem(id: string): ReadingHistoryItem | undefined;
 }
@@ -88,6 +89,7 @@ export interface HydratedFavoriteItem extends FavoritesItem {
   name: string;
   url: string;
   lang: Language[];
+  bookPath?: string[];
   canResetProgress: boolean;
   progress?: number;
   pages?: number;
@@ -103,14 +105,19 @@ export function hydrateFavoriteItem(
   let name = "";
   let url = "";
   let lang: Language[] = [];
+  let bookPath: string[] | undefined;
 
   if (f.type === "books" || f.type === "prayers" || f.type === "bible") {
     const rawId = parsePrayerItemKey(f.id);
     const item = rawId != null ? lookups.getPrayerById(rawId) : undefined;
-    if (item) {
+    if (item && rawId != null) {
       name = item.name;
       url = item.url;
       lang = lookups.getPrayerLanguages(item);
+      const path = lookups.getPrayerBookPath?.(rawId);
+      if (path && path.length > 0) {
+        bookPath = path;
+      }
     }
   } else if (f.type === "saints") {
     const saintId = parseSaintKey(f.id);
@@ -135,28 +142,36 @@ export function hydrateFavoriteItem(
     name,
     url,
     lang,
+    bookPath,
   };
 }
 
 export interface HydratedHistoryItem extends ReadingHistoryItem {
   name: string;
   url: string;
+  bookPath?: string[];
 }
 
 export function buildLastReadingItems(
   items: readonly ReadingHistoryItem[],
-  getPrayerById: (id: number) => { name: string; url: string } | undefined
+  getPrayerById: (id: number) => { name: string; url: string } | undefined,
+  getPrayerBookPath?: (id: number) => string[]
 ): HydratedHistoryItem[] {
   return items.map((r) => {
     let name = "";
     let url = "";
+    let bookPath: string[] | undefined;
 
     if (r.type === "prayers" || r.type === "books") {
       const rawId = parsePrayerItemKey(r.id);
       const item = rawId != null ? getPrayerById(rawId) : undefined;
-      if (item) {
+      if (item && rawId != null) {
         name = item.name;
         url = item.url;
+        const path = getPrayerBookPath?.(rawId);
+        if (path && path.length > 0) {
+          bookPath = path;
+        }
       }
     } else {
       name = r.title ?? "";
@@ -167,6 +182,7 @@ export function buildLastReadingItems(
       ...r,
       name,
       url,
+      bookPath,
     };
   });
 }

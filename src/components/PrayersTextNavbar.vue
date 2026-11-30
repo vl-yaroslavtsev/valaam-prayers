@@ -7,6 +7,8 @@
     :class="{
       'navbar-hidden-statusbar': isHidden,
       'navbar-transitioning': animateVisibility !== false,
+      'has-book-path': !!bookPath?.length,
+      'has-subtitle': subtitle.length > 0,
     }">
     <f7-nav-left :back-link="true"></f7-nav-left>
     <f7-nav-title sliding></f7-nav-title>
@@ -42,10 +44,19 @@
         <SvgIcon icon="more-vertical" :color="navIconColor" :size="24" />
       </f7-link>
     </f7-nav-right>
-    <f7-nav-title-large>{{ title }}
-      <div class="subtitle-large" :class="{ 'lang-cs': currentLanguage === 'cs' }">
+    <f7-nav-title-large>
+      <div v-if="bookPath?.length" class="book-path-large">
+        <span
+          v-for="(item, index) in bookPath"
+          :key="index"
+          class="book-path-large-item"
+        >{{ item }}</span>
+      </div>
+      <div class="title-large-main">{{ title }}</div>
+      <div v-if="subtitle.length" class="subtitle-large" :class="{ 'lang-cs': currentLanguage === 'cs' }">
         <div class="subtitle-large-item"
-          v-for="item in subtitle">
+          v-for="(item, index) in subtitle"
+          :key="index">
           {{ item }}
         </div>
       </div>
@@ -103,6 +114,7 @@ export interface NavbarFavoriteConfig {
 
 interface Props {
   title: string;
+  bookPath?: string[];
   subtitle: string[];
   itemId: string;
   itemUrl: string;
@@ -278,6 +290,39 @@ defineExpose({
   --f7-range-bar-border-radius: 2px;
   --f7-range-knob-width: 16px;
   --f7-range-knob-height: 24px;
+
+  &.has-book-path.has-subtitle {
+    --f7-navbar-large-title-height: 96px;
+  }
+}
+
+.title-large-main {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.book-path-large {
+  font-family: var(--font-family);
+  font-size: 14px;
+  line-height: 18px;
+  font-weight: 400;
+  color: var(--f7-navbar-subtitle-text-color);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  margin-bottom: 2px;
+}
+
+.book-path-large-item:not(:first-child)::before {
+  content: "";
+  display: inline-block;
+  width: 5px;
+  height: 5px;
+  margin: 0 7.5px;
+  border-radius: 50%;
+  background-color: var(--f7-navbar-subtitle-text-color);
+  vertical-align: middle;
 }
 
 .navbar-hidden-with-brightness {

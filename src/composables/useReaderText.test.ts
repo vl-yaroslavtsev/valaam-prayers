@@ -33,6 +33,24 @@ describe("buildReaderText", () => {
 
     expect(res.html).toBe('  <h1 class="lead">Заголовок</h1><p>Текст</p>');
   });
+
+  it("добавляет подзаголовок с путём книги над h1 и экранирует сегменты", () => {
+    const res = buildReaderText(
+      {
+        lang: ["ru"],
+        text_ru: "<p>Текст</p>",
+        bookPath: ["Октоих, гласы 1-4", "Глас 1 <тест>"],
+      },
+      "ru",
+      "На велицей вечерни"
+    );
+
+    expect(res.html).toBe(
+      '<div class="subtitle"><span class="subtitle-item">Октоих, гласы 1-4</span>' +
+        '<span class="subtitle-item">Глас 1 &lt;тест&gt;</span></div>\n\n' +
+        "<h1>На велицей вечерни</h1>\n\n<p>Текст</p>"
+    );
+  });
 });
 
 describe("useReaderText", () => {

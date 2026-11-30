@@ -18,14 +18,30 @@
       :key="isLoading ? 'loading' : 'loaded'"
       @before-leave="onBeforeLeave">
       <f7-list-item 
-        :class="{ 'has-progress': !!item.progress, 'skeleton-text skeleton-effect-wave': isLoading }"
+        :class="{
+          'has-progress': !!item.progress,
+          'has-book-path': !isLoading && !!item.bookPath?.length,
+          'skeleton-text skeleton-effect-wave': isLoading,
+        }"
         swipeout 
         v-for="item in localItems" 
         :key="item.id" 
-        :title="item.name"
+        :title="!isLoading && item.bookPath?.length ? undefined : item.name"
         :link="isSortableMode || tutorialItemId != null ? 'javascript:void(0)' : item.url" 
         :data-id="item.id" 
         @contextmenu="handleContextMenu">
+        <template v-if="!isLoading && item.bookPath?.length" #header>
+          <span class="item-book-path">
+            <span
+              v-for="(segment, index) in item.bookPath"
+              :key="index"
+              class="item-book-path-segment"
+            >{{ segment }}</span>
+          </span>
+        </template>
+        <template v-if="!isLoading && item.bookPath?.length" #title>
+          <span class="item-title-text">{{ item.name }}</span>
+        </template>
         <template #root-start>
           <f7-link class="delete-handler" @click="deleteItem(item)">
             <SvgIcon icon="delete" color="primary-accent-50" />
@@ -86,6 +102,7 @@ interface FavoriteListItem {
   name: string;
   url: string;
   lang?: Language[];
+  bookPath?: string[];
   progress?: number;
   pages?: number;
   canResetProgress?: boolean;
@@ -123,7 +140,7 @@ const emit = defineEmits<{
 
 const { isDarkMode } = useTheme();
 
-const skeletonItems = Array(5).fill(null).map((_, index) => ({
+const skeletonItems: FavoriteListItem[] = Array(5).fill(null).map((_, index) => ({
   id: `skeleton-${index}`,
   name: "________________________________",
   url: "javascript:void(0)",

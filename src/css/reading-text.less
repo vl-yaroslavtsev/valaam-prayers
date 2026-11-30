@@ -192,6 +192,28 @@ html.reading-compact-padding {
     text-underline-offset: 0.15em;
   }
 
+  .subtitle {
+    font-family: var(--font-family);
+    font-size: var(--mobile-main-text-regular-b3);
+    line-height: var(--mobile-main-text-regular-b3-line-height);
+    font-weight: 400;
+    text-align: center;
+    hyphens: none;
+    color: var(--reading-text-subtitle-color);
+    margin: 0 0 16px 0;
+  }
+
+  .subtitle-item:not(:first-child)::before {
+    content: "";
+    display: inline-block;
+    width: 5px;
+    height: 5px;
+    margin: 0 7.5px;
+    border-radius: 50%;
+    background-color: var(--reading-text-subtitle-color);
+    vertical-align: middle;
+  }
+
   &.prayer-text {
 
     &.lang-cs {
@@ -208,14 +230,6 @@ html.reading-compact-padding {
       h6 {
         font-weight: 400;
       }
-    }
-
-    .subtitle {
-      font-size: var(--mobile-main-text-regular-b3);
-      line-height: var(--mobile-main-text-regular-b3-line-height);
-      text-align: center;
-      color: var(--reading-text-subtitle-color);
-      margin-bottom: 10px;
     }
 
     h1,

@@ -158,17 +158,19 @@ describe("hydrateFavoriteItem", () => {
     getPrayerById: (id) =>
       id === 1641 ? { name: "Апостол", url: "/prayers/1641" } : undefined,
     getPrayerLanguages: () => ["cs", "ru"],
+    getPrayerBookPath: (id) => (id === 1641 ? ["Служебник", "Литургия"] : []),
     getSaintById: (id) => (id === 83820 ? { name: "Свт. Николай" } : undefined),
     getHistoryItem: (id) => historyMap.get(id),
   };
 
-  it("гидратирует Библию из prayersStore с языками и прогрессом", () => {
+  it("гидратирует Библию из prayersStore с языками, путём книги и прогрессом", () => {
     const result = hydrateFavoriteItem(fav("prayer:1641", "bible", 0), lookups);
 
     expect(result).toMatchObject({
       name: "Апостол",
       url: "/prayers/1641",
       lang: ["cs", "ru"],
+      bookPath: ["Служебник", "Литургия"],
       canResetProgress: true,
       progress: 0.4,
       pages: 20,
@@ -255,17 +257,20 @@ describe("buildLastReadingItems", () => {
       },
     ];
 
-    const result = buildLastReadingItems(items, (id) =>
-      id === 47166 ? { name: "Молитвы утренние", url: "/prayers/text/47166" } : undefined
+    const result = buildLastReadingItems(
+      items,
+      (id) => (id === 47166 ? { name: "Молитвы утренние", url: "/prayers/text/47166" } : undefined),
+      (id) => (id === 47166 ? ["Служебник"] : [])
     );
 
-    expect(result.map((r) => ({ id: r.id, name: r.name, url: r.url }))).toEqual([
-      { id: "prayer:47166", name: "Молитвы утренние", url: "/prayers/text/47166" },
-      { id: "saint-life:83820", name: "Свт. Николай", url: "/saints/83820/life" },
+    expect(result.map((r) => ({ id: r.id, name: r.name, url: r.url, bookPath: r.bookPath }))).toEqual([
+      { id: "prayer:47166", name: "Молитвы утренние", url: "/prayers/text/47166", bookPath: ["Служебник"] },
+      { id: "saint-life:83820", name: "Свт. Николай", url: "/saints/83820/life", bookPath: undefined },
       {
         id: "day:20261013:instructions",
         name: "Богослужебные указания, 13 октября 2026",
         url: "/days/20261013/text/instructions",
+        bookPath: undefined,
       },
     ]);
   });

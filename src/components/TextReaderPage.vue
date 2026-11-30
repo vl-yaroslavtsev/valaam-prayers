@@ -9,6 +9,7 @@
     <PrayersTextNavbar
       ref="navbar"
       :title="title"
+      :book-path="resolvedBookPath"
       :subtitle="subtitle"
       :item-id="props.itemId"
       :item-url="props.itemUrl"
@@ -195,6 +196,7 @@ const props = withDefaults(
   defineProps<{
     itemId: string;
     initialTitle?: string;
+    bookPath?: string[];
     itemUrl?: string;
     load: () => Promise<ReaderTextDocument>;
     /** null — кнопка Избранного скрыта (например, житие святого) */
@@ -205,6 +207,7 @@ const props = withDefaults(
   }>(),
   {
     initialTitle: "",
+    bookPath: () => [],
     itemUrl: "",
     favorite: null,
     history: null,
@@ -285,6 +288,8 @@ const {
   initialTitle: props.initialTitle,
   load: props.load,
 });
+
+const resolvedBookPath = computed(() => data.value?.bookPath ?? props.bookPath);
 
 const navbarFavorite = computed<NavbarFavoriteConfig | null>(() => {
   if (!props.favorite) return null;
