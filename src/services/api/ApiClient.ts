@@ -47,12 +47,13 @@ export class ApiClient {
   /**
    * Выполняет GET запрос и возвращает содержимое data из обёртки API
    */
-  async get<T>(endpoint: string): Promise<T> {
+  async get<T>(endpoint: string, signal?: AbortSignal): Promise<T> {
     const url = this.createUrl(endpoint);
     const result = await fetchJson<ApiResponse<T>>(url, {
       timeout: this.timeout,
       retries: this.retries,
       retryDelay: this.retryDelay,
+      signal,
     });
     return this.unwrap(result.data);
   }

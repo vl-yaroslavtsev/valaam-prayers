@@ -1,4 +1,4 @@
-import { computed, ref, shallowRef } from "vue";
+import { computed, getCurrentScope, onScopeDispose, ref, shallowRef, watch } from "vue";
 import { searchApi, SearchServerError } from "@/services/api/SearchApi";
 import type { SearchData, SearchItem } from "@/services/api/SearchApi";
 import { isOnline } from "@/services/download/network";
@@ -7,6 +7,10 @@ import type { LocalSearchEntry } from "@/services/search/localSearch";
 
 /** Макс. размер ответа сервера в канале ограничен, начинаем с 10. */
 export const SEARCH_PAGE_SIZE = 10;
+/** Пауза после последнего ввода перед автопоиском (мс). */
+export const SEARCH_DEBOUNCE_MS = 550;
+/** Минимальная длина запроса для автопоиска; короче — только по Enter или кнопке поиска. */
+export const SEARCH_MIN_AUTO_LENGTH = 3;
 
 export type SearchState = "idle" | "loading" | "done" | "error";
 
@@ -31,10 +35,33 @@ export function useSearch(getLocalIndex: () => readonly LocalSearchEntry[]) {
   const page = ref(1);
   // Токен запроса: устаревшие ответы (пользователь успел отправить другой запрос) отбрасываются.
   let requestId = 0;
+  let abortController: AbortController | null = null;
+  let debounceTimer: ReturnType<typeof setTimeout> | null = null;
 
   /** Текст в поле отличается от того, по которому показаны результаты. */
   const isDirty = computed(() => query.value.trim() !== submittedQuery.value);
   const hasMore = computed(() => state.value === "done" && page.value * SEARCH_PAGE_SIZE < total.value);
+
+  const clearDebounce = () => {
+    if (debounceTimer !== null) {
+      clearTimeout(debounceTimer);
+      debounceTimer = null;
+    }
+  };
+
+  const abortRequest = () => {
+    abortController?.abort();
+    abortController = null;
+  };
+
+  const cancelPending = () => {
+    clearDebounce();
+    abortRequest();
+  };
+
+  if (getCurrentScope()) {
+    onScopeDispose(cancelPending);
+  }
 
   const reset = () => {
     state.value = "idle";
@@ -45,11 +72,15 @@ export function useSearch(getLocalIndex: () => readonly LocalSearchEntry[]) {
     page.value = 1;
   };
 
-  const loadFirstPage = async (q: string): Promise<{ data: SearchData; from: "server" | "local" }> => {
+  const loadFirstPage = async (
+    q: string,
+    signal: AbortSignal,
+  ): Promise<{ data: SearchData; from: "server" | "local" }> => {
     if (isOnline()) {
       try {
-        return { data: await searchApi.search(q, 1, SEARCH_PAGE_SIZE), from: "server" };
+        return { data: await searchApi.search(q, 1, SEARCH_PAGE_SIZE, signal), from: "server" };
       } catch (err) {
+        if (signal.aborted) throw err;
         if (err instanceof SearchServerError) throw err;
         // Сеть недоступна (таймаут, обрыв, HTTP-ошибка) — ищем локально.
       }
@@ -58,26 +89,56 @@ export function useSearch(getLocalIndex: () => readonly LocalSearchEntry[]) {
   };
 
   const run = async (q: string) => {
+    cancelPending();
     const id = ++requestId;
     submittedQuery.value = q;
-    reset();
 
-    if (!q) return;
+    if (!q) {
+      reset();
+      return;
+    }
 
+    const controller = new AbortController();
+    abortController = controller;
+    page.value = 1;
+    isLoadingMore.value = false;
+    loadMoreFailed.value = false;
     state.value = "loading";
+
     try {
-      const { data, from } = await loadFirstPage(q);
+      const { data, from } = await loadFirstPage(q, controller.signal);
       if (id !== requestId) return;
       source.value = from;
       items.value = data.items;
       total.value = data.total;
       state.value = "done";
     } catch (err) {
-      if (id !== requestId) return;
+      if (id !== requestId || controller.signal.aborted) return;
       console.warn("Search failed:", err);
+      reset();
       state.value = "error";
     }
   };
+
+  watch(query, (value) => {
+    clearDebounce();
+    const trimmed = value.trim();
+
+    if (!trimmed) {
+      abortRequest();
+      requestId++;
+      submittedQuery.value = "";
+      reset();
+      return;
+    }
+
+    if (trimmed.length < SEARCH_MIN_AUTO_LENGTH || trimmed === submittedQuery.value) return;
+
+    debounceTimer = setTimeout(() => {
+      debounceTimer = null;
+      void run(trimmed);
+    }, SEARCH_DEBOUNCE_MS);
+  });
 
   /** Отправить текущий запрос (лупа или Enter). */
   const submit = () => run(query.value.trim());
@@ -86,6 +147,7 @@ export function useSearch(getLocalIndex: () => readonly LocalSearchEntry[]) {
   const retry = () => run(submittedQuery.value);
 
   const clear = () => {
+    cancelPending();
     requestId++;
     query.value = "";
     submittedQuery.value = "";
@@ -97,6 +159,7 @@ export function useSearch(getLocalIndex: () => readonly LocalSearchEntry[]) {
     if (!hasMore.value || isLoadingMore.value || (loadMoreFailed.value && !force)) return;
 
     const id = requestId;
+    const signal = abortController?.signal;
     const nextPage = page.value + 1;
     isLoadingMore.value = true;
     loadMoreFailed.value = false;
@@ -104,13 +167,13 @@ export function useSearch(getLocalIndex: () => readonly LocalSearchEntry[]) {
       const data =
         source.value === "local"
           ? searchLocal(getLocalIndex(), submittedQuery.value, nextPage, SEARCH_PAGE_SIZE)
-          : await searchApi.search(submittedQuery.value, nextPage, SEARCH_PAGE_SIZE);
+          : await searchApi.search(submittedQuery.value, nextPage, SEARCH_PAGE_SIZE, signal);
       if (id !== requestId) return;
       items.value = [...items.value, ...data.items];
       total.value = data.total;
       page.value = nextPage;
     } catch (err) {
-      if (id !== requestId) return;
+      if (id !== requestId || signal?.aborted) return;
       console.warn("Search load more failed:", err);
       loadMoreFailed.value = true;
     } finally {

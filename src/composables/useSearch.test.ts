@@ -1,9 +1,10 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { nextTick } from "vue";
 import { SearchServerError, searchApi } from "@/services/api/SearchApi";
 import type { SearchItem } from "@/services/api/SearchApi";
 import { isOnline } from "@/services/download/network";
 import { buildLocalSearchIndex } from "@/services/search/localSearch";
-import { SEARCH_PAGE_SIZE, useSearch } from "@/composables/useSearch";
+import { SEARCH_DEBOUNCE_MS, SEARCH_PAGE_SIZE, useSearch } from "@/composables/useSearch";
 
 vi.mock("@/services/api/SearchApi", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/services/api/SearchApi")>();
@@ -32,7 +33,12 @@ const setup = () => useSearch(() => localIndex);
 
 describe("useSearch", () => {
   beforeEach(() => {
+    vi.useFakeTimers();
     vi.mocked(isOnline).mockReturnValue(true);
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
   });
 
   it("пустой запрос не уходит на сервер", async () => {
@@ -52,7 +58,7 @@ describe("useSearch", () => {
 
     await search.submit();
 
-    expect(searchApi.search).toHaveBeenCalledWith("Иоанн", 1, SEARCH_PAGE_SIZE);
+    expect(searchApi.search).toHaveBeenCalledWith("Иоанн", 1, SEARCH_PAGE_SIZE, expect.any(AbortSignal));
     expect(search.state.value).toBe("done");
     expect(search.source.value).toBe("server");
     expect(search.items.value).toHaveLength(1);
@@ -119,7 +125,7 @@ describe("useSearch", () => {
 
     await search.loadMore();
 
-    expect(searchApi.search).toHaveBeenLastCalledWith("иоанн", 2, SEARCH_PAGE_SIZE);
+    expect(searchApi.search).toHaveBeenLastCalledWith("иоанн", 2, SEARCH_PAGE_SIZE, expect.any(AbortSignal));
     expect(search.items.value.map((i) => i.id)).toEqual([1, 2]);
     expect(search.hasMore.value).toBe(false);
   });
@@ -171,6 +177,129 @@ describe("useSearch", () => {
     search.clear();
 
     expect(search.query.value).toBe("");
+    expect(search.state.value).toBe("idle");
+    expect(search.items.value).toEqual([]);
+  });
+
+  it("автопоиск запускается после паузы для запроса от 3 символов", async () => {
+    vi.mocked(searchApi.search).mockResolvedValue({ total: 1, items: [serverItem(1)] });
+    const search = setup();
+
+    search.query.value = "мол";
+    await nextTick();
+    vi.advanceTimersByTime(SEARCH_DEBOUNCE_MS - 1);
+    expect(searchApi.search).not.toHaveBeenCalled();
+
+    search.query.value = "молитва";
+    await nextTick();
+    vi.advanceTimersByTime(SEARCH_DEBOUNCE_MS - 1);
+    expect(searchApi.search).not.toHaveBeenCalled();
+
+    await vi.advanceTimersByTimeAsync(1);
+    expect(searchApi.search).toHaveBeenCalledTimes(1);
+    expect(searchApi.search).toHaveBeenCalledWith("молитва", 1, SEARCH_PAGE_SIZE, expect.any(AbortSignal));
+    expect(search.state.value).toBe("done");
+    expect(search.items.value.map((i) => i.id)).toEqual([1]);
+  });
+
+  it("короткий запрос (< 3 символов) не уходит автоматически, но работает по submit", async () => {
+    vi.mocked(searchApi.search).mockResolvedValue({ total: 1, items: [serverItem(1)] });
+    const search = setup();
+
+    search.query.value = "ум";
+    await nextTick();
+    await vi.advanceTimersByTimeAsync(SEARCH_DEBOUNCE_MS * 2);
+    expect(searchApi.search).not.toHaveBeenCalled();
+
+    await search.submit();
+    expect(searchApi.search).toHaveBeenCalledTimes(1);
+    expect(searchApi.search).toHaveBeenCalledWith("ум", 1, SEARCH_PAGE_SIZE, expect.any(AbortSignal));
+  });
+
+  it("явный submit отменяет отложенный автопоиск и не шлёт дубль", async () => {
+    vi.mocked(searchApi.search).mockResolvedValue({ total: 1, items: [serverItem(1)] });
+    const search = setup();
+
+    search.query.value = "молитва";
+    await nextTick();
+    await search.submit();
+    await vi.advanceTimersByTimeAsync(SEARCH_DEBOUNCE_MS * 2);
+
+    expect(searchApi.search).toHaveBeenCalledTimes(1);
+  });
+
+  it("новый запрос прерывает предыдущий AbortSignal и не проваливается в локальный поиск", async () => {
+    const signals: AbortSignal[] = [];
+    vi.mocked(searchApi.search)
+      .mockImplementationOnce(
+        (_q, _p, _ps, signal) =>
+          new Promise((_, reject) => {
+            if (signal) {
+              signals.push(signal);
+              signal.addEventListener("abort", () => reject(new DOMException("Aborted", "AbortError")));
+            }
+          }),
+      )
+      .mockImplementationOnce(async (_q, _p, _ps, signal) => {
+        if (signal) signals.push(signal);
+        return { total: 1, items: [serverItem(2)] };
+      });
+    const search = setup();
+
+    search.query.value = "иоанн";
+    const first = search.submit();
+    search.query.value = "иоанна";
+    await search.submit();
+    await first;
+
+    expect(signals[0].aborted).toBe(true);
+    expect(signals[1].aborted).toBe(false);
+    expect(search.source.value).toBe("server");
+    expect(search.items.value.map((i) => i.id)).toEqual([2]);
+  });
+
+  it("при уточнении запроса предыдущие результаты сохраняются до прихода ответа", async () => {
+    let resolveSecond!: (value: { total: number; items: SearchItem[] }) => void;
+    vi.mocked(searchApi.search)
+      .mockResolvedValueOnce({ total: 1, items: [serverItem(1)] })
+      .mockReturnValueOnce(new Promise((resolve) => (resolveSecond = resolve)));
+    const search = setup();
+
+    search.query.value = "моли";
+    await search.submit();
+    expect(search.items.value.map((i) => i.id)).toEqual([1]);
+
+    search.query.value = "молитва";
+    const second = search.submit();
+    expect(search.state.value).toBe("loading");
+    expect(search.items.value.map((i) => i.id)).toEqual([1]);
+
+    resolveSecond({ total: 1, items: [serverItem(2)] });
+    await second;
+    expect(search.state.value).toBe("done");
+    expect(search.items.value.map((i) => i.id)).toEqual([2]);
+  });
+
+  it("ручное стирание текста возвращает экран в idle и отменяет запрос", async () => {
+    let capturedSignal: AbortSignal | undefined;
+    vi.mocked(searchApi.search).mockImplementationOnce(
+      (_q, _p, _ps, signal) =>
+        new Promise((_, reject) => {
+          capturedSignal = signal;
+          signal?.addEventListener("abort", () => reject(new DOMException("Aborted", "AbortError")));
+        }),
+    );
+    const search = setup();
+
+    search.query.value = "иоанн";
+    await nextTick();
+    const pending = search.submit();
+
+    search.query.value = "";
+    await nextTick();
+    await pending;
+
+    expect(capturedSignal?.aborted).toBe(true);
     expect(search.state.value).toBe("idle");
     expect(search.items.value).toEqual([]);
   });

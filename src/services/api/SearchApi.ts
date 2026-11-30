@@ -52,13 +52,13 @@ class SearchApi extends ApiClient {
    * Поиск по молитвам, святым и календарю (`GET /search`).
    * Страницы нумеруются с 1, `total` — общее число найденных.
    */
-  async search(query: string, page: number, pageSize: number): Promise<SearchData> {
+  async search(query: string, page: number, pageSize: number, signal?: AbortSignal): Promise<SearchData> {
     const params = new URLSearchParams({
       q: query,
       page: String(page),
       page_size: String(pageSize),
     });
-    return this.get<SearchData>(`/search?${params.toString()}`);
+    return this.get<SearchData>(`/search?${params.toString()}`, signal);
   }
 }
 

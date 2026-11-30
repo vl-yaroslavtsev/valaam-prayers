@@ -8,7 +8,7 @@
     @infinite="loadMore()"
     @page:afterin="onPageAfterIn"
   >
-    <f7-navbar class="search-navbar">
+    <f7-navbar>
       <div :class="['search-field', { 'is-filled': hasText, 'has-submit': showSubmit }]">
         <f7-searchbar
           ref="searchbarRef"
@@ -22,15 +22,15 @@
           @submit="onSubmit"
         >
           <template #input-wrap-start>
-            <SvgIcon v-if="!hasText" class="search-field__lead" icon="search" :size="24" color="baige-60" />
+            <SvgIcon v-if="!hasText" class="search-field__lead" icon="search" :size="24" :color="secondaryIconColor" />
           </template>
           <template #input-wrap-end>
             <div class="search-field__actions">
               <button type="button" class="search-field__button" aria-label="Очистить" @click="onClear">
-                <SvgIcon icon="cancel" :size="18" color="baige-60" />
+                <SvgIcon icon="cancel" :size="18" :color="secondaryIconColor" />
               </button>
               <button v-if="showSubmit" type="submit" class="search-field__button" aria-label="Найти">
-                <SvgIcon icon="search" :size="24" color="baige-90" />
+                <SvgIcon icon="search" :size="24" :color="primaryIconColor" />
               </button>
             </div>
           </template>
@@ -38,7 +38,7 @@
       </div>
     </f7-navbar>
 
-    <div v-if="state === 'loading'" class="search-state">
+    <div v-if="state === 'loading' && items.length === 0" class="search-state">
       <f7-preloader />
     </div>
 
@@ -47,7 +47,7 @@
       <f7-button small outline @click="retry">Повторить</f7-button>
     </div>
 
-    <template v-else-if="state === 'done'">
+    <template v-else-if="state === 'done' || (state === 'loading' && items.length > 0)">
       <p v-if="source === 'local'" class="search-notice">
         Нет связи с сервером, поиск только по названиям.
         <a href="#" @click.prevent="retry">Повторить</a>
@@ -57,7 +57,11 @@
         <p>Ничего не найдено</p>
       </div>
 
-      <div v-else class="search-results">
+      <div
+        v-else
+        :class="['search-results', { 'is-refreshing': state === 'loading' }]"
+        @touchmove.passive="blurInput"
+      >
         <SearchResultCard v-for="item in items" :key="`${item.type}-${item.id}-${item.href}`" :item="item" />
       </div>
 
@@ -79,6 +83,7 @@ import type { Router } from "framework7/types";
 import SvgIcon from "@/components/SvgIcon.vue";
 import SearchResultCard from "@/components/search/SearchResultCard.vue";
 import { useSearch } from "@/composables/useSearch";
+import { useTheme } from "@/composables/useTheme";
 import { buildLocalSearchIndex } from "@/services/search/localSearch";
 import { usePrayersStore } from "@/stores/prayers";
 import { useSaintsStore } from "@/stores/saints";
@@ -86,6 +91,10 @@ import { useSaintsStore } from "@/stores/saints";
 const { f7router } = defineProps<{
   f7router: Router.Router;
 }>();
+
+const { isDarkMode } = useTheme();
+const secondaryIconColor = computed(() => (isDarkMode.value ? "baige-60" : "black-60"));
+const primaryIconColor = computed(() => (isDarkMode.value ? "baige-90" : "black-primary"));
 
 const prayersStore = usePrayersStore();
 const saintsStore = useSaintsStore();
@@ -113,6 +122,10 @@ const focusInput = () => {
   input?.focus({ preventScroll: true });
 };
 
+const blurInput = () => {
+  (document.activeElement as HTMLElement | null)?.blur();
+};
+
 // Клавиатуру открываем только на пустом экране: при возврате к результатам она не нужна
 const onPageAfterIn = () => {
   if (state.value === "idle" && !hasText.value) focusInput();
@@ -120,8 +133,10 @@ const onPageAfterIn = () => {
 
 const onSubmit = (event: Event) => {
   event.preventDefault();
-  (document.activeElement as HTMLElement | null)?.blur();
-  void submit();
+  blurInput();
+  if (isDirty.value || state.value === "error") {
+    void submit();
+  }
 };
 
 // Крестик очищает поле; на пустом поле закрывает экран поиска
@@ -142,22 +157,17 @@ const onClear = async () => {
   --f7-navbar-height: 76px;
 }
 
-// Панель поиска в макете тёмная в обеих темах
-.search-navbar {
-  --f7-navbar-bg-color: var(--content-color-black-primary);
-  --f7-navbar-bg-color-rgb: 31, 27, 26;
-  --f7-navbar-border-color: var(--content-color-baige-10);
-}
-
 .search-field {
-  --search-border-color: var(--content-color-baige-30);
+  --search-border-default: var(--content-color-black-20);
+  --search-border-filled: var(--content-color-black-primary);
+  --search-border-color: var(--search-border-default);
 
   flex: 1;
   min-width: 0;
   padding: 0 10px;
 
   &.is-filled {
-    --search-border-color: var(--content-color-baige-90);
+    --search-border-color: var(--search-border-filled);
   }
 
   &:focus-within {
@@ -170,7 +180,6 @@ const onClear = async () => {
     --f7-searchbar-input-border-radius: 10px;
     --f7-searchbar-inline-input-border-radius: 10px;
     --f7-searchbar-input-bg-color: transparent;
-    --f7-searchbar-input-text-color: var(--content-color-baige-90);
     --f7-searchbar-inline-input-height: 60px;
     --f7-searchbar-input-height: 60px;
     --f7-searchbar-inline-input-padding-horizontal: 15px;
@@ -190,7 +199,8 @@ const onClear = async () => {
     --f7-searchbar-input-extra-padding-right: 81px;
   }
 
-  :deep(.searchbar-icon) {
+  :deep(.searchbar-icon),
+  :deep(.searchbar-inner:after) {
     display: none;
   }
 }
@@ -229,6 +239,12 @@ const onClear = async () => {
   flex-direction: column;
   gap: 16px;
   padding: 20px 0 40px;
+  transition: opacity 150ms ease;
+
+  &.is-refreshing {
+    opacity: 0.5;
+    pointer-events: none;
+  }
 }
 
 .search-state,
@@ -256,6 +272,11 @@ const onClear = async () => {
   a {
     color: var(--brand-color-primary-accent-50);
   }
+}
+
+:global(.dark .search-field) {
+  --search-border-default: var(--content-color-baige-30);
+  --search-border-filled: var(--content-color-baige-90);
 }
 
 :global(.dark .search-state),

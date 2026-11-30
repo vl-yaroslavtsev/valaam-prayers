@@ -17,6 +17,8 @@ export interface FetchJsonOptions {
   body?: any;
   /** Кэширование запроса (по умолчанию 'default') */
   cache?: RequestCache;
+  /** Внешний сигнал для отмены запроса */
+  signal?: AbortSignal;
 }
 
 /**
@@ -50,7 +52,8 @@ export async function fetchJson<T = any>(
     headers = {},
     method = 'GET',
     body,
-    cache = 'default'
+    cache = 'default',
+    signal
   } = options;
 
   // Настройка заголовков по умолчанию
@@ -71,11 +74,19 @@ export async function fetchJson<T = any>(
   let lastError: Error | undefined;
 
   for (let attempt = 0; attempt <= retries; attempt++) {
-    try {
-      // Создаем контроллер для отмены запроса по таймауту
-      const controller = new AbortController();
-      const timeoutId = setTimeout(() => controller.abort(), timeout);
+    // Создаем контроллер для отмены запроса по таймауту или внешнему signal
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), timeout);
+    const onExternalAbort = () => controller.abort();
+    if (signal) {
+      if (signal.aborted) {
+        controller.abort();
+      } else {
+        signal.addEventListener('abort', onExternalAbort);
+      }
+    }
 
+    try {
       const response = await fetch(url, {
         method,
         headers: defaultHeaders,
@@ -83,9 +94,6 @@ export async function fetchJson<T = any>(
         cache,
         signal: controller.signal
       });
-
-      clearTimeout(timeoutId);
-
 
       if (response.status === 404) {
         throw new Error('Not found');
@@ -110,8 +118,12 @@ export async function fetchJson<T = any>(
       };
 
     } catch (error) {
+      if (signal?.aborted) {
+        throw error;
+      }
+
       lastError = error instanceof Error ? error : new Error(String(error));
-      
+
       console.warn(`Fetch attempt ${attempt + 1} failed:`, lastError.message);
 
       // Если это последняя попытка, выбрасываем ошибку
@@ -122,6 +134,11 @@ export async function fetchJson<T = any>(
       // Ждем перед следующей попыткой
       if (retryDelay > 0) {
         await new Promise(resolve => setTimeout(resolve, retryDelay));
+      }
+    } finally {
+      clearTimeout(timeoutId);
+      if (signal) {
+        signal.removeEventListener('abort', onExternalAbort);
       }
     }
   }

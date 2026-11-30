@@ -37,4 +37,24 @@ describe("SearchApi", () => {
 
     expect(error).toBeInstanceOf(TypeError);
   });
+
+  it("переданный AbortSignal прерывает запрос fetch", async () => {
+    let fetchSignal: AbortSignal | undefined;
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockImplementation((_url: string, init?: RequestInit) => {
+        fetchSignal = init?.signal ?? undefined;
+        return new Promise((_, reject) => {
+          fetchSignal?.addEventListener("abort", () => reject(new DOMException("Aborted", "AbortError")));
+        });
+      }),
+    );
+
+    const controller = new AbortController();
+    const pending = searchApi.search("q", 1, 10, controller.signal);
+    controller.abort();
+
+    await expect(pending).rejects.toMatchObject({ name: "AbortError" });
+    expect(fetchSignal?.aborted).toBe(true);
+  });
 });
