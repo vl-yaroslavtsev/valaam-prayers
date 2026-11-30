@@ -29,6 +29,9 @@
         </template>
       </f7-searchbar>
     </f7-navbar>
+    <f7-block v-if="description" class="section-description">
+      {{ description }}
+    </f7-block>
     <PrayersList
       :isLoading="isLoading"
       :prayers="prayers"
@@ -72,7 +75,13 @@ const prayersStore = usePrayersStore();
 const historyStore = useReadingHistoryStore();
 const isLoading = computed(() => prayersStore.isLoading);
 
-const title = computed(() => prayersStore.getItemById(sectionId)?.name);
+const section = computed(() => prayersStore.getItemById(sectionId));
+const title = computed(() => section.value?.name);
+const description = computed(() =>
+  section.value && "description" in section.value
+    ? section.value.description?.trim() || ""
+    : ""
+);
 
 const prayers = computed(() =>
   prayersStore.getItemsBySection(sectionId).map((p) => {
@@ -114,4 +123,14 @@ const searchQuery = ref("");
 
 </script>
 <style scoped lang="less">
+.section-description {
+  margin: 12px 0 0;
+  font-size: var(--mobile-main-text-regular-b3);
+  line-height: var(--mobile-main-text-regular-b3-line-height);
+  color: var(--content-color-black-60);
+}
+
+:global(.dark) .section-description {
+  color: var(--content-color-baige-60);
+}
 </style>

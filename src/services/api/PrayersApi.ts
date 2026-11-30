@@ -17,6 +17,7 @@ export interface PrayerApiElement {
 export interface PrayerApiSection {
   id: number;
   name: string;
+  description?: string | null;
   parent: number | null;
   sort: number;
   book_root: boolean;
