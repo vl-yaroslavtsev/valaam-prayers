@@ -12,9 +12,7 @@ import DayPage from "../pages/day.vue";
 import SaintPage from "../pages/saint.vue";
 import SearchPage from "../pages/search.vue";
 import RitesPage from "../pages/rites.vue";
-import RitesTestPage from "../pages/rites-test.vue";
 import SettingsPage from "../pages/settings.vue";
-import SettingsTestPage from "../pages/settingsTest.vue";
 import SettingsOfflinePage from "../pages/settingsOffline.vue";
 import SettingsReadingPage from "../pages/settingsReading.vue";
 import RemindersPage from "../pages/reminders.vue";
@@ -113,22 +111,8 @@ const routes: Router.RouteParameters[] = [
     },
   },
   {
-    path: "/rites/test/",
-    component: RitesTestPage,
-    options: {
-      transition: "fade-slide",
-    },
-  },
-  {
     path: "/settings/",
     component: SettingsPage,
-    options: {
-      transition: "fade-slide",
-    },
-  },
-  {
-    path: "/settings-test/",
-    component: SettingsTestPage,
     options: {
       transition: "fade-slide",
     },
