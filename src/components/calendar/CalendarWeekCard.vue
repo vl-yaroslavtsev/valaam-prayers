@@ -4,7 +4,10 @@
       'week-card',
       `is-${tint.background}`,
       tint.outline && `is-outline-${tint.outline}`,
-      { 'is-sunday': isSunday },
+      {
+        'is-festive-date': isFestiveDate && !isEaster,
+        'is-major-feast': isMajorFeast && !isEaster,
+      },
     ]"
     role="link"
     tabindex="0"
@@ -39,7 +42,12 @@ import { useTheme } from "@/composables/useTheme";
 import SvgIcon from "@/components/SvgIcon.vue";
 import type { CalendarDayApiElement } from "@/services/api/DaysApi";
 import { FASTING_ICONS, getDayHeader, parseDayCode } from "./dayFormat";
-import { buildWeekSaintsHtml, buildWeekTitleHtml, type WeekCardStyle } from "./weekCard";
+import {
+  buildWeekSaintsHtml,
+  buildWeekTitleHtml,
+  isMajorFeastStyle,
+  type WeekCardStyle,
+} from "./weekCard";
 
 const { day, tint } = defineProps<{
   day: CalendarDayApiElement;
@@ -52,6 +60,9 @@ const { isDarkMode } = useTheme();
 
 const header = computed(() => getDayHeader(day.code));
 const isSunday = computed(() => parseDayCode(day.code).getDay() === 0);
+const isEaster = computed(() => tint.background === "easter");
+const isMajorFeast = computed(() => isMajorFeastStyle(tint));
+const isFestiveDate = computed(() => isSunday.value || isMajorFeast.value);
 
 const fastingIcon = computed(() => FASTING_ICONS[day.fasting.rules.monastic?.code ?? "none"]);
 const fastingText = computed(() => day.fasting.rules.monastic?.title ?? day.fasting.title);
@@ -59,8 +70,12 @@ const fastingText = computed(() => day.fasting.rules.monastic?.title ?? day.fast
 const titleHtml = computed(() => buildWeekTitleHtml(day));
 const saintsHtml = computed(() => buildWeekSaintsHtml(day));
 
-const mutedColor = computed(() => (isDarkMode.value ? "baige-60" : "black-60"));
-const arrowColor = computed(() => (isDarkMode.value ? "baige-40" : "black-40"));
+const mutedColor = computed(() =>
+  isEaster.value ? "baige-90" : isDarkMode.value ? "baige-60" : "black-60"
+);
+const arrowColor = computed(() =>
+  isEaster.value ? "baige-90" : isDarkMode.value ? "baige-40" : "black-40"
+);
 </script>
 
 <style scoped lang="less">
@@ -70,6 +85,7 @@ const arrowColor = computed(() => (isDarkMode.value ? "baige-40" : "black-40"));
   --week-card-faint: var(--content-color-black-40);
   --week-card-muted: var(--content-color-black-60);
   --week-card-accent: var(--brand-color-primary-accent-50);
+  --week-card-feast: var(--week-card-accent);
   --week-card-outline: transparent;
 
   --f7-card-margin-horizontal: 0;
@@ -91,32 +107,41 @@ const arrowColor = computed(() => (isDarkMode.value ? "baige-40" : "black-40"));
   }
 
   &.is-holiday {
-    --f7-card-bg-color: rgba(235, 87, 87, 0.3);
+    --f7-card-bg-color: var(--calendar-holiday);
+  }
+
+  &.is-great {
+    --f7-card-bg-color: var(--calendar-great);
   }
 
   &.is-week {
     --f7-card-bg-color: rgba(244, 230, 199, 0.8);
   }
 
-  &.is-valaam {
-    --f7-card-bg-color: rgba(193, 221, 188, 0.6);
+  &.is-easter {
+    --f7-card-bg-color: var(--calendar-easter);
+    --week-card-text: var(--content-color-white-100);
+    --week-card-date: var(--content-color-white-100);
+    --week-card-faint: rgba(255, 255, 255, 0.72);
+    --week-card-muted: rgba(255, 255, 255, 0.88);
+    --week-card-accent: #fff2c6;
+    --week-card-feast: var(--content-color-white-100);
   }
 
-  // Поминовение усопших: белая карточка в чёрном контуре
-  &.is-none.is-outline-memorial {
-    --f7-card-bg-color: var(--content-color-white-100);
+  &.is-outline-valaam {
+    --week-card-outline: var(--calendar-outline-valaam);
   }
 
   &.is-outline-memorial {
     --week-card-outline: var(--content-color-black-primary);
   }
 
-  &.is-outline-great {
-    --week-card-outline: var(--calendar-outline-great);
+  &.is-festive-date {
+    --week-card-date: var(--calendar-red);
   }
 
-  &.is-sunday {
-    --week-card-date: var(--red-r-100);
+  &.is-major-feast {
+    --week-card-feast: var(--calendar-red);
   }
 }
 
@@ -126,6 +151,7 @@ const arrowColor = computed(() => (isDarkMode.value ? "baige-40" : "black-40"));
   --week-card-faint: var(--content-color-baige-40);
   --week-card-muted: var(--content-color-baige-60);
   --week-card-accent: var(--brand-color-primary-accent-70);
+  --week-card-feast: var(--week-card-accent);
 
   --f7-card-bg-color: var(--content-color-baige-10);
 
@@ -137,25 +163,34 @@ const arrowColor = computed(() => (isDarkMode.value ? "baige-40" : "black-40"));
     --f7-card-bg-color: rgba(235, 87, 87, 0.2);
   }
 
+  &.is-great {
+    --f7-card-bg-color: var(--calendar-great);
+  }
+
   &.is-week {
     --f7-card-bg-color: rgba(244, 221, 171, 0.2);
   }
 
-  &.is-valaam {
-    --f7-card-bg-color: rgba(146, 221, 133, 0.2);
-  }
-
-  &.is-none.is-outline-memorial {
-    --f7-card-bg-color: transparent;
+  &.is-easter {
+    --f7-card-bg-color: var(--calendar-easter);
+    --week-card-text: var(--content-color-white-100);
+    --week-card-date: var(--content-color-white-100);
+    --week-card-faint: rgba(255, 255, 255, 0.72);
+    --week-card-muted: rgba(255, 255, 255, 0.88);
+    --week-card-accent: #fff2c6;
+    --week-card-feast: var(--content-color-white-100);
   }
 
   &.is-outline-memorial {
     --week-card-outline: var(--content-color-white-100);
   }
 
-  // В тёмной теме воскресенье не красное
-  &.is-sunday {
-    --week-card-date: var(--content-color-white-100);
+  &.is-festive-date {
+    --week-card-date: var(--calendar-red);
+  }
+
+  &.is-major-feast {
+    --week-card-feast: var(--calendar-red);
   }
 }
 
@@ -245,12 +280,13 @@ const arrowColor = computed(() => (isDarkMode.value ? "baige-40" : "black-40"));
   }
 
   // Двунадесятый праздник (<strong><em>): жирный, крупный, не курсив - как в режиме дня
-  :deep(strong em) {
+  :deep(strong em),
+  :deep(strong em a) {
     font-size: var(--mobile-main-text-bold-b1);
     font-weight: 700;
     font-style: normal;
     line-height: var(--mobile-main-text-bold-b1-line-height);
-    color: var(--week-card-accent);
+    color: var(--week-card-feast);
   }
 }
 </style>

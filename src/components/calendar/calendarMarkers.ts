@@ -11,9 +11,22 @@
  * праздник в середине поста остаётся на непрерывной плашке.
  */
 
-export type DayBackground = "easter" | "holiday" | "valaam" | "week" | "fast";
-export type DayOutline = "great" | "memorial";
+export type DayBackground = "easter" | "holiday" | "great" | "fast" | "week";
+export type DayOutline = "memorial" | "valaam";
 export type DayBand = "fast" | "week";
+export type DayLegendBadgeKind =
+  | "easter"
+  | "holiday"
+  | "great"
+  | "valaam"
+  | "memorial"
+  | "week"
+  | "fast";
+
+export interface DayLegendBadge {
+  kind: DayLegendBadgeKind;
+  label: string;
+}
 
 export interface DayMarkers {
   /** Все фоны дня, по убыванию приоритета */
@@ -22,40 +35,40 @@ export interface DayMarkers {
   outlines: DayOutline[];
 }
 
-/** Фоны по убыванию приоритета. `w` и `l` — одна плашка седмицы */
+/** Фоны по убыванию приоритета. `w` и `l` — одна плашка седмицы; пост выше седмицы */
 const BACKGROUND_PRIORITY: ReadonlyArray<[marker: string, background: DayBackground]> = [
   ["e", "easter"],
   ["h", "holiday"],
-  ["v", "valaam"],
+  ["g", "great"],
+  ["f", "fast"],
   ["w", "week"],
   ["l", "week"],
-  ["f", "fast"],
 ];
 
-/** Контуры по убыванию приоритета */
+/** Контуры по убыванию приоритета: поминовение выше праздников Валаамской обители */
 const OUTLINE_PRIORITY: ReadonlyArray<[marker: string, outline: DayOutline]> = [
-  ["g", "great"],
   ["c", "memorial"],
+  ["v", "valaam"],
 ];
 
-/** Плашки по возрастанию приоритета: седмица рисуется поверх поста */
-const BANDS: readonly DayBand[] = ["fast", "week"];
+/** Плашки по возрастанию приоритета: пост рисуется поверх седмицы */
+const BANDS: readonly DayBand[] = ["week", "fast"];
 
 /** Круги по возрастанию приоритета. Пасха ниже контуров в CSS, чтобы белый текст Пасхи не перебивался */
-const CIRCLES: readonly DayBackground[] = ["valaam", "holiday"];
+const CIRCLES: readonly DayBackground[] = ["great", "holiday"];
 
 /** Все CSS-классы, которые могут быть у дня (для rangesClasses календаря) */
 export const DAY_CLASSES = [
-  "cal-band-fast",
-  "cal-fast-start",
-  "cal-fast-end",
   "cal-band-week",
   "cal-week-start",
   "cal-week-end",
-  "cal-valaam",
+  "cal-band-fast",
+  "cal-fast-start",
+  "cal-fast-end",
+  "cal-great",
   "cal-holiday",
+  "cal-outline-valaam",
   "cal-outline-memorial",
-  "cal-outline-great",
   "cal-easter",
 ] as const;
 
@@ -162,12 +175,32 @@ export function buildDayStyles(days: Record<string, string | null>): DayStylesMa
     for (const circle of CIRCLES) {
       if (backgrounds.includes(circle)) classes.push(`cal-${circle}`);
     }
+    const isMajorFeast =
+      backgrounds.includes("easter") ||
+      backgrounds.includes("holiday") ||
+      backgrounds.includes("great");
+    if (outlines.includes("valaam") && !isMajorFeast) classes.push("cal-outline-valaam");
     if (outlines.includes("memorial")) classes.push("cal-outline-memorial");
-    if (outlines.includes("great")) classes.push("cal-outline-great");
     if (backgrounds.includes("easter")) classes.push("cal-easter");
 
     styles.set(code, classes);
   }
 
   return styles;
+}
+
+/**
+ * Главный бейдж легенды для шапки режима «День» (не более одного на карточку).
+ * Приоритет: Пасха > двунадесятый > великий > поминовение > Валаам > пост > сплошная седмица.
+ */
+export function getDayLegendBadge(raw: string | null | undefined): DayLegendBadge | null {
+  const { backgrounds, outlines } = parseMarkers(raw);
+  if (backgrounds.includes("easter")) return { kind: "easter", label: "Пасха" };
+  if (backgrounds.includes("holiday")) return { kind: "holiday", label: "Двунадесятый праздник" };
+  if (backgrounds.includes("great")) return { kind: "great", label: "Великий праздник" };
+  if (outlines.includes("memorial")) return { kind: "memorial", label: "Поминовение усопших" };
+  if (outlines.includes("valaam")) return { kind: "valaam", label: "Праздник Валаама" };
+  if (backgrounds.includes("fast")) return { kind: "fast", label: "Пост" };
+  if (backgrounds.includes("week")) return { kind: "week", label: "Сплошная седмица" };
+  return null;
 }

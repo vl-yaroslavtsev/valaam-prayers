@@ -34,6 +34,7 @@
           <CalendarDayContent
             v-if="getDay(code)"
             :day="getDay(code)!"
+            :raw-markers="markers?.days[code] ?? null"
             :has-prev="virtualData.from + index > 0"
             :has-next="virtualData.from + index < allCodes.length - 1"
             :f7router="f7router"

@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { calendarDay } from "@/test/helpers";
-import { buildWeekSaintsHtml, buildWeekTitleHtml, getWeekCardStyle } from "./weekCard";
+import {
+  buildWeekSaintsHtml,
+  buildWeekTitleHtml,
+  getWeekCardStyle,
+  isMajorFeastStyle,
+} from "./weekCard";
 
 describe("getWeekCardStyle", () => {
   it("день без маркеров - без фона и контура", () => {
@@ -12,25 +17,46 @@ describe("getWeekCardStyle", () => {
     ["f", "fast"],
     ["w", "week"],
     ["l", "week"],
-    ["v", "valaam"],
+    ["g", "great"],
     ["h", "holiday"],
+    ["e", "easter"],
   ])("маркер %s -> фон %s", (marker, background) => {
     expect(getWeekCardStyle(marker).background).toBe(background);
   });
 
-  it("Пасха красится как двунадесятый праздник", () => {
-    expect(getWeekCardStyle("e").background).toBe("holiday");
-  });
-
-  it("при нескольких фонах побеждает самый приоритетный, как у круга в месяце", () => {
-    expect(getWeekCardStyle("fwv").background).toBe("valaam");
+  it("при нескольких фонах побеждает самый приоритетный, а при сочетании поста и седмицы карточка постная", () => {
+    expect(getWeekCardStyle("fw")).toEqual({ background: "fast", outline: null });
+    expect(getWeekCardStyle("fwv")).toEqual({ background: "fast", outline: "valaam" });
+    expect(getWeekCardStyle("fg")).toEqual({ background: "great", outline: null });
     expect(getWeekCardStyle("fh").background).toBe("holiday");
-    expect(getWeekCardStyle("fe").background).toBe("holiday");
+    expect(getWeekCardStyle("fwh").background).toBe("holiday");
+    expect(getWeekCardStyle("fe").background).toBe("easter");
   });
 
-  it("контур не отменяет фон; великий праздник важнее поминовения", () => {
+  it("контур не отменяет фон; на великих и двунадесятых контур Валаама скрывается", () => {
     expect(getWeekCardStyle("fc")).toEqual({ background: "fast", outline: "memorial" });
-    expect(getWeekCardStyle("cg")).toEqual({ background: "none", outline: "great" });
+    expect(getWeekCardStyle("fv")).toEqual({ background: "fast", outline: "valaam" });
+    expect(getWeekCardStyle("cg")).toEqual({ background: "great", outline: "memorial" });
+    expect(getWeekCardStyle("cv")).toEqual({ background: "none", outline: "memorial" });
+    expect(getWeekCardStyle("wvg")).toEqual({ background: "great", outline: null });
+    expect(getWeekCardStyle("hv")).toEqual({ background: "holiday", outline: null });
+  });
+});
+
+describe("isMajorFeastStyle", () => {
+  it("выделяет Пасху, двунадесятые и великие праздники", () => {
+    expect(isMajorFeastStyle(getWeekCardStyle("e"))).toBe(true);
+    expect(isMajorFeastStyle(getWeekCardStyle("hf"))).toBe(true);
+    expect(isMajorFeastStyle(getWeekCardStyle("gf"))).toBe(true);
+    expect(isMajorFeastStyle(getWeekCardStyle("vg"))).toBe(true);
+  });
+
+  it("не срабатывает на Валаам, пост, седмицу, поминовение и будни", () => {
+    expect(isMajorFeastStyle(getWeekCardStyle("v"))).toBe(false);
+    expect(isMajorFeastStyle(getWeekCardStyle("f"))).toBe(false);
+    expect(isMajorFeastStyle(getWeekCardStyle("w"))).toBe(false);
+    expect(isMajorFeastStyle(getWeekCardStyle("c"))).toBe(false);
+    expect(isMajorFeastStyle(getWeekCardStyle(null))).toBe(false);
   });
 });
 

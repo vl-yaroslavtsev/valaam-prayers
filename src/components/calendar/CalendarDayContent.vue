@@ -1,6 +1,20 @@
 <template>
   <div class="day-content" @click="onContentClick">
-    <section class="day-card day-header-card">
+    <section
+      :class="[
+        'day-card',
+        'day-header-card',
+        tintedCardClasses,
+        { 'is-festive-date': isFestiveDate && !isEaster },
+      ]"
+    >
+      <div v-if="legendBadge" class="day-legend-badges">
+        <span class="day-legend-badge">
+          <span :class="['day-legend-dot', `is-${legendBadge.kind}`]" aria-hidden="true"></span>
+          {{ legendBadge.label }}
+        </span>
+      </div>
+
       <div class="day-date">
         <div v-if="pictureSrc" class="day-image">
           <img class="day-image-bg" :src="pictureSrc" alt="" aria-hidden="true" />
@@ -43,15 +57,18 @@
       </div>
     </section>
 
-    <section class="day-card day-fasting-card">
-      <SvgIcon :icon="fastingIcon" :size="42" :color="mutedColor" />
+    <section :class="['day-card', 'day-fasting-card', tintedCardClasses]">
+      <SvgIcon :icon="fastingIcon" :size="42" :color="fastingIconColor" />
       <div class="day-fasting-text">
         <p class="day-fasting-title">{{ day.fasting.title }}</p>
         <p v-if="fastingRule" class="day-fasting-rule">{{ fastingRule }}</p>
       </div>
     </section>
 
-    <section v-if="saintBlocks.length" class="day-card day-saints-card">
+    <section
+      v-if="saintBlocks.length"
+      :class="['day-card', 'day-saints-card', { 'is-major-feast': isMajorFeast }]"
+    >
       <template v-for="(block, blockIndex) in saintBlocks" :key="blockIndex">
         <!-- Разделитель блоков: тонкая линия, как в списках тропарей и чтений -->
         <hr v-if="blockIndex > 0" class="day-line" />
@@ -59,7 +76,7 @@
           <div v-for="(line, lineIndex) in block" :key="lineIndex" class="day-saint-line">
             <SvgIcon
               v-if="line.sign"
-              class="day-saint-sign"
+              :class="['day-saint-sign', { 'is-red-sign': isMajorFeast && line.sign !== 'six' }]"
               :icon="SIGN_ICONS[line.sign]"
               :size="26"
               :color="signColor(line.sign)"
@@ -164,15 +181,19 @@ import {
   getSectionTitle,
   getVisibleSections,
   htmlToText,
+  parseDayCode,
   parseSaintLine,
   resolveImageUrl,
   rewriteReadingLinks,
   type HolidaySign,
 } from "./dayFormat";
+import { getDayLegendBadge } from "./calendarMarkers";
 import { getDayTextUrl, getReadingUrl } from "./dayText";
+import { getWeekCardStyle, isMajorFeastStyle } from "./weekCard";
 
-const { day, hasPrev = true, hasNext = true, f7router } = defineProps<{
+const { day, rawMarkers = null, hasPrev = true, hasNext = true, f7router } = defineProps<{
   day: CalendarDayApiElement;
+  rawMarkers?: string | null;
   hasPrev?: boolean;
   hasNext?: boolean;
   f7router: Router.Router;
@@ -181,6 +202,17 @@ const { day, hasPrev = true, hasNext = true, f7router } = defineProps<{
 const emit = defineEmits<{ prev: []; next: [] }>();
 
 const { isDarkMode } = useTheme();
+
+const tint = computed(() => getWeekCardStyle(rawMarkers));
+const isSunday = computed(() => parseDayCode(day.code).getDay() === 0);
+const isEaster = computed(() => tint.value.background === "easter");
+const isMajorFeast = computed(() => isMajorFeastStyle(tint.value));
+const isFestiveDate = computed(() => isSunday.value || isMajorFeast.value);
+const legendBadge = computed(() => getDayLegendBadge(rawMarkers));
+const tintedCardClasses = computed(() => [
+  `is-${tint.value.background}`,
+  tint.value.outline && `is-outline-${tint.value.outline}`,
+]);
 
 const SIGN_ICONS = {
   great: "holiday-great",
@@ -217,8 +249,11 @@ const notesHtml = computed(() =>
 );
 
 const mutedColor = computed(() => (isDarkMode.value ? "baige-60" : "black-60"));
+const fastingIconColor = computed(() => (isEaster.value ? "baige-90" : mutedColor.value));
 const arrowColor = computed(() => (isDarkMode.value ? "baige-40" : "black-40"));
-const arrowCircleColor = computed(() => (isDarkMode.value ? "white" : "black-primary"));
+const arrowCircleColor = computed(() =>
+  isEaster.value || isDarkMode.value ? "white" : "black-primary"
+);
 
 // Шестеричная служба - чёрный знак, остальные - акцентным цветом
 const signColor = (sign: HolidaySign) => {
@@ -247,6 +282,8 @@ const onContentClick = (event: MouseEvent) => {
   --day-muted: var(--content-color-black-60);
   --day-accent: var(--brand-color-primary-accent-50);
   --day-line: var(--content-color-black-10);
+  --day-badge-bg: rgba(31, 27, 26, 0.06);
+  --day-badge-text: rgba(31, 27, 26, 0.78);
 
   display: flex;
   flex-direction: column;
@@ -273,9 +310,48 @@ const onContentClick = (event: MouseEvent) => {
   --day-muted: var(--content-color-baige-60);
   --day-accent: var(--brand-color-primary-accent-70);
   --day-line: var(--content-color-baige-10);
+  --day-badge-bg: rgba(255, 255, 255, 0.1);
+  --day-badge-text: rgba(255, 255, 255, 0.86);
 
   .day-nav-button {
     --arrow-circle-opacity: 0.3;
+  }
+
+  .day-card {
+    &.is-fast {
+      background-image: linear-gradient(rgba(204, 230, 250, 0.17), rgba(204, 230, 250, 0.17));
+    }
+
+    &.is-holiday {
+      background-image: linear-gradient(rgba(235, 87, 87, 0.2), rgba(235, 87, 87, 0.2));
+    }
+
+    &.is-great {
+      background-image: linear-gradient(var(--calendar-great), var(--calendar-great));
+    }
+
+    &.is-week {
+      background-image: linear-gradient(rgba(244, 221, 171, 0.18), rgba(244, 221, 171, 0.18));
+    }
+
+    &.is-easter {
+      background-color: var(--calendar-easter);
+      background-image: none;
+
+      .day-nav-button {
+        --arrow-circle-opacity: 0.45;
+      }
+    }
+  }
+
+  .day-legend-dot {
+    &.is-week {
+      background-color: rgba(244, 221, 171, 0.45);
+    }
+
+    &.is-fast {
+      background-color: rgba(204, 230, 250, 0.45);
+    }
   }
 }
 
@@ -283,7 +359,109 @@ const onContentClick = (event: MouseEvent) => {
   display: flex;
   flex-direction: column;
   border-radius: 16px;
-  background: var(--day-card-bg);
+  background-color: var(--day-card-bg);
+
+  // Полупрозрачный слой поверх фона карточки, чтобы в светлой теме тинт не серел от #f1f1f1
+  &.is-fast {
+    background-image: linear-gradient(rgba(204, 230, 250, 0.45), rgba(204, 230, 250, 0.45));
+  }
+
+  &.is-holiday {
+    background-image: linear-gradient(rgba(235, 87, 87, 0.22), rgba(235, 87, 87, 0.22));
+  }
+
+  &.is-great {
+    background-image: linear-gradient(var(--calendar-great), var(--calendar-great));
+  }
+
+  &.is-week {
+    background-image: linear-gradient(rgba(244, 230, 199, 0.72), rgba(244, 230, 199, 0.72));
+  }
+
+  &.is-easter {
+    background-color: var(--calendar-easter);
+    background-image: none;
+    --day-text: var(--content-color-white-100);
+    --day-title: var(--content-color-white-100);
+    --day-muted: rgba(255, 255, 255, 0.88);
+    --day-line: rgba(255, 255, 255, 0.28);
+    --day-badge-bg: rgba(255, 255, 255, 0.22);
+    --day-badge-text: var(--content-color-white-100);
+    color: var(--day-text);
+
+    .day-nav-button {
+      --arrow-circle-opacity: 0.45;
+    }
+
+    .day-legend-dot {
+      background-color: var(--content-color-white-100);
+      border-color: var(--content-color-white-100);
+    }
+  }
+
+  &.is-outline-memorial {
+    box-shadow: inset 0 0 0 1px var(--calendar-outline-memorial);
+  }
+
+  &.is-outline-valaam {
+    box-shadow: inset 0 0 0 1.5px var(--calendar-outline-valaam);
+  }
+}
+
+.day-legend-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.day-legend-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 10px 3px 7px;
+  border-radius: 999px;
+  background: var(--day-badge-bg);
+  color: var(--day-badge-text);
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 18px;
+}
+
+.day-legend-dot {
+  flex-shrink: 0;
+  box-sizing: border-box;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+
+  &.is-easter {
+    background-color: var(--calendar-easter);
+  }
+
+  &.is-holiday {
+    background-color: rgba(235, 87, 87, 0.45);
+  }
+
+  &.is-great {
+    background-color: var(--calendar-great);
+    box-shadow: inset 0 0 0 1px rgba(235, 87, 87, 0.35);
+  }
+
+  &.is-valaam {
+    border: 1.5px solid var(--calendar-outline-valaam);
+  }
+
+  &.is-memorial {
+    border: 1.5px solid var(--calendar-outline-memorial);
+  }
+
+  &.is-week {
+    background-color: var(--calendar-week-band);
+  }
+
+  &.is-fast {
+    background-color: var(--calendar-fast-band);
+  }
 }
 
 .day-line {
@@ -300,6 +478,13 @@ const onContentClick = (event: MouseEvent) => {
   gap: 14px;
   padding: 10px 14px;
   overflow: hidden;
+
+  &.is-festive-date {
+    .day-number-date,
+    .day-weekday {
+      color: var(--calendar-red);
+    }
+  }
 }
 
 .day-date {
@@ -416,6 +601,11 @@ const onContentClick = (event: MouseEvent) => {
   line-height: var(--mobile-main-text-regular-b2-line-height);
   text-align: center;
   color: var(--day-muted);
+
+  :deep(a) {
+    color: inherit;
+    text-decoration: none;
+  }
 }
 
 // Пост
@@ -452,6 +642,17 @@ const onContentClick = (event: MouseEvent) => {
   gap: 14px;
   padding: 20px 14px;
   overflow: clip;
+
+  &.is-major-feast {
+    .day-saint-sign.is-red-sign {
+      color: var(--calendar-red);
+    }
+
+    .day-saint-text :deep(strong em),
+    .day-saint-text :deep(strong em a) {
+      color: var(--calendar-red);
+    }
+  }
 }
 
 .day-saints-block {

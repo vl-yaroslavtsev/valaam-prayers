@@ -3,6 +3,7 @@ import {
   DAY_CLASSES,
   buildDayStyles,
   clampMonthInRange,
+  getDayLegendBadge,
   getDaysRange,
   parseMarkers,
   resolveMonthDate,
@@ -66,22 +67,25 @@ describe("parseMarkers", () => {
   });
 
   it("возвращает все фоны по убыванию приоритета, порядок букв не важен", () => {
-    expect(parseMarkers("hwf").backgrounds).toEqual(["holiday", "week", "fast"]);
-    expect(parseMarkers("fwh").backgrounds).toEqual(["holiday", "week", "fast"]);
+    expect(parseMarkers("hwf").backgrounds).toEqual(["holiday", "fast", "week"]);
+    expect(parseMarkers("fwh").backgrounds).toEqual(["holiday", "fast", "week"]);
     expect(parseMarkers("ef").backgrounds).toEqual(["easter", "fast"]);
-    expect(parseMarkers("vh").backgrounds).toEqual(["holiday", "valaam"]);
-    expect(parseMarkers("wvg").backgrounds).toEqual(["valaam", "week"]);
-    expect(parseMarkers("fw").backgrounds).toEqual(["week", "fast"]);
+    expect(parseMarkers("vh").backgrounds).toEqual(["holiday"]);
+    expect(parseMarkers("wvg").backgrounds).toEqual(["great", "week"]);
+    expect(parseMarkers("gf").backgrounds).toEqual(["great", "fast"]);
+    expect(parseMarkers("fw").backgrounds).toEqual(["fast", "week"]);
     expect(parseMarkers("wl").backgrounds).toEqual(["week"]);
     expect(parseMarkers("l").backgrounds).toEqual(["week"]);
   });
 
-  it("контуры собираются отдельно от фона, g приоритетнее c", () => {
-    expect(parseMarkers("wvg")).toEqual({ backgrounds: ["valaam", "week"], outlines: ["great"] });
-    expect(parseMarkers("gf")).toEqual({ backgrounds: ["fast"], outlines: ["great"] });
+  it("контуры собираются отдельно от фона: c приоритетнее v", () => {
+    expect(parseMarkers("wvg")).toEqual({ backgrounds: ["great", "week"], outlines: ["valaam"] });
+    expect(parseMarkers("gf")).toEqual({ backgrounds: ["great", "fast"], outlines: [] });
     expect(parseMarkers("cf")).toEqual({ backgrounds: ["fast"], outlines: ["memorial"] });
-    expect(parseMarkers("cg").outlines).toEqual(["great", "memorial"]);
+    expect(parseMarkers("cgv").outlines).toEqual(["memorial", "valaam"]);
+    expect(parseMarkers("cv").outlines).toEqual(["memorial", "valaam"]);
     expect(parseMarkers("c")).toEqual({ backgrounds: [], outlines: ["memorial"] });
+    expect(parseMarkers("v")).toEqual({ backgrounds: [], outlines: ["valaam"] });
   });
 });
 
@@ -103,7 +107,7 @@ describe("buildDayStyles", () => {
     });
 
     expect(styles.get("20260706")).toEqual(["cal-band-fast", "cal-fast-start"]);
-    expect(styles.get("20260707")).toEqual(["cal-band-fast", "cal-outline-great"]);
+    expect(styles.get("20260707")).toEqual(["cal-band-fast", "cal-great"]);
     expect(styles.get("20260708")).toEqual(["cal-band-fast", "cal-fast-end"]);
   });
 
@@ -172,28 +176,28 @@ describe("buildDayStyles", () => {
     expect(styles.get("20261203")).toEqual(["cal-band-fast", "cal-fast-start"]);
     expect(styles.get("20261204")).toEqual(["cal-band-fast", "cal-holiday"]);
     expect(styles.get("20261205")).toEqual(["cal-band-fast"]);
-    expect(styles.get("20261206")).toEqual(["cal-band-fast", "cal-fast-end", "cal-valaam"]);
+    expect(styles.get("20261206")).toEqual(["cal-band-fast", "cal-fast-end", "cal-outline-valaam"]);
   });
 
-  it("седмица и пост на одном дне дают две плашки: седмица в классах позже поста", () => {
+  it("седмица и пост на одном дне дают две плашки: пост в классах позже седмицы", () => {
     const styles = buildDayStyles({
-      "20260706": "f",
+      "20260706": "w",
       "20260707": "fw",
-      "20260708": "f",
+      "20260708": "w",
     });
 
-    expect(styles.get("20260706")).toEqual(["cal-band-fast", "cal-fast-start"]);
+    expect(styles.get("20260706")).toEqual(["cal-band-week", "cal-week-start"]);
     expect(styles.get("20260707")).toEqual([
-      "cal-band-fast",
       "cal-band-week",
-      "cal-week-start",
-      "cal-week-end",
+      "cal-band-fast",
+      "cal-fast-start",
+      "cal-fast-end",
     ]);
-    expect(styles.get("20260708")).toEqual(["cal-band-fast", "cal-fast-end"]);
+    expect(styles.get("20260708")).toEqual(["cal-band-week", "cal-week-end"]);
   });
 
-  it("круглые фоны, плашка и контур сочетаются", () => {
-    const styles = buildDayStyles({ "20260711": "hf", "20260714": "wvg" });
+  it("круглые фоны, плашка и контур сочетаются; на великих и двунадесятых контур Валаама не рисуется", () => {
+    const styles = buildDayStyles({ "20260711": "hf", "20260714": "wvg", "20260715": "hv" });
 
     expect(styles.get("20260711")).toEqual([
       "cal-band-fast",
@@ -205,9 +209,9 @@ describe("buildDayStyles", () => {
       "cal-band-week",
       "cal-week-start",
       "cal-week-end",
-      "cal-valaam",
-      "cal-outline-great",
+      "cal-great",
     ]);
+    expect(styles.get("20260715")).toEqual(["cal-holiday"]);
   });
 
   it("все выдаваемые классы перечислены в DAY_CLASSES (иначе rangesClasses их не применит)", () => {
@@ -229,5 +233,39 @@ describe("buildDayStyles", () => {
         expect(known.has(cssClass)).toBe(true);
       }
     }
+  });
+});
+
+describe("getDayLegendBadge", () => {
+  it("возвращает null для дня без маркеров", () => {
+    expect(getDayLegendBadge(null)).toBeNull();
+    expect(getDayLegendBadge("")).toBeNull();
+  });
+
+  it("возвращает ровно один самый приоритетный бейдж", () => {
+    expect(getDayLegendBadge("e")).toEqual({ kind: "easter", label: "Пасха" });
+    expect(getDayLegendBadge("hf")).toEqual({
+      kind: "holiday",
+      label: "Двунадесятый праздник",
+    });
+    expect(getDayLegendBadge("fwh")).toEqual({
+      kind: "holiday",
+      label: "Двунадесятый праздник",
+    });
+    expect(getDayLegendBadge("wvg")).toEqual({
+      kind: "great",
+      label: "Великий праздник",
+    });
+    expect(getDayLegendBadge("cf")).toEqual({
+      kind: "memorial",
+      label: "Поминовение усопших",
+    });
+    expect(getDayLegendBadge("vf")).toEqual({
+      kind: "valaam",
+      label: "Праздник Валаама",
+    });
+    expect(getDayLegendBadge("fw")).toEqual({ kind: "fast", label: "Пост" });
+    expect(getDayLegendBadge("f")).toEqual({ kind: "fast", label: "Пост" });
+    expect(getDayLegendBadge("l")).toEqual({ kind: "week", label: "Сплошная седмица" });
   });
 });

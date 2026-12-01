@@ -1,9 +1,9 @@
 import type { CalendarDayApiElement } from "@/services/api/DaysApi";
-import { parseMarkers, type DayOutline } from "./calendarMarkers";
+import { parseMarkers, type DayBackground, type DayOutline } from "./calendarMarkers";
 import { parseSaintLine } from "./dayFormat";
 
-/** Фон карточки дня в виде «неделя»: тот же набор цветов, что у раскраски месяца */
-export type WeekCardBackground = "holiday" | "valaam" | "week" | "fast" | "none";
+/** Фон карточки дня в видах «неделя» и «день»: тот же набор цветов, что у раскраски месяца */
+export type WeekCardBackground = DayBackground | "none";
 
 export interface WeekCardStyle {
   background: WeekCardBackground;
@@ -12,16 +12,25 @@ export interface WeekCardStyle {
 
 /**
  * Раскраска карточки по маркерам дня (/days/calendar). Фон - самый приоритетный маркер,
- * как у круга в месяце; контур - великий праздник или поминовение усопших.
- * Пасха в карточке красится так же, как двунадесятый праздник.
+ * как у круга в месяце; контур - поминовение усопших или праздник Валаама
+ * (на Пасхе, двунадесятых и великих праздниках контур Валаама не рисуем).
  */
 export function getWeekCardStyle(rawMarkers: string | null | undefined): WeekCardStyle {
   const { backgrounds, outlines } = parseMarkers(rawMarkers);
-  const [first] = backgrounds;
-  return {
-    background: !first ? "none" : first === "easter" ? "holiday" : first,
-    outline: outlines[0] ?? null,
-  };
+  const background = backgrounds[0] ?? "none";
+  const isMajor =
+    background === "easter" || background === "holiday" || background === "great";
+  const outline = outlines.find((item) => !(isMajor && item === "valaam")) ?? null;
+  return { background, outline };
+}
+
+/** Пасха, двунадесятый или великий праздник: дата и заголовок праздника выделяются красным */
+export function isMajorFeastStyle(style: WeekCardStyle): boolean {
+  return (
+    style.background === "easter" ||
+    style.background === "holiday" ||
+    style.background === "great"
+  );
 }
 
 /** «Седмица 2-я по Пасхе. Глас 1.» - неделя дня (HTML, в ней бывают ссылки) и глас */
