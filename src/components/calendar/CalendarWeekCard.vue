@@ -235,13 +235,22 @@ const arrowColor = computed(() => (isDarkMode.value ? "baige-40" : "black-40"));
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 3;
   line-clamp: 3;
-  height: 80px;
+  min-height: 80px;
   overflow: hidden;
   color: var(--week-card-muted);
 
   :deep(strong),
   :deep(b) {
     font-weight: 400;
+  }
+
+  // Двунадесятый праздник (<strong><em>): жирный, крупный, не курсив - как в режиме дня
+  :deep(strong em) {
+    font-size: var(--mobile-main-text-bold-b1);
+    font-weight: 700;
+    font-style: normal;
+    line-height: var(--mobile-main-text-bold-b1-line-height);
+    color: var(--week-card-accent);
   }
 }
 </style>

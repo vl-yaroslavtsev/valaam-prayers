@@ -1,5 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { DAY_CLASSES, buildDayStyles, getDaysRange, parseMarkers, toDateCode } from "./calendarMarkers";
+import {
+  DAY_CLASSES,
+  buildDayStyles,
+  clampMonthInRange,
+  getDaysRange,
+  parseMarkers,
+  resolveMonthDate,
+  toDateCode,
+} from "./calendarMarkers";
 
 describe("toDateCode", () => {
   it("форматирует локальную дату как YYYYMMDD", () => {
@@ -16,6 +24,38 @@ describe("getDaysRange", () => {
 
   it("без дней диапазона нет", () => {
     expect(getDaysRange({})).toBeNull();
+  });
+});
+
+describe("resolveMonthDate", () => {
+  const range = { min: new Date(2025, 0, 1), max: new Date(2026, 11, 31) };
+  const today = new Date(2026, 10, 30);
+
+  it("берёт выбранный день, если он в диапазоне", () => {
+    expect(resolveMonthDate("20250415", range, today)).toEqual(new Date(2025, 3, 15));
+  });
+
+  it("при отсутствии выбранного дня берёт сегодня", () => {
+    expect(resolveMonthDate(null, range, today)).toEqual(today);
+  });
+
+  it("зажимает дату в границы диапазона API", () => {
+    expect(resolveMonthDate("20200110", range, today)).toEqual(range.min);
+    expect(resolveMonthDate("20300501", range, today)).toEqual(range.max);
+    expect(resolveMonthDate(null, range, new Date(2028, 0, 1))).toEqual(range.max);
+  });
+});
+
+describe("clampMonthInRange", () => {
+  const range = { min: new Date(2018, 2, 14), max: new Date(2027, 0, 13) };
+
+  it("оставляет месяц внутри диапазона без изменений", () => {
+    expect(clampMonthInRange(2026, 10, range)).toEqual({ year: 2026, month: 10 });
+  });
+
+  it("при переходе на крайний год зажимает месяц в доступные границы", () => {
+    expect(clampMonthInRange(2027, 10, range)).toEqual({ year: 2027, month: 0 });
+    expect(clampMonthInRange(2018, 0, range)).toEqual({ year: 2018, month: 2 });
   });
 });
 

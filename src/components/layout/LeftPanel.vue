@@ -1,5 +1,5 @@
 <template>
-  <f7-panel left cover>
+  <f7-panel left cover floating>
     <f7-page :page-content="false">
       <f7-page-content class="page-left-panel">
         <f7-list class="list-panel">

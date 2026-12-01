@@ -69,8 +69,35 @@ export function toDateCode(date: Date): string {
   return `${year}${month}${day}`;
 }
 
-function fromDateCode(code: string): Date {
+export function fromDateCode(code: string): Date {
   return new Date(Number(code.slice(0, 4)), Number(code.slice(4, 6)) - 1, Number(code.slice(6, 8)));
+}
+
+/**
+ * Дата, месяц которой должен открыться в виде «Месяц»: выбранный день или сегодня,
+ * зажатые в доступный диапазон API.
+ */
+export function resolveMonthDate(
+  selectedDayCode: string | null,
+  range: { min: Date; max: Date },
+  today: Date = new Date()
+): Date {
+  const target = selectedDayCode ? fromDateCode(selectedDayCode) : today;
+  if (target < range.min) return range.min;
+  if (target > range.max) return range.max;
+  return target;
+}
+
+/** Зажимает пару (год, месяц) в границы доступных месяцев из API */
+export function clampMonthInRange(
+  year: number,
+  month: number,
+  range: { min: Date; max: Date }
+): { year: number; month: number } {
+  const minIndex = range.min.getFullYear() * 12 + range.min.getMonth();
+  const maxIndex = range.max.getFullYear() * 12 + range.max.getMonth();
+  const clamped = Math.min(Math.max(year * 12 + month, minIndex), maxIndex);
+  return { year: Math.floor(clamped / 12), month: clamped % 12 };
 }
 
 function addDays(date: Date, amount: number): Date {

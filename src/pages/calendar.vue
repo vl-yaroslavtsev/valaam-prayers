@@ -12,8 +12,28 @@
           <SvgIcon icon="burger" :size="32" />
         </f7-link>
       </f7-nav-left>
-      <f7-nav-title sliding>{{ navTitle }}</f7-nav-title>
-      <f7-nav-right>
+
+      <div class="calendar-navbar-center">
+        <CalendarViewFilter
+          v-model="calendarView"
+          class="calendar-navbar-switcher"
+          :class="{ 'is-hidden': showDayTitle }"
+          :inert="showDayTitle"
+          @reselect="scrollToTop"
+        />
+        <button
+          type="button"
+          class="calendar-navbar-day-title no-ripple"
+          :class="{ 'is-visible': showDayTitle }"
+          :tabindex="showDayTitle ? 0 : -1"
+          :aria-hidden="!showDayTitle"
+          @click="scrollToTop"
+        >
+          {{ dayNavTitle }}
+        </button>
+      </div>
+
+      <f7-nav-right class="calendar-navbar-right">
         <Transition name="calendar-today">
           <f7-link
             v-if="showTodayButton"
@@ -48,22 +68,16 @@
             </svg>
           </f7-link>
         </Transition>
-        <f7-link
-          icon-only
-          popover-open=".calendar-view-filter-popover"
-          aria-label="Вид календаря"
-        >
-          <SvgIcon :icon="viewIcon" :color="navIconColor" :size="24" />
-        </f7-link>
       </f7-nav-right>
     </f7-navbar>
 
-    <f7-popover class="calendar-view-filter-popover no-arrow" :close-on-escape="true">
-      <CalendarViewFilter v-model="calendarView" @update:model-value="closeViewFilter" />
-    </f7-popover>
-
     <f7-page-content v-if="calendarView === 'month'">
-      <CalendarMonth @select-day="openDay" />
+      <CalendarMonth
+        ref="monthRef"
+        :selected-day-code="selectedDayCode"
+        @select-day="openDay"
+        @month-change="onMonthChange"
+      />
     </f7-page-content>
     <CalendarWeek
       v-else-if="calendarView === 'week'"
@@ -75,16 +89,14 @@
   </f7-page>
 </template>
 <script setup>
-import { computed, nextTick, ref, watch } from "vue";
-import { f7 } from "framework7-vue";
-import { useTheme } from "@/composables/useTheme";
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import SvgIcon from "@/components/SvgIcon.vue";
 import CalendarViewFilter from "@/components/calendar/CalendarViewFilter.vue";
 import CalendarMonth from "@/components/calendar/CalendarMonth.vue";
 import CalendarDay from "@/components/calendar/CalendarDay.vue";
 import CalendarWeek from "@/components/calendar/CalendarWeek.vue";
 import { toDateCode } from "@/components/calendar/calendarMarkers";
-import { formatDayShortDate, formatMonthTitle } from "@/components/calendar/dayFormat";
+import { formatDayShortDate } from "@/components/calendar/dayFormat";
 import { useCalendarStore } from "@/stores/calendar";
 import { useSettingsStore } from "@/stores/settings";
 
@@ -92,14 +104,20 @@ defineProps({
   f7router: Object,
 });
 
-const { isDarkMode } = useTheme();
+// Порог прокрутки в режиме «День» (px), после которого шапка дня уходит за край
+// и переключатель в навбаре сменяется на дату дня
+const DAY_TITLE_SCROLL_THRESHOLD = 120;
+
 const calendarStore = useCalendarStore();
 const settingsStore = useSettingsStore();
 const pageRef = ref(null);
+const monthRef = ref(null);
 const weekRef = ref(null);
 const today = ref(new Date());
 const todayCode = computed(() => toDateCode(today.value));
 const todayDay = computed(() => today.value.getDate());
+const displayedMonth = ref(null);
+const isDayScrolled = ref(false);
 const refreshToday = () => {
   today.value = new Date();
 };
@@ -108,48 +126,67 @@ const calendarView = computed({
   get: () => settingsStore.calendarView,
   set: (view) => settingsStore.setCalendarView(view),
 });
-// День, с которого открываются виды «неделя» и «день» (в них он же обновляется при прокрутке
-// и может задаваться снаружи по диплинку #calendar:/days/YYYYMMDD); null - сегодняшний
+// День, с которого открываются виды «месяц», «неделя» и «день» (в последних он же обновляется
+// при прокрутке и может задаваться снаружи по диплинку #calendar:/days/YYYYMMDD); null - сегодняшний
 const selectedDayCode = computed({
   get: () => calendarStore.selectedDayCode,
   set: (code) => calendarStore.setSelectedDayCode(code),
 });
-const showTodayButton = computed(
-  () =>
-    calendarView.value !== "month" &&
-    selectedDayCode.value != null &&
-    selectedDayCode.value !== todayCode.value
-);
-const navIconColor = computed(() => (isDarkMode.value ? "baige-90" : "black-primary"));
-const VIEW_ICONS = {
-  month: "calendar-month",
-  week: "calendar-week",
-  day: "calendar-day",
-};
-const viewIcon = computed(() => VIEW_ICONS[calendarView.value] ?? "calendar-month");
-// В прозрачном навбаре заголовок появляется при прокрутке: в «дне» - дата («17 ноября»),
-// в «неделе» - месяц верхнего дня
-const navTitle = computed(() => {
-  const code = selectedDayCode.value ?? todayCode.value;
-  if (calendarView.value === "week") return formatMonthTitle(code);
-  if (calendarView.value === "day") return formatDayShortDate(code);
-  return "";
+const showTodayButton = computed(() => {
+  if (calendarView.value === "month") {
+    return (
+      displayedMonth.value != null &&
+      (displayedMonth.value.year !== today.value.getFullYear() ||
+        displayedMonth.value.month !== today.value.getMonth())
+    );
+  }
+  return selectedDayCode.value != null && selectedDayCode.value !== todayCode.value;
 });
+const showDayTitle = computed(() => calendarView.value === "day" && isDayScrolled.value);
+const dayNavTitle = computed(() => formatDayShortDate(selectedDayCode.value ?? todayCode.value));
 
-// При смене вида синхронизируем прозрачность навбара со scrollTop нового экрана
-watch(calendarView, async () => {
-  await nextTick();
+const onMonthChange = (year, month) => {
+  displayedMonth.value = { year, month };
+};
+
+const getActiveScrollEl = () => {
   const pageEl = pageRef.value?.$el;
-  if (!pageEl) return;
-  const scrollEl =
+  if (!pageEl) return null;
+  return (
     pageEl.querySelector("swiper-slide.swiper-slide-active .page-content") ??
-    pageEl.querySelector(".page-content");
-  scrollEl?.dispatchEvent(new Event("scroll"));
+    pageEl.querySelector(".page-content")
+  );
+};
+
+const syncDayScrolled = (event) => {
+  if (calendarView.value !== "day") {
+    isDayScrolled.value = false;
+    return;
+  }
+  const target = event?.target;
+  if (!(target instanceof HTMLElement) || !target.classList.contains("page-content")) return;
+  isDayScrolled.value = target.scrollTop >= DAY_TITLE_SCROLL_THRESHOLD;
+};
+
+const scrollToTop = () => {
+  if (calendarView.value === "week") return;
+  getActiveScrollEl()?.scrollTo({ top: 0, behavior: "smooth" });
+};
+
+// При смене вида синхронизируем прозрачность навбара и состояние прокрутки нового экрана
+watch(calendarView, async () => {
+  isDayScrolled.value = false;
+  await nextTick();
+  getActiveScrollEl()?.dispatchEvent(new Event("scroll"));
 });
 
-const closeViewFilter = () => {
-  f7.popover.close(".calendar-view-filter-popover");
-};
+onMounted(() => {
+  pageRef.value?.$el?.addEventListener("scroll", syncDayScrolled, { capture: true, passive: true });
+});
+
+onBeforeUnmount(() => {
+  pageRef.value?.$el?.removeEventListener("scroll", syncDayScrolled, { capture: true });
+});
 
 const openDay = (code) => {
   selectedDayCode.value = code;
@@ -160,13 +197,70 @@ const goToToday = () => {
   refreshToday();
   const code = todayCode.value;
   selectedDayCode.value = code;
-  if (calendarView.value === "week") {
+  if (calendarView.value === "month") {
+    monthRef.value?.goToDate(today.value);
+  } else if (calendarView.value === "week") {
     weekRef.value?.scrollToDay(code);
   }
 };
 </script>
 
 <style scoped lang="less">
+.calendar-navbar-center {
+  position: relative;
+  z-index: 10;
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.calendar-navbar-switcher {
+  transition: opacity 180ms ease, transform 180ms ease;
+
+  &.is-hidden {
+    opacity: 0;
+    transform: translateY(-6px);
+    pointer-events: none;
+  }
+}
+
+.calendar-navbar-day-title {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 8px;
+  border: 0;
+  background: transparent;
+  color: var(--f7-navbar-text-color);
+  font-family: var(--font-family);
+  font-size: var(--f7-navbar-title-font-size);
+  line-height: var(--f7-navbar-title-line-height);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  cursor: pointer;
+  opacity: 0;
+  transform: translateY(6px);
+  pointer-events: none;
+  transition: opacity 180ms ease, transform 180ms ease;
+
+  &.is-visible {
+    opacity: 1;
+    transform: translateY(0);
+    pointer-events: auto;
+  }
+}
+
+.calendar-navbar-right {
+  min-width: 48px;
+  margin-left: 4px;
+}
+
 .calendar-today-icon {
   width: 24px;
   height: 24px;
@@ -188,58 +282,5 @@ const goToToday = () => {
 .calendar-today-leave-to {
   opacity: 0;
   transform: scale(0.85);
-}
-
-.calendar-view-filter-popover {
-  --f7-popover-width: 230px;
-  --f7-list-margin-vertical: 0;
-  --f7-list-item-padding-horizontal: 16px;
-  --f7-block-padding-horizontal: 16px;
-  --f7-list-item-min-height: 48px;
-  --f7-list-item-media-margin: 8px;
-  --f7-list-font-size: var(--mobile-main-text-regular-b3);
-  --f7-list-item-title-font-size: var(--mobile-main-text-regular-b3);
-  --f7-list-item-title-line-height: var(--mobile-main-text-regular-b3-line-height);
-  --f7-list-item-border-color: transparent;
-
-  padding-top: 8px;
-  padding-bottom: 8px;
-
-  &.no-arrow {
-    :deep(.popover-arrow) {
-      display: none;
-    }
-  }
-}
-</style>
-
-<style lang="less">
-.calendar-view-filter-popover.popover {
-  --f7-list-item-title-text-color: var(--content-color-black-60);
-  --f7-list-chevron-icon-area: 0;
-  --f7-popover-width: 280px;
-
-  .item-link .item-inner::before,
-  .item-link .item-inner::after {
-    display: none;
-  }
-
-  .calendar-view-filter-heading {
-    --f7-list-item-title-text-color: var(--content-color-black-primary);
-  }
-
-  .is-active {
-    --f7-list-item-title-text-color: var(--content-color-black-primary);
-  }
-}
-
-.dark .calendar-view-filter-popover.popover,
-.calendar-view-filter-popover.popover.dark {
-  --f7-list-item-title-text-color: var(--content-color-baige-60);
-
-  .calendar-view-filter-heading,
-  .is-active {
-    --f7-list-item-title-text-color: var(--content-color-white-100);
-  }
 }
 </style>

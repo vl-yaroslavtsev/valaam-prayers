@@ -2,7 +2,40 @@
   <div class="calendar-month-view">
     <div class="calendar-month-card">
       <template v-if="range">
-        <div ref="calendarEl" />
+        <div ref="calendarEl" @click="onCalendarClick" />
+        <Transition name="calendar-picker">
+          <div
+            v-if="pickerMode"
+            class="calendar-picker-overlay"
+            :style="{ top: `${toolbarHeight}px` }"
+          >
+            <div v-if="pickerMode === 'month'" class="calendar-picker-grid">
+              <button
+                v-for="(name, index) in MONTH_NAMES"
+                :key="name"
+                type="button"
+                class="calendar-picker-tile"
+                :class="{ 'is-active': index === viewMonth }"
+                :disabled="!isMonthAvailable(index)"
+                @click="selectMonth(index)"
+              >
+                {{ name }}
+              </button>
+            </div>
+            <div v-else class="calendar-picker-grid calendar-picker-years">
+              <button
+                v-for="year in availableYears"
+                :key="year"
+                type="button"
+                class="calendar-picker-tile"
+                :class="{ 'is-active': year === viewYear }"
+                @click="selectYear(year)"
+              >
+                {{ year }}
+              </button>
+            </div>
+          </div>
+        </Transition>
       </template>
       <div v-else-if="markersError" class="calendar-month-state">
         <p>Не удалось загрузить календарь</p>
@@ -31,9 +64,25 @@ import type { Calendar } from "framework7/types";
 import chevronLeft from "@/assets/icons/chevron-left.svg?raw";
 import chevronRight from "@/assets/icons/chevron-right.svg?raw";
 import { useCalendarStore } from "@/stores/calendar";
-import { DAY_CLASSES, buildDayStyles, getDaysRange, toDateCode } from "./calendarMarkers";
+import {
+  DAY_CLASSES,
+  buildDayStyles,
+  clampMonthInRange,
+  fromDateCode,
+  getDaysRange,
+  resolveMonthDate,
+  toDateCode,
+} from "./calendarMarkers";
 
-const emit = defineEmits<{ "select-day": [code: string] }>();
+const { selectedDayCode = null } = defineProps<{
+  /** Код выбранного дня (YYYYMMDD), месяц которого нужно показать при открытии */
+  selectedDayCode?: string | null;
+}>();
+
+const emit = defineEmits<{
+  "select-day": [code: string];
+  "month-change": [year: number, month: number];
+}>();
 
 const MONTH_NAMES = [
   "Январь",
@@ -72,6 +121,8 @@ const range = computed(() => (markers.value ? getDaysRange(markers.value.days) :
 const calendarEl = ref<HTMLElement | null>(null);
 const viewYear = ref(0);
 const viewMonth = ref(0);
+const pickerMode = ref<"month" | "year" | null>(null);
+const toolbarHeight = ref(65);
 let calendar: Calendar.Calendar | null = null;
 
 const monthIndexOf = (date: Date) => date.getFullYear() * 12 + date.getMonth();
@@ -83,9 +134,31 @@ const canNextMonth = computed(() => viewIndex.value < maxIndex.value);
 const canPrevYear = computed(() => viewIndex.value - 12 >= minIndex.value);
 const canNextYear = computed(() => viewIndex.value + 12 <= maxIndex.value);
 
+const availableYears = computed(() => {
+  if (!range.value) return [];
+  const years: number[] = [];
+  for (let y = range.value.min.getFullYear(); y <= range.value.max.getFullYear(); y += 1) {
+    years.push(y);
+  }
+  return years;
+});
+
+function isMonthAvailable(month: number): boolean {
+  const index = viewYear.value * 12 + month;
+  return index >= minIndex.value && index <= maxIndex.value;
+}
+
+function syncPickerClasses() {
+  const root = calendar?.$el?.[0];
+  if (!root) return;
+  root.querySelector(".current-month-value")?.classList.toggle("is-picker-open", pickerMode.value === "month");
+  root.querySelector(".current-year-value")?.classList.toggle("is-picker-open", pickerMode.value === "year");
+}
+
 function syncView(instance: Calendar.Calendar) {
   viewYear.value = instance.currentYear;
   viewMonth.value = instance.currentMonth;
+  emit("month-change", instance.currentYear, instance.currentMonth);
   const root = instance.$el?.[0];
   if (!root) return;
   const toggle = (selector: string, enabled: boolean) => {
@@ -95,6 +168,52 @@ function syncView(instance: Calendar.Calendar) {
   toggle(".calendar-next-month-button", canNextMonth.value);
   toggle(".calendar-prev-year-button", canPrevYear.value);
   toggle(".calendar-next-year-button", canNextYear.value);
+  syncPickerClasses();
+}
+
+function togglePicker(mode: "month" | "year") {
+  if (pickerMode.value === mode) {
+    pickerMode.value = null;
+    return;
+  }
+  const toolbarEl = calendarEl.value?.querySelector<HTMLElement>(".toolbar");
+  if (toolbarEl) toolbarHeight.value = toolbarEl.offsetHeight;
+  pickerMode.value = mode;
+}
+
+function onCalendarClick(event: MouseEvent) {
+  const target = event.target as HTMLElement | null;
+  if (!target) return;
+  if (target.closest(".current-month-value")) {
+    togglePicker("month");
+    return;
+  }
+  if (target.closest(".current-year-value")) {
+    togglePicker("year");
+    return;
+  }
+  if (target.closest(".calendar-prev-month-button, .calendar-next-month-button")) {
+    pickerMode.value = null;
+  }
+}
+
+function selectMonth(month: number) {
+  if (!calendar || !isMonthAvailable(month)) return;
+  if (month !== calendar.currentMonth) {
+    calendar.setYearMonth(viewYear.value, month, 0);
+    syncView(calendar);
+  }
+  pickerMode.value = null;
+}
+
+function selectYear(year: number) {
+  if (!calendar || !range.value) return;
+  const target = clampMonthInRange(year, viewMonth.value, range.value);
+  if (target.year !== calendar.currentYear || target.month !== calendar.currentMonth) {
+    calendar.setYearMonth(target.year, target.month, 0);
+    syncView(calendar);
+  }
+  pickerMode.value = null;
 }
 
 function navSelector(kind: "month" | "year"): string {
@@ -119,10 +238,8 @@ function createCalendar(days: { min: Date; max: Date }) {
     containerEl: calendarEl.value,
     cssClass: "month-calendar",
     toolbar: true,
-    monthPicker: true,
-    yearPicker: true,
-    yearPickerMin: days.min.getFullYear(),
-    yearPickerMax: days.max.getFullYear(),
+    monthPicker: false,
+    yearPicker: false,
     renderMonthSelector: () => navSelector("month"),
     renderYearSelector: () => navSelector("year"),
     firstDay: 1,
@@ -147,14 +264,25 @@ function createCalendar(days: { min: Date; max: Date }) {
   });
   calendar = instance;
 
-  // Если сегодня вне диапазона API, открываем ближайший доступный месяц
-  const today = new Date();
-  const start = today < days.min ? days.min : today > days.max ? days.max : today;
+  // Открываем месяц выбранного дня (или сегодня), зажатый в диапазон API
+  const start = resolveMonthDate(selectedDayCode, days);
   if (start.getFullYear() !== instance.currentYear || start.getMonth() !== instance.currentMonth) {
     instance.setYearMonth(start.getFullYear(), start.getMonth(), 0);
   }
   syncView(instance);
 }
+
+function goToDate(date: Date) {
+  pickerMode.value = null;
+  if (!calendar || !range.value) return;
+  const target = date < range.value.min ? range.value.min : date > range.value.max ? range.value.max : date;
+  if (target.getFullYear() !== calendar.currentYear || target.getMonth() !== calendar.currentMonth) {
+    calendar.setYearMonth(target.getFullYear(), target.getMonth(), 0);
+    syncView(calendar);
+  }
+}
+
+defineExpose({ goToDate });
 
 function syncCalendar() {
   const days = range.value;
@@ -168,8 +296,6 @@ function syncCalendar() {
   }
   calendar.params.minDate = days.min;
   calendar.params.maxDate = days.max;
-  calendar.params.yearPickerMin = days.min.getFullYear();
-  calendar.params.yearPickerMax = days.max.getFullYear();
   calendar.update();
   syncView(calendar);
 }
@@ -177,6 +303,13 @@ function syncCalendar() {
 onMounted(syncCalendar);
 // flush: "post" - контейнер календаря появляется в DOM только после рендера
 watch(markers, syncCalendar, { flush: "post" });
+watch(pickerMode, syncPickerClasses);
+watch(
+  () => selectedDayCode,
+  (code) => {
+    if (code) goToDate(fromDateCode(code));
+  }
+);
 onBeforeUnmount(destroyCalendar);
 </script>
 
@@ -190,10 +323,96 @@ onBeforeUnmount(destroyCalendar);
 }
 
 .calendar-month-card {
+  position: relative;
   overflow: hidden;
   border-radius: 16px;
   background: var(--calendar-card-bg);
   color: var(--calendar-text);
+}
+
+.calendar-picker-overlay {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 30;
+  display: flex;
+  flex-direction: column;
+  background: var(--calendar-card-bg);
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+.calendar-picker-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  grid-auto-rows: 1fr;
+  gap: 8px;
+  flex: 1;
+  padding: 16px 20px 20px;
+  box-sizing: border-box;
+}
+
+.calendar-picker-years {
+  grid-auto-rows: minmax(52px, 1fr);
+}
+
+.calendar-picker-tile {
+  position: relative;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 8px 4px;
+  border: 0;
+  border-radius: 12px;
+  background: var(--content-color-black-5);
+  color: var(--calendar-text);
+  --f7-touch-ripple-color: var(--f7-touch-ripple-black);
+  font-family: var(--font-family);
+  font-size: var(--mobile-main-text-bold-b3);
+  font-weight: 700;
+  line-height: 1.2;
+  cursor: pointer;
+
+  &.is-active {
+    background: var(--brand-color-primary-accent-50);
+    color: var(--content-color-white-100);
+    --f7-touch-ripple-color: var(--f7-touch-ripple-white);
+  }
+
+  &:disabled {
+    background: transparent;
+    color: var(--calendar-text-muted);
+    opacity: 0.4;
+    cursor: default;
+    pointer-events: none;
+  }
+}
+
+.dark .calendar-picker-tile {
+  background: var(--content-color-baige-5);
+  --f7-touch-ripple-color: var(--f7-touch-ripple-white);
+
+  &.is-active {
+    background: var(--brand-color-primary-accent-70);
+    color: var(--content-color-black-primary);
+    --f7-touch-ripple-color: var(--f7-touch-ripple-black);
+  }
+
+  &:disabled {
+    background: transparent;
+  }
+}
+
+.calendar-picker-enter-active,
+.calendar-picker-leave-active {
+  transition: opacity 150ms ease;
+}
+
+.calendar-picker-enter-from,
+.calendar-picker-leave-to {
+  opacity: 0;
 }
 
 .calendar-month-state {

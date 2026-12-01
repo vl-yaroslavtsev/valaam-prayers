@@ -118,6 +118,10 @@
       font-weight: 700;
       line-height: var(--mobile-main-text-bold-b3-line-height);
       text-decoration: none;
+
+      &.is-picker-open {
+        color: var(--brand-color-primary-accent-50);
+      }
     }
 
     svg {
@@ -262,14 +266,9 @@
   }
 }
 
-// Поповер выбора месяца/года вешается внутрь inline-календаря (position: relative),
-// а координаты Framework7 считает от окна. fixed совпадает с этим расчётом.
-.calendar-month-picker-popover,
-.calendar-year-picker-popover {
-  position: fixed;
-  z-index: 13500;
-
-  .picker {
-    height: 100%;
+.dark .calendar.month-calendar {
+  .current-month-value.is-picker-open,
+  .current-year-value.is-picker-open {
+    color: var(--brand-color-primary-accent-70);
   }
 }
