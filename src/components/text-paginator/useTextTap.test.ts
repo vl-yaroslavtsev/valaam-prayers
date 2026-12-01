@@ -44,6 +44,15 @@ describe("useTextTap", () => {
     expect(options.onAction).not.toHaveBeenCalled();
   });
 
+  it("тап по внешней ссылке не листает страницу и не отменяет переход", () => {
+    document.body.innerHTML = '<p><a class="external" href="https://valaam.ru/" target="_blank">сайт</a></p>';
+    const { options, tap } = setup();
+    const event = click(document.querySelector("a")!, tap);
+    expect(options.onTap).not.toHaveBeenCalled();
+    expect(options.onAction).not.toHaveBeenCalled();
+    expect(event.defaultPrevented).toBe(false);
+  });
+
   it("тап по бейджу открывает сноску один раз и не листает страницу", () => {
     document.body.innerHTML = '<p>слово<span class="badge fn-badge" data-fn="1">1</span></p>';
     const { options, tap } = setup();

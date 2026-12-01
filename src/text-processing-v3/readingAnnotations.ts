@@ -17,6 +17,9 @@ export interface PreparedReadingHtml {
 const BLOCK_TAGS = new Set(["P", "H1", "H2", "H3", "H4", "H5", "H6", "BLOCKQUOTE", "LI", "DIV"]);
 const WORD_JOINER = "\u2060";
 const ANNOTATION_HINT_RE = /(?:data-footnotes|fn-ref|\sid=)/i;
+const EXTERNAL_HREF_RE = /^(https?:|mailto:|tel:)/i;
+const HTTP_HREF_RE = /^https?:/i;
+const EXTERNAL_LINK_HINT_RE = /<a\b[^>]*\bhref\s*=\s*["']?\s*(https?:|mailto:|tel:)/i;
 
 const decodeFragment = (href: string): string => {
   const raw = href.slice(1);
@@ -70,24 +73,138 @@ const renderFootnoteBadge = (label: string, id: string): HTMLElement => {
   return badge;
 };
 
-/** Последнее слово перед меткой и сам бейдж переносятся только вместе. */
+type WordSlice = {
+  text: Text;
+  index: number;
+  wordLength: number;
+  end: number;
+};
+
+/** Последнее слово текста: само слово и хвост пробелов перед сноской. */
+const wordAtEnd = (data: string): Omit<WordSlice, "text"> | null => {
+  const match = /(\S+)\s*$/.exec(data);
+  if (!match) return null;
+  return {
+    index: match.index,
+    wordLength: match[1].length,
+    end: match.index + match[0].length,
+  };
+};
+
+const lastWordIn = (root: Node): WordSlice | null => {
+  if (root.nodeType === Node.TEXT_NODE) {
+    const text = root as Text;
+    const found = wordAtEnd(text.data);
+    return found ? { text, ...found } : null;
+  }
+  if (!(root instanceof Element)) return null;
+  if (root.tagName === "BR" || root.tagName === "HR" || BLOCK_TAGS.has(root.tagName)) return null;
+
+  const texts: Text[] = [];
+  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+  let node = walker.nextNode() as Text | null;
+  while (node) {
+    texts.push(node);
+    node = walker.nextNode() as Text | null;
+  }
+  for (let i = texts.length - 1; i >= 0; i -= 1) {
+    if (!texts[i].data.trim()) continue;
+    const found = wordAtEnd(texts[i].data);
+    return found ? { text: texts[i], ...found } : null;
+  }
+  return null;
+};
+
+/** Слово непосредственно перед меткой. Через <br> и другой абзац не перешагиваем. */
+const findLastWordBefore = (sup: Element): WordSlice | null => {
+  let node: Node | null = sup.previousSibling;
+  while (node) {
+    if (node instanceof Element) {
+      if (node.tagName === "BR" || node.tagName === "HR" || BLOCK_TAGS.has(node.tagName)) return null;
+    }
+    const slice = lastWordIn(node);
+    if (slice) return slice;
+    if (node.nodeType === Node.TEXT_NODE && (node.textContent || "").trim()) return null;
+    node = node.previousSibling;
+  }
+  return null;
+};
+
+const pruneEmptyInline = (start: Node, stop: Node): void => {
+  let current: Node | null = start;
+  while (current && current !== stop) {
+    const parent = current.parentNode;
+    if (current.nodeType === Node.TEXT_NODE) {
+      if (current.textContent) return;
+      current.remove();
+      current = parent;
+      continue;
+    }
+    if (!(current instanceof Element) || BLOCK_TAGS.has(current.tagName)) return;
+    if (current.textContent || current.querySelector("img, br, hr")) return;
+    current.remove();
+    current = parent;
+  }
+};
+
+/** Слово с той же инлайновой обёрткой (strong, em), в которой оно стояло. */
+const styledWord = (slice: WordSlice, stop: Element): Node => {
+  const { text, index, wordLength, end } = slice;
+  const word = text.data.slice(index, index + wordLength);
+  const ancestors: HTMLElement[] = [];
+  let el = text.parentElement;
+  while (el && el !== stop && !BLOCK_TAGS.has(el.tagName)) {
+    ancestors.push(el);
+    el = el.parentElement;
+  }
+
+  text.data = text.data.slice(0, index) + text.data.slice(end);
+  if (!text.data) pruneEmptyInline(text, stop);
+
+  let node: Node = document.createTextNode(word);
+  for (const ancestor of ancestors) {
+    const clone = ancestor.cloneNode(false) as HTMLElement;
+    clone.removeAttribute("id");
+    clone.append(node);
+    node = clone;
+  }
+  return node;
+};
+
+/**
+ * Последнее слово перед меткой и сам бейдж переносятся только вместе.
+ * Целиком предыдущий элемент не берём: в указаниях это часто `<strong>` на всю фразу,
+ * и nowrap делает строку шире колонки — первые страницы остаются почти пустыми.
+ */
 const attachToWord = (sup: Element, badge: HTMLElement): void => {
   const wrap = document.createElement("span");
   wrap.className = "fn-word";
-  const prev = sup.previousSibling;
-
-  if (prev instanceof Text && /(\S+)\s*$/.test(prev.data)) {
-    const match = /(\S+)\s*$/.exec(prev.data);
-    const word = match?.[1] ?? "";
-    prev.data = prev.data.slice(0, prev.data.length - (match?.[0].length ?? 0));
-    wrap.append(document.createTextNode(word), badge);
-  } else if (prev instanceof Element) {
-    wrap.append(prev, badge);
+  const stop = sup.parentElement;
+  const slice = stop ? findLastWordBefore(sup) : null;
+  if (slice && stop) {
+    wrap.append(styledWord(slice, stop), badge);
   } else {
     wrap.append(badge);
   }
-
   sup.replaceWith(wrap);
+};
+
+/**
+ * Внешняя ссылка не должна уходить в роутер Framework7.
+ * http(s) ещё и открывается в новой вкладке, mailto и tel остаются в том же окне.
+ */
+const markExternalLinks = (root: ParentNode): void => {
+  root.querySelectorAll("a[href]").forEach((link) => {
+    const rawHref = link.getAttribute("href")?.trim();
+    if (!rawHref) return;
+    if (rawHref !== link.getAttribute("href")) link.setAttribute("href", rawHref);
+    if (!EXTERNAL_HREF_RE.test(rawHref)) return;
+    link.classList.add("external");
+    if (HTTP_HREF_RE.test(rawHref)) {
+      link.setAttribute("target", "_blank");
+      link.setAttribute("rel", "noopener noreferrer");
+    }
+  });
 };
 
 const extractFootnoteContent = (li: Element): string => {
@@ -149,18 +266,25 @@ export function scopeReadingAnnotations(html: string, scope: string): string {
  * При склейке нескольких текстов ключи заранее разводятся через `scopeReadingAnnotations`.
  */
 export function prepareReadingHtml(html: string): PreparedReadingHtml {
-  if (!ANNOTATION_HINT_RE.test(html)) {
+  const hasAnnotations = ANNOTATION_HINT_RE.test(html);
+  if (!hasAnnotations && !EXTERNAL_LINK_HINT_RE.test(html)) {
     return { html, footnotes: {} };
   }
 
   const root = document.createElement("div");
   root.innerHTML = html;
 
+  if (!hasAnnotations) {
+    markExternalLinks(root);
+    return { html: root.innerHTML, footnotes: {} };
+  }
+
   const footnotes: Record<string, string> = {};
   root.querySelectorAll("[data-footnotes]").forEach((section) => {
     section.querySelectorAll("li[data-fn]").forEach((li) => {
       const id = li.getAttribute("data-fn")?.trim();
       if (!id) return;
+      markExternalLinks(li);
       const content = extractFootnoteContent(li);
       if (content) footnotes[id] = content;
     });
@@ -175,6 +299,7 @@ export function prepareReadingHtml(html: string): PreparedReadingHtml {
   });
 
   liftEmptyAnchors(root);
+  markExternalLinks(root);
 
   return { html: root.innerHTML, footnotes };
 }
@@ -214,6 +339,16 @@ const ancestors = (target: EventTarget | null): Node[] => {
   }
   return nodes;
 };
+
+/** Клик по ссылке на другой сайт: листание страницы её не перехватывает. */
+export function isExternalLinkEvent(event: Event): boolean {
+  const path = event.composedPath();
+  const nodes = path.length > 0 ? path : ancestors(event.target);
+  for (const node of nodes) {
+    if (node instanceof HTMLAnchorElement && node.classList.contains("external")) return true;
+  }
+  return false;
+}
 
 export function textActionFromEvent(event: Event): TextAction | null {
   const path = event.composedPath();

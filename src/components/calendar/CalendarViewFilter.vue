@@ -53,7 +53,7 @@ const onSelect = (value: CalendarViewMode) => {
   --f7-segmented-strong-button-active-bg-color: var(--content-color-white-100);
   --f7-segmented-strong-button-active-box-shadow: 0 1px 3px rgba(31, 27, 26, 0.12);
   --f7-segmented-strong-button-font-weight: 400;
-  --f7-segmented-strong-button-active-font-weight: 700;
+  // --f7-segmented-strong-button-active-font-weight: 700;
   --f7-button-small-height: 30px;
   --f7-button-small-font-size: 14px;
   --f7-button-padding-horizontal: 6px;

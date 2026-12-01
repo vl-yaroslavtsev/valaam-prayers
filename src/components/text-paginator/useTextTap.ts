@@ -1,4 +1,8 @@
-import { textActionFromEvent, type TextAction } from "@/text-processing-v3/readingAnnotations";
+import {
+  isExternalLinkEvent,
+  textActionFromEvent,
+  type TextAction,
+} from "@/text-processing-v3/readingAnnotations";
 
 interface TextTapOptions {
   isBlocked: () => boolean;
@@ -24,6 +28,8 @@ export function useTextTap(options: TextTapOptions) {
   };
 
   const handleClick = (event: MouseEvent): void => {
+    if (isExternalLinkEvent(event)) return;
+
     const action = textActionFromEvent(event);
     if (action) event.preventDefault();
 

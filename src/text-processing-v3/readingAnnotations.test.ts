@@ -59,6 +59,78 @@ describe("prepareReadingHtml", () => {
     });
   });
 
+  it("склеивает со сноской только последнее слово фразы в strong, а не всю фразу", () => {
+    const html = [
+      "<p><strong>Собор святых. Прп. Елены Московской</strong>",
+      '<sup class="fn-ref" data-fn="1"><a href="#fn-1">1</a></sup><strong>.</strong></p>',
+      '<section data-footnotes><ol><li data-fn="1"><p>Сноска</p></li></ol></section>',
+    ].join("");
+
+    const root = mount(prepareReadingHtml(html).html);
+    const word = root.querySelector(".fn-word");
+
+    expect(word?.textContent?.replace(/\s/g, "")).toBe("Московской1");
+    expect(word?.querySelector("strong")?.textContent).toBe("Московской");
+    expect(root.querySelector("p")?.textContent).toContain("Собор святых. Прп. Елены");
+    expect(root.querySelector("p")?.textContent).toContain(".");
+  });
+
+  it("сохраняет инлайновое оформление единственного слова перед сноской", () => {
+    const html = [
+      '<p>Текст <em>знака</em><sup class="fn-ref" data-fn="1"><a href="#fn-1">1</a></sup></p>',
+      '<section data-footnotes><ol><li data-fn="1"><p>Сноска</p></li></ol></section>',
+    ].join("");
+
+    const root = mount(prepareReadingHtml(html).html);
+    const word = root.querySelector(".fn-word");
+
+    expect(word?.textContent?.replace(/\s/g, "")).toBe("знака1");
+    expect(word?.querySelector("em")?.textContent).toBe("знака");
+    expect(root.querySelector("p em")).toBe(word?.querySelector("em"));
+  });
+
+  it("помечает внешние ссылки в тексте и в примечании классом external, внутренние не трогает", () => {
+    const html = [
+      '<p>См. <a href=" http://www.patriarchia.ru/db/text/1.html ">сайт</a>',
+      ' и <a href="/days/20261201">день</a>',
+      '<sup class="fn-ref" data-fn="1"><a href="#fn-1">1</a></sup>.</p>',
+      '<section data-footnotes><ol>',
+      '<li data-fn="1"><p><a href="https://example.com/a">сайт</a>',
+      ' <a href="mailto:a@b.c">почта</a>',
+      ' <a href="/prayers/text/10">молитва</a></p></li>',
+      "</ol></section>",
+    ].join("");
+
+    const prepared = prepareReadingHtml(html);
+    const text = mount(prepared.html);
+    const note = mount(prepared.footnotes["1"]);
+    const site = text.querySelector('a[href="http://www.patriarchia.ru/db/text/1.html"]');
+    const day = text.querySelector('a[href="/days/20261201"]');
+    const noteSite = note.querySelector('a[href="https://example.com/a"]');
+    const mail = note.querySelector('a[href="mailto:a@b.c"]');
+    const prayer = note.querySelector('a[href="/prayers/text/10"]');
+
+    expect(site?.classList.contains("external")).toBe(true);
+    expect(site?.getAttribute("target")).toBe("_blank");
+    expect(site?.getAttribute("rel")).toBe("noopener noreferrer");
+    expect(day?.classList.contains("external")).toBe(false);
+
+    expect(noteSite?.classList.contains("external")).toBe(true);
+    expect(noteSite?.getAttribute("target")).toBe("_blank");
+    expect(mail?.classList.contains("external")).toBe(true);
+    expect(mail?.hasAttribute("target")).toBe(false);
+    expect(prayer?.classList.contains("external")).toBe(false);
+  });
+
+  it("помечает внешнюю ссылку и в тексте без сносок", () => {
+    const prepared = prepareReadingHtml('<p><a href="https://valaam.ru/">Сайт</a></p>');
+    const link = mount(prepared.html).querySelector("a");
+
+    expect(link?.classList.contains("external")).toBe(true);
+    expect(link?.getAttribute("target")).toBe("_blank");
+    expect(prepared.footnotes).toEqual({});
+  });
+
   it("не делает бейдж, если текста сноски нет, и всё равно убирает блок data-footnotes", () => {
     const html = [
       '<p>Слово<sup class="fn-ref" data-fn="9"><a href="#fn-9">9</a></sup></p>',
