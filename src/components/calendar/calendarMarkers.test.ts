@@ -237,9 +237,11 @@ describe("buildDayStyles", () => {
 });
 
 describe("getDayLegendBadge", () => {
-  it("возвращает null для дня без маркеров", () => {
+  it("возвращает null для дня без маркеров и для постных дней", () => {
     expect(getDayLegendBadge(null)).toBeNull();
     expect(getDayLegendBadge("")).toBeNull();
+    expect(getDayLegendBadge("f")).toBeNull();
+    expect(getDayLegendBadge("fw")).toBeNull();
   });
 
   it("возвращает ровно один самый приоритетный бейдж", () => {
@@ -264,8 +266,6 @@ describe("getDayLegendBadge", () => {
       kind: "valaam",
       label: "Праздник Валаама",
     });
-    expect(getDayLegendBadge("fw")).toEqual({ kind: "fast", label: "Пост" });
-    expect(getDayLegendBadge("f")).toEqual({ kind: "fast", label: "Пост" });
     expect(getDayLegendBadge("l")).toEqual({ kind: "week", label: "Сплошная седмица" });
   });
 });

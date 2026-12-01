@@ -384,6 +384,7 @@ const onContentClick = (event: MouseEvent) => {
     --day-text: var(--content-color-white-100);
     --day-title: var(--content-color-white-100);
     --day-muted: rgba(255, 255, 255, 0.88);
+    --day-accent: #fff2c6;
     --day-line: rgba(255, 255, 255, 0.28);
     --day-badge-bg: rgba(255, 255, 255, 0.22);
     --day-badge-text: var(--content-color-white-100);
@@ -603,7 +604,7 @@ const onContentClick = (event: MouseEvent) => {
   color: var(--day-muted);
 
   :deep(a) {
-    color: inherit;
+    color: var(--day-accent);
     text-decoration: none;
   }
 }
