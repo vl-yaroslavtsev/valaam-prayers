@@ -409,6 +409,7 @@ const onContentClick = (event: MouseEvent) => {
   --day-muted: var(--content-color-black-60);
   --day-accent: var(--brand-color-primary-accent-50);
   --day-line: var(--content-color-black-10);
+  --day-fast-border: rgba(116, 173, 219, 0.4);
   --day-badge-bg: rgba(31, 27, 26, 0.06);
   --day-badge-text: rgba(31, 27, 26, 0.78);
 
@@ -437,6 +438,7 @@ const onContentClick = (event: MouseEvent) => {
   --day-muted: var(--content-color-baige-60);
   --day-accent: var(--brand-color-primary-accent-70);
   --day-line: var(--content-color-baige-10);
+  --day-fast-border: rgba(204, 230, 250, 0.22);
   --day-badge-bg: rgba(255, 255, 255, 0.1);
   --day-badge-text: rgba(255, 255, 255, 0.86);
 
@@ -491,6 +493,7 @@ const onContentClick = (event: MouseEvent) => {
   // Полупрозрачный слой поверх фона карточки, чтобы в светлой теме тинт не серел от #f1f1f1
   &.is-fast {
     background-image: linear-gradient(rgba(204, 230, 250, 0.4), rgba(204, 230, 250, 0.4)); //linear-gradient(rgba(204, 230, 250, 0.45), rgba(204, 230, 250, 0.45));
+    box-shadow: inset 0 0 0 1px var(--day-fast-border);
   }
 
   &.is-holiday {
