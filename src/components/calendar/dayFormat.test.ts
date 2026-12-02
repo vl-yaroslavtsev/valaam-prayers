@@ -5,7 +5,9 @@ import {
   buildSrcset,
   formatDayShortDate,
   formatMonthTitle,
+  formatPhotoCaption,
   getDayHeader,
+  getDayPhotoUrls,
   getSectionTitle,
   getVisibleSections,
   htmlToText,
@@ -117,6 +119,43 @@ describe("картинки", () => {
     expect(buildSrcset("/a.jpg", null, "/c.jpg")).toBe("/a.jpg 414w, /c.jpg 1245w");
     expect(buildSrcset("/a.jpg", "/a.jpg", "/a.jpg")).toBe("/a.jpg 1245w");
     expect(buildSrcset(null, null, null)).toBeUndefined();
+  });
+
+  it("getDayPhotoUrls без интернета возвращает только picture, с интернетом — 3x (или 2x)", () => {
+    expect(getDayPhotoUrls("/1x.webp", "/2x.webp", "/3x.webp", false)).toEqual({
+      previewUrl: "/1x.webp",
+      hiResUrl: null,
+    });
+    expect(getDayPhotoUrls("/1x.webp", "/2x.webp", "/3x.webp", true)).toEqual({
+      previewUrl: "/1x.webp",
+      hiResUrl: "/3x.webp",
+    });
+    expect(getDayPhotoUrls("/1x.webp", "/2x.webp", null, true)).toEqual({
+      previewUrl: "/1x.webp",
+      hiResUrl: "/2x.webp",
+    });
+    expect(getDayPhotoUrls("/1x.webp", "/1x.webp", "/1x.webp", true)).toEqual({
+      previewUrl: "/1x.webp",
+      hiResUrl: null,
+    });
+    expect(getDayPhotoUrls(null, null, "/3x.webp", true)).toEqual({
+      previewUrl: "/3x.webp",
+      hiResUrl: null,
+    });
+    expect(getDayPhotoUrls(null, null, null, true)).toEqual({
+      previewUrl: null,
+      hiResUrl: null,
+    });
+  });
+
+  it("formatPhotoCaption декодирует сущности, убирает лишние пробелы и экранирует спецсимволы", () => {
+    expect(formatPhotoCaption('Образ Божией Матери &quot;Светописанный&quot; ')).toBe(
+      'Образ Божией Матери "Светописанный"'
+    );
+    expect(formatPhotoCaption("Икона  св.  Феклы")).toBe("Икона св. Феклы");
+    expect(formatPhotoCaption("А &amp; Б <1>")).toBe("А &amp; Б &lt;1&gt;");
+    expect(formatPhotoCaption("   ")).toBeUndefined();
+    expect(formatPhotoCaption(null)).toBeUndefined();
   });
 
   describe("нативный мост", () => {

@@ -172,6 +172,46 @@ export function buildSrcset(
   return [...byUrl].map(([url, width]) => `${url} ${width}w`).join(", ");
 }
 
+export interface DayPhotoUrls {
+  /** URL из офлайн-кэша / карточки дня — показываем сразу */
+  previewUrl: string | null;
+  /** URL лучшего качества для догрузки при наличии сети (null в офлайне или если совпадает с previewUrl) */
+  hiResUrl: string | null;
+}
+
+/**
+ * URL иконы дня для полноэкранного просмотра: без сети показываем как есть (picture),
+ * с сетью догружаем лучшую доступную версию (3x -> 2x -> 1x).
+ */
+export function getDayPhotoUrls(
+  picture: string | null,
+  picture2x: string | null,
+  picture3x: string | null,
+  online: boolean
+): DayPhotoUrls {
+  const baseUrl = resolveImageUrl(picture);
+  const bestUrl = online ? resolveImageUrl(picture3x || picture2x || picture) : baseUrl;
+
+  if (!baseUrl) {
+    return { previewUrl: bestUrl, hiResUrl: null };
+  }
+  return {
+    previewUrl: baseUrl,
+    hiResUrl: bestUrl && bestUrl !== baseUrl ? bestUrl : null,
+  };
+}
+
+/**
+ * Подпись иконы для PhotoBrowser (который вставляет caption как HTML):
+ * декодируем HTML-сущности из API (например, &quot;) и экранируем перед вставкой.
+ */
+export function formatPhotoCaption(desc: string | null | undefined): string | undefined {
+  if (!desc) return undefined;
+  const text = htmlToText(desc);
+  if (!text) return undefined;
+  return text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+}
+
 export function getSectionTitle(section: ReadingsSection): string | null {
   const parts = [section.title, section.label].filter(Boolean);
   return parts.length ? parts.join(" · ") : null;

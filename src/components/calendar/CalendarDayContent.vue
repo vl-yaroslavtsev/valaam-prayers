@@ -16,10 +16,16 @@
       </div>
 
       <div class="day-date">
-        <div v-if="pictureSrc" class="day-image">
+        <button
+          v-if="pictureSrc"
+          type="button"
+          class="day-image"
+          :aria-label="pictureAlt || 'Открыть икону дня'"
+          @click="openPicture"
+        >
           <img class="day-image-bg" :src="pictureSrc" alt="" aria-hidden="true" />
-          <img class="day-image-fg" :src="pictureSrc" :alt="day.picture_desc ?? ''" />
-        </div>
+          <img class="day-image-fg" :src="pictureSrc" :alt="pictureAlt" />
+        </button>
         <div class="day-date-text">
           <p class="day-old-style">{{ header.oldStyle }}</p>
           <div class="day-number">
@@ -178,14 +184,18 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref } from "vue";
-import type { Router } from "framework7/types";
+import { computed, onBeforeUnmount, ref } from "vue";
+import type { PhotoBrowser, Router } from "framework7/types";
+import { f7 } from "framework7-vue";
 import { useTheme } from "@/composables/useTheme";
 import SvgIcon from "@/components/SvgIcon.vue";
 import type { CalendarDayApiElement } from "@/services/api/DaysApi";
+import { isOnline } from "@/services/download/network";
 import {
   FASTING_ICONS,
+  formatPhotoCaption,
   getDayHeader,
+  getDayPhotoUrls,
   getSectionTitle,
   getVisibleSections,
   htmlToText,
@@ -234,6 +244,7 @@ const fastingIcon = computed(() => FASTING_ICONS[day.fasting.rules.monastic?.cod
 
 const header = computed(() => getDayHeader(day.code));
 const pictureSrc = computed(() => resolveImageUrl(day.picture));
+const pictureAlt = computed(() => (day.picture_desc ? htmlToText(day.picture_desc) : ""));
 
 // Название правила совпадает с названием поста у дней без поста («Поста нет»), второй раз не повторяем
 const fastingRule = computed(() => {
@@ -269,6 +280,113 @@ const signColor = (sign: HolidaySign) => {
   if (sign === "six") return isDarkMode.value ? "baige-90" : "black-primary";
   return isDarkMode.value ? "primary-accent-70" : "primary-accent-50";
 };
+
+type PhotoBrowserInternal = PhotoBrowser.PhotoBrowser & {
+  destroyed?: boolean;
+  modal?: { destroyed?: boolean; destroy?: () => void };
+};
+
+let activePhotoBrowser: PhotoBrowserInternal | null = null;
+let hiResPreload: HTMLImageElement | null = null;
+
+const cancelHiResPreload = () => {
+  if (!hiResPreload) return;
+  hiResPreload.onload = null;
+  hiResPreload.onerror = null;
+  hiResPreload = null;
+};
+
+// Полноэкранный просмотр иконы дня: без сети показываем кэшированную версию как есть,
+// с сетью — сразу показываем превью и бесшовно подменяем его на 3x после загрузки
+const openPicture = () => {
+  if (activePhotoBrowser) return;
+
+  const { previewUrl, hiResUrl } = getDayPhotoUrls(
+    day.picture,
+    day.picture_2x,
+    day.picture_3x,
+    isOnline()
+  );
+  if (!previewUrl) return;
+
+  cancelHiResPreload();
+
+  let initialUrl = previewUrl;
+  let preload: HTMLImageElement | null = null;
+
+  if (hiResUrl) {
+    preload = new Image();
+    preload.src = hiResUrl;
+    if (preload.complete && preload.naturalWidth > 0) {
+      initialUrl = hiResUrl;
+      preload = null;
+    }
+  }
+
+  const caption = formatPhotoCaption(day.picture_desc);
+  const instance = f7.photoBrowser.create({
+    photos: [{ url: initialUrl, caption }],
+    type: "standalone",
+    theme: isDarkMode.value ? "dark" : "light",
+    navbar: true,
+    toolbar: false,
+    lazy: false,
+    virtualSlides: false,
+    exposition: true,
+    expositionHideCaptions: true,
+    swipeToClose: true,
+  }) as PhotoBrowserInternal;
+
+  instance.once("closed", () => {
+    cancelHiResPreload();
+    if (activePhotoBrowser === instance) {
+      activePhotoBrowser = null;
+    }
+    const modal = instance.modal;
+    queueMicrotask(() => {
+      if (modal && !modal.destroyed) modal.destroy?.();
+      if (!instance.destroyed) instance.destroy();
+    });
+  });
+
+  activePhotoBrowser = instance;
+  instance.open(0);
+
+  if (preload && hiResUrl) {
+    hiResPreload = preload;
+    const applyHiRes = () => {
+      if (activePhotoBrowser !== instance || !instance.opened) return;
+      const img = instance.$el?.find(".photo-browser-slide img")[0] as HTMLImageElement | undefined;
+      if (img) img.src = hiResUrl;
+    };
+    preload.onload = () => {
+      if (hiResPreload !== preload) return;
+      if (typeof preload.decode === "function") {
+        preload.decode().then(applyHiRes, applyHiRes);
+      } else {
+        applyHiRes();
+      }
+    };
+    preload.onerror = () => {
+      if (hiResPreload === preload) cancelHiResPreload();
+    };
+    if (preload.complete && preload.naturalWidth > 0) {
+      applyHiRes();
+    }
+  }
+};
+
+onBeforeUnmount(() => {
+  cancelHiResPreload();
+  if (!activePhotoBrowser) return;
+  const pb = activePhotoBrowser;
+  activePhotoBrowser = null;
+  if (pb.opened) {
+    pb.close();
+  } else if (!pb.destroyed) {
+    pb.destroy();
+  }
+});
 
 // Внутренние ссылки (святые, чтения, карточки) открываем через роутер Framework7
 const onContentClick = (event: MouseEvent) => {
@@ -505,11 +623,16 @@ const onContentClick = (event: MouseEvent) => {
 
 .day-image {
   position: relative;
+  display: block;
   flex-shrink: 0;
   width: 117px;
   height: 156px;
+  padding: 0;
+  border: 0;
   overflow: hidden;
   border-radius: 10px;
+  background: none;
+  cursor: pointer;
 
   img {
     position: absolute;

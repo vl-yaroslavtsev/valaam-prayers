@@ -46,7 +46,7 @@ import Searchbar from "framework7/components/searchbar";
 //import Messages from "framework7/components/messages";
 //import Messagebar from "framework7/components/messagebar";
 import Swiper from "framework7/components/swiper";
-//import PhotoBrowser from "framework7/components/photo-browser";
+import PhotoBrowser from "framework7/components/photo-browser";
 import Notification from "framework7/components/notification";
 import Autocomplete from "framework7/components/autocomplete";
 import Tooltip from "framework7/components/tooltip";
@@ -97,7 +97,7 @@ Framework7.use([
   // Messages,
   // Messagebar,
   Swiper,
-  // PhotoBrowser,
+  PhotoBrowser,
   Notification,
   Autocomplete,
   Tooltip,
