@@ -20,7 +20,8 @@ export type DayLegendBadgeKind =
   | "great"
   | "valaam"
   | "memorial"
-  | "week";
+  | "week"
+  | "fast";
 
 export interface DayLegendBadge {
   kind: DayLegendBadgeKind;
@@ -190,8 +191,7 @@ export function buildDayStyles(days: Record<string, string | null>): DayStylesMa
 
 /**
  * Главный бейдж легенды для шапки режима «День» (не более одного на карточку).
- * Пост не выводим (он показан в отдельной плашке ниже), сплошную седмицу скрываем
- * при сочетании с постом (`fw`), где маркер седмицы нужен лишь для полосы в месяце.
+ * Приоритет: Пасха > двунадесятый > великий > поминовение > Валаам > пост > сплошная седмица.
  */
 export function getDayLegendBadge(raw: string | null | undefined): DayLegendBadge | null {
   const { backgrounds, outlines } = parseMarkers(raw);
@@ -200,8 +200,7 @@ export function getDayLegendBadge(raw: string | null | undefined): DayLegendBadg
   if (backgrounds.includes("great")) return { kind: "great", label: "Великий праздник" };
   if (outlines.includes("memorial")) return { kind: "memorial", label: "Поминовение усопших" };
   if (outlines.includes("valaam")) return { kind: "valaam", label: "Праздник Валаама" };
-  if (backgrounds.includes("week") && !backgrounds.includes("fast")) {
-    return { kind: "week", label: "Сплошная седмица" };
-  }
+  if (backgrounds.includes("fast")) return { kind: "fast", label: "Пост" };
+  if (backgrounds.includes("week")) return { kind: "week", label: "Сплошная седмица" };
   return null;
 }

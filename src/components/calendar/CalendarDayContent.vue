@@ -67,7 +67,12 @@
 
     <section
       v-if="saintBlocks.length"
-      :class="['day-card', 'day-saints-card', { 'is-major-feast': isMajorFeast }]"
+      :class="[
+        'day-card',
+        'day-saints-card',
+        tintedCardClasses,
+        { 'is-major-feast': isMajorFeast && !isEaster },
+      ]"
     >
       <template v-for="(block, blockIndex) in saintBlocks" :key="blockIndex">
         <!-- Разделитель блоков: тонкая линия, как в списках тропарей и чтений -->
@@ -76,7 +81,10 @@
           <div v-for="(line, lineIndex) in block" :key="lineIndex" class="day-saint-line">
             <SvgIcon
               v-if="line.sign"
-              :class="['day-saint-sign', { 'is-red-sign': isMajorFeast && line.sign !== 'six' }]"
+              :class="[
+                'day-saint-sign',
+                { 'is-red-sign': isMajorFeast && !isEaster && line.sign !== 'six' },
+              ]"
               :icon="SIGN_ICONS[line.sign]"
               :size="26"
               :color="signColor(line.sign)"
@@ -255,8 +263,9 @@ const arrowCircleColor = computed(() =>
   isEaster.value || isDarkMode.value ? "white" : "black-primary"
 );
 
-// Шестеричная служба - чёрный знак, остальные - акцентным цветом
+// Шестеричная служба - чёрный знак, остальные - акцентным цветом; на Пасхе все знаки белые
 const signColor = (sign: HolidaySign) => {
+  if (isEaster.value) return "white";
   if (sign === "six") return isDarkMode.value ? "baige-90" : "black-primary";
   return isDarkMode.value ? "primary-accent-70" : "primary-accent-50";
 };
@@ -363,7 +372,7 @@ const onContentClick = (event: MouseEvent) => {
 
   // Полупрозрачный слой поверх фона карточки, чтобы в светлой теме тинт не серел от #f1f1f1
   &.is-fast {
-    background-image: linear-gradient(rgba(204, 230, 250, 0.45), rgba(204, 230, 250, 0.45));
+    background-image: linear-gradient(rgba(204, 230, 250, 0.4), rgba(204, 230, 250, 0.4)); //linear-gradient(rgba(204, 230, 250, 0.45), rgba(204, 230, 250, 0.45));
   }
 
   &.is-holiday {
@@ -652,6 +661,13 @@ const onContentClick = (event: MouseEvent) => {
     .day-saint-text :deep(strong em),
     .day-saint-text :deep(strong em a) {
       color: var(--calendar-red);
+    }
+  }
+
+  &.is-easter {
+    .day-saint-text :deep(strong em),
+    .day-saint-text :deep(strong em a) {
+      color: var(--content-color-white-100);
     }
   }
 }
