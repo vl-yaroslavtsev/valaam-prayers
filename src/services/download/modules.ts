@@ -35,12 +35,16 @@ function toAbsoluteUrl(path: string): string {
   return path.startsWith("http") ? path : `${MEDIA_BASE_URL}${path}`;
 }
 
+const LOCAL_HOSTNAMES = ["localhost", "127.0.0.1"];
+
 /**
- * В dev-сервере Vite проксирует /upload на app.valaam.ru.
+ * Vite проксирует /upload на app.valaam.ru и в dev-сервере, и в `vite preview` (preview.proxy по умолчанию = server.proxy).
  * Иначе fetch с localhost режется CORS. В кэш по-прежнему пишется абсолютный URL.
+ * У `vite preview` MODE = production, поэтому смотрим ещё и на хост страницы.
  */
 function iconRequestUrl(absoluteUrl: string): string {
-  if (import.meta.env.MODE !== "development") return absoluteUrl;
+  const isLocalPage = typeof location !== "undefined" && LOCAL_HOSTNAMES.includes(location.hostname);
+  if (import.meta.env.MODE !== "development" && !isLocalPage) return absoluteUrl;
   const url = new URL(absoluteUrl);
   if (url.origin !== MEDIA_BASE_URL) return absoluteUrl;
   return `${url.pathname}${url.search}`;

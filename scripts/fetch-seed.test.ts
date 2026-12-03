@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
   calendarDownloadRange,
+  collectAboutMonasteryImages,
+  extractHtmlImgUrls,
   formatDateCode,
   inclusiveDayCount,
   isImageBuffer,
@@ -8,6 +10,7 @@ import {
   nextDateCode,
   safeIconRelative,
   selectUpcomingIcons,
+  toMediaRelativePath,
   validateWidgetItems,
 } from "./fetch-seed.mjs";
 
@@ -93,5 +96,57 @@ describe("validateWidgetItems", () => {
     const problems = validateWidgetItems([day("20261020", 1), broken], { from: "20261020", to: "20261021" });
     expect(problems.some((problem) => problem.includes("ожидалась 20261021"))).toBe(true);
     expect(problems.some((problem) => problem.includes("monastic"))).toBe(true);
+  });
+});
+
+describe("картинки О монастыре", () => {
+  it("выбирает атрибуты <img> в порядке src -> data-src -> data-srcorig и игнорирует <image>", () => {
+    const html = [
+      '<p>Текст</p>',
+      '<img class="lazy" data-src="/upload/app/prayers/1/a.webp" data-srcorig="/upload/app/prayers/1/a-orig.webp" />',
+      '<IMG SRC="" data-srcorig="/upload/app/prayers/1/b.webp">',
+      "<img src='/upload/app/prayers/1/c.webp' data-src='/upload/app/prayers/1/ignored.webp'>",
+      '<img alt="1 > 2" src="/upload/app/prayers/1/d.webp">',
+      '<image src="/upload/app/prayers/1/not-img.webp">',
+    ].join("");
+
+    expect(extractHtmlImgUrls(html)).toEqual([
+      "/upload/app/prayers/1/a.webp",
+      "/upload/app/prayers/1/b.webp",
+      "/upload/app/prayers/1/c.webp",
+      "/upload/app/prayers/1/d.webp",
+    ]);
+  });
+
+  it("принимает только /upload/... с хоста приложения и отсекает data: и чужие хосты", () => {
+    expect(toMediaRelativePath("/upload/webp/cover.webp")).toBe("upload/webp/cover.webp");
+    expect(toMediaRelativePath("https://app.valaam.ru/upload/app/a.webp?v=1")).toBe("upload/app/a.webp");
+    expect(toMediaRelativePath("https://other.example/upload/c.webp")).toBeNull();
+    expect(toMediaRelativePath("data:image/gif;base64,AAAA")).toBeNull();
+    expect(toMediaRelativePath("/upload/../etc/passwd")).toBeNull();
+  });
+
+  it("собирает picture/picture_2x/picture_3x и <img> из всех текстовых полей без дублей", () => {
+    const items = [
+      {
+        id: 65480,
+        picture: "/upload/webp/api/iblock/b1e/414_q75/cover.webp",
+        picture_2x: "/upload/webp/api/iblock/b1e/828_q75/cover.webp",
+        picture_3x: null,
+        text: '<img data-src="/upload/app/prayers/65480/a.webp" data-srcorig="/upload/app/prayers/65480/a-orig.webp" />',
+        text_cs: '<img src="/upload/app/prayers/65480/a.webp" />',
+        text_cs_cf: '<img src="https://app.valaam.ru/upload/app/prayers/65480/cf.webp" />',
+        text_ru:
+          '<img src="/upload/app/prayers/65480/b.webp" /><img src="data:image/gif;base64,AAAA" /><img src="https://other.example/c.webp" />',
+      },
+    ];
+
+    expect(collectAboutMonasteryImages(items)).toEqual([
+      "upload/webp/api/iblock/b1e/414_q75/cover.webp",
+      "upload/webp/api/iblock/b1e/828_q75/cover.webp",
+      "upload/app/prayers/65480/a.webp",
+      "upload/app/prayers/65480/cf.webp",
+      "upload/app/prayers/65480/b.webp",
+    ]);
   });
 });

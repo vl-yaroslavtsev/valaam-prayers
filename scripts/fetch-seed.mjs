@@ -18,6 +18,10 @@ const SEED_VERSION = 1;
 const PAGE_SIZE = 100;
 const MOLITVOSLOV_ROOT_SECTION_ID = 842;
 const LITURGICAL_BOOKS_SECTION_ID = 937;
+const ABOUT_MONASTERY_SECTION_ID = 1736;
+const IMAGE_SRC_ATTRS = ["src", "data-src", "data-srcorig"];
+const PRAYER_HTML_FIELDS = ["text", "text_cs", "text_cs_cf", "text_ru"];
+const UPLOAD_MEDIA_PATH_RE = /^\/upload\/[^\\<>:"|?*\x00-\x1f]+$/;
 /** Запас от рассинхронизации часов и пересечения с запросом: modified_since = createdAt заберёт всё изменённое после съёма */
 const CREATED_AT_MARGIN_MS = 60_000;
 const REQUEST_TIMEOUT_MS = 60_000;
@@ -85,12 +89,12 @@ export function safeIconRelative(icon) {
   return icon.slice(1);
 }
 
-export function isImageBuffer(bytes) {
+export function isImageBuffer(bytes, relative = "") {
   if (!bytes || bytes.length < 12) return false;
   if (bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff) return true;
   if (bytes[0] === 0x89 && bytes[1] === 0x50 && bytes[2] === 0x4e && bytes[3] === 0x47) return true;
   if (bytes[0] === 0x47 && bytes[1] === 0x49 && bytes[2] === 0x46) return true;
-  return (
+  if (
     bytes[0] === 0x52 &&
     bytes[1] === 0x49 &&
     bytes[2] === 0x46 &&
@@ -99,7 +103,126 @@ export function isImageBuffer(bytes) {
     bytes[9] === 0x45 &&
     bytes[10] === 0x42 &&
     bytes[11] === 0x50
-  );
+  ) {
+    return true;
+  }
+  if (relative.toLowerCase().endsWith(".svg")) {
+    const head = Buffer.from(bytes.subarray(0, 256)).toString("utf8").replace(/^\uFEFF/, "").trimStart().toLowerCase();
+    return head.startsWith("<svg") || (head.startsWith("<?xml") && head.includes("<svg"));
+  }
+  return false;
+}
+
+function decodeHtmlEntities(value) {
+  return value
+    .replace(/&amp;/gi, "&")
+    .replace(/&quot;/gi, '"')
+    .replace(/&#39;|&apos;/gi, "'")
+    .replace(/&lt;/gi, "<")
+    .replace(/&gt;/gi, ">");
+}
+
+/** Извлекает выбранный URL (src -> data-src -> data-srcorig) из каждого тега <img> в HTML. */
+export function extractHtmlImgUrls(html) {
+  if (typeof html !== "string" || !html) return [];
+  const results = [];
+  const len = html.length;
+  let i = 0;
+
+  while (i < len) {
+    const start = html.indexOf("<", i);
+    if (start === -1) break;
+    i = start + 1;
+    if (i + 3 > len) break;
+    const tag = html.slice(i, i + 3).toLowerCase();
+    if (tag !== "img") continue;
+    const afterTag = html[i + 3];
+    if (afterTag !== undefined && !/[\s/>]/.test(afterTag)) continue;
+    i += 3;
+
+    const attrs = new Map();
+    while (i < len) {
+      while (i < len && /[\s/]/.test(html[i])) i++;
+      if (i >= len || html[i] === ">") {
+        if (i < len) i++;
+        break;
+      }
+      const nameStart = i;
+      while (i < len && !/[\s=/>]/.test(html[i])) i++;
+      const name = html.slice(nameStart, i).toLowerCase();
+      while (i < len && /\s/.test(html[i])) i++;
+
+      let value = "";
+      if (i < len && html[i] === "=") {
+        i++;
+        while (i < len && /\s/.test(html[i])) i++;
+        if (i < len && (html[i] === '"' || html[i] === "'")) {
+          const quote = html[i++];
+          const valStart = i;
+          while (i < len && html[i] !== quote) i++;
+          value = html.slice(valStart, i);
+          if (i < len && html[i] === quote) i++;
+        } else {
+          const valStart = i;
+          while (i < len && !/[\s>]/.test(html[i])) i++;
+          value = html.slice(valStart, i);
+        }
+      }
+      if (name && !attrs.has(name)) {
+        attrs.set(name, decodeHtmlEntities(value));
+      }
+    }
+
+    const picked = IMAGE_SRC_ATTRS.find((attrName) => attrs.get(attrName)?.trim());
+    if (picked) results.push(attrs.get(picked));
+  }
+
+  return results;
+}
+
+/** Относительный путь upload/... для картинки с сервера приложения. null для внешних хостов, data: и небезопасных путей. */
+export function toMediaRelativePath(raw, origin = "https://app.valaam.ru") {
+  if (typeof raw !== "string") return null;
+  const trimmed = raw.trim();
+  if (!trimmed || /^data:/i.test(trimmed)) return null;
+  let parsed;
+  try {
+    parsed = new URL(trimmed, origin);
+  } catch {
+    return null;
+  }
+  if (parsed.origin !== origin) return null;
+  const pathname = parsed.pathname;
+  if (!pathname.startsWith("/upload/") || pathname.includes("..") || pathname.includes("\\") || pathname.includes("//")) {
+    return null;
+  }
+  if (!UPLOAD_MEDIA_PATH_RE.test(pathname)) return null;
+  return pathname.slice(1);
+}
+
+/** Собирает относительные пути картинок раздела «О монастыре»: picture/picture_2x/picture_3x и <img> из текстов. */
+export function collectAboutMonasteryImages(items, origin = "https://app.valaam.ru") {
+  const seen = new Set();
+  const result = [];
+  const add = (raw) => {
+    const relative = toMediaRelativePath(raw, origin);
+    if (!relative || seen.has(relative)) return;
+    seen.add(relative);
+    result.push(relative);
+  };
+
+  for (const item of items) {
+    if (!item || typeof item !== "object") continue;
+    add(item.picture);
+    add(item.picture_2x);
+    add(item.picture_3x);
+    for (const field of PRAYER_HTML_FIELDS) {
+      for (const rawSrc of extractHtmlImgUrls(item[field])) {
+        add(rawSrc);
+      }
+    }
+  }
+  return result;
 }
 
 export function selectUpcomingIcons(items, today, limit = ICON_COUNT) {
@@ -232,7 +355,7 @@ async function downloadIcon(origin, relative, root) {
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       if (new URL(res.url).protocol !== "https:") throw new Error("ответ пришёл не по https");
       const bytes = Buffer.from(await res.arrayBuffer());
-      if (!isImageBuffer(bytes)) throw new Error("ответ не изображение");
+      if (!isImageBuffer(bytes, relative)) throw new Error("ответ не изображение");
       const dest = iconDestination(root, relative);
       await mkdir(path.dirname(dest), { recursive: true });
       await writeFile(dest, bytes);
@@ -338,11 +461,12 @@ function createClient(base) {
       try {
         const res = await fetch(url, { signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS) });
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        const body = await res.json();
+        const rawText = await res.text();
+        const body = JSON.parse(rawText);
         if (body?.status !== "success" || body.data == null) {
           throw new Error(`Ответ API не success: ${JSON.stringify(body?.errors ?? body).slice(0, 200)}`);
         }
-        return { body, serverDate: res.headers.get("date") };
+        return { body, rawBytes: Buffer.byteLength(rawText, "utf8"), serverDate: res.headers.get("date") };
       } catch (err) {
         lastError = err;
         if (attempt < REQUEST_ATTEMPTS) await sleep(1000 * 2 ** (attempt - 1));
@@ -414,7 +538,15 @@ async function main() {
         const file = fileName(page);
         const bytes = await writeEnvelope(file, endpointFor(page), result.body);
         console.log(file);
-        return { file, bytes, ...extra, page, totalPages, items: result.body.data.items?.length ?? 0 };
+        return {
+          file,
+          bytes,
+          rawBytes: result.rawBytes,
+          ...extra,
+          page,
+          totalPages,
+          items: result.body.data.items?.length ?? 0,
+        };
       };
 
       const first = await client.request(endpointFor(1));
@@ -454,6 +586,27 @@ async function main() {
       );
     }
 
+    const origin = new URL(options.base).origin;
+
+    const aboutMonasteryCount = (
+      await client.request(`/prayers/count?section_id=${ABOUT_MONASTERY_SECTION_ID}`)
+    ).body.data;
+    const aboutMonasteryFiles = await fetchPages(
+      "/prayers/list",
+      { section_id: String(ABOUT_MONASTERY_SECTION_ID) },
+      (page) => `about-monastery-${pad(page)}.json`,
+      {}
+    );
+    const aboutMonasteryItems = await readWidgetItems(tmpDir, aboutMonasteryFiles);
+    const aboutMonasteryImagePaths = collectAboutMonasteryImages(aboutMonasteryItems, origin);
+    const aboutMonasteryImages = await mapLimit(aboutMonasteryImagePaths, options.concurrency, async (relative, index) => {
+      const size = await downloadIcon(origin, relative, tmpDir);
+      console.log(`картинка О монастыре ${index + 1}/${aboutMonasteryImagePaths.length}: ${relative} (${size} байт)`);
+      return { file: relative, bytes: size };
+    });
+    const aboutMonasteryApiSize =
+      sum(aboutMonasteryFiles, (file) => file.rawBytes) + sum(aboutMonasteryImages, (img) => img.bytes);
+
     const widgetRange = calendarDownloadRange();
     const today = formatDateCode();
     console.log(`виджет ${widgetRange.from}–${widgetRange.to}, иконки с ${today}`);
@@ -469,13 +622,12 @@ async function main() {
     const icons = selectUpcomingIcons(widgetItems, today);
     if (icons.length === 0) throw new Error(`Нет иконок виджета с ${today} по ${widgetRange.to}`);
     if (icons.length < ICON_COUNT) console.warn(`Предупреждение: иконок с ${today} вперёд ${icons.length}, лимит ${ICON_COUNT}`);
-    const origin = new URL(options.base).origin;
     await mapLimit(icons, options.concurrency, async (relative, index) => {
       const size = await downloadIcon(origin, relative, tmpDir);
       console.log(`иконка ${index + 1}/${icons.length}: ${relative} (${size} байт)`);
     });
 
-    const stripItems = ({ items, ...file }) => file;
+    const stripMeta = ({ items, rawBytes, ...file }) => file;
     const manifest = {
       seedVersion: SEED_VERSION,
       createdAt,
@@ -486,12 +638,17 @@ async function main() {
       modules: {
         calendar: {
           apiSize: daysCount.size,
-          files: calendarFiles.map(stripItems),
+          files: calendarFiles.map(stripMeta),
         },
         molitvoslov: {
           apiSize: sectionCounts.reduce((sum, section) => sum + section.size, 0),
           sections: molitvoslovSections,
-          files: molitvoslovFiles.map(stripItems),
+          files: molitvoslovFiles.map(stripMeta),
+        },
+        aboutMonastery: {
+          apiSize: aboutMonasteryApiSize,
+          files: aboutMonasteryFiles.map(stripMeta),
+          images: aboutMonasteryImages,
         },
       },
       widget: {
@@ -504,6 +661,7 @@ async function main() {
     const itemTotals = {
       calendar: { got: sum(calendarFiles, (f) => f.items), expected: daysCount.count },
       molitvoslov: { got: sum(molitvoslovFiles, (f) => f.items), expected: sum(sectionCounts, (s) => s.count) },
+      aboutMonastery: { got: sum(aboutMonasteryFiles, (f) => f.items), expected: aboutMonasteryCount.count },
     };
     await verifySeed(tmpDir, manifest, itemTotals, widgetRange);
 
@@ -514,13 +672,20 @@ async function main() {
     await rename(tmpDir, outDir);
 
     const totalBytes = sum(
-      [...indexes, ...calendarFiles, ...molitvoslovFiles, ...widgetFiles],
+      [...indexes, ...calendarFiles, ...molitvoslovFiles, ...aboutMonasteryFiles, ...aboutMonasteryImages, ...widgetFiles],
       (file) => file.bytes
     );
-    const fileCount = indexes.length + calendarFiles.length + molitvoslovFiles.length + widgetFiles.length + 1;
+    const fileCount =
+      indexes.length +
+      calendarFiles.length +
+      molitvoslovFiles.length +
+      aboutMonasteryFiles.length +
+      aboutMonasteryImages.length +
+      widgetFiles.length +
+      1;
     console.log(
       `Готово: ${path.relative(projectRoot, outDir) || outDir}, файлов ${fileCount}, ` +
-        `${(totalBytes / 1048576).toFixed(1)} МБ, иконок виджета ${icons.length}`
+        `${(totalBytes / 1048576).toFixed(1)} МБ, картинок О монастыре ${aboutMonasteryImages.length}, иконок виджета ${icons.length}`
     );
   } catch (err) {
     await rm(tmpDir, { recursive: true, force: true });
@@ -567,6 +732,23 @@ async function verifySeed(dir, manifest, itemTotals, widgetRange) {
   };
   await checkModule("calendar", manifest.modules.calendar.files, () => "all");
   await checkModule("molitvoslov", manifest.modules.molitvoslov.files, (entry) => `section ${entry.sectionId}`);
+  await checkModule("aboutMonastery", manifest.modules.aboutMonastery.files, () => "all");
+  if (!Array.isArray(manifest.modules.aboutMonastery.images)) {
+    problems.push("aboutMonastery.images должен быть массивом");
+  } else {
+    for (const img of manifest.modules.aboutMonastery.images) {
+      try {
+        const dest = iconDestination(dir, img.file);
+        if (!existsSync(dest) || statSync(dest).size === 0) {
+          problems.push(`aboutMonastery.images: нет файла ${img.file}`);
+        } else if (statSync(dest).size !== img.bytes) {
+          problems.push(`aboutMonastery.images: размер ${img.file} не совпал с manifest`);
+        }
+      } catch (err) {
+        problems.push(err instanceof Error ? err.message : String(err));
+      }
+    }
+  }
 
   if (manifest.indexes.some((entry) => entry.name === "widget" || entry.name === "widgetData")) {
     problems.push("widget указан в indexes");
