@@ -133,8 +133,8 @@ const findLastWordBefore = (sup: Element): WordSlice | null => {
 const pruneEmptyInline = (start: Node, stop: Node): void => {
   let current: Node | null = start;
   while (current && current !== stop) {
-    const parent = current.parentNode;
-    if (current.nodeType === Node.TEXT_NODE) {
+    const parent: Node | null = current.parentNode;
+    if (current instanceof Text) {
       if (current.textContent) return;
       current.remove();
       current = parent;
