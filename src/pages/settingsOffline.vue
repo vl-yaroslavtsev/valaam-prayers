@@ -171,6 +171,7 @@ const GROUPS: OfflineGroup[] = [
       { moduleId: "molitvoslov", title: "Молитвослов" },
       { moduleId: "liturgicalBooks", title: "Богослужебные книги" },
       { moduleId: "spiritualLiterature", title: "Духовная литература" },
+      { moduleId: "aboutMonastery", title: "О монастыре" },
     ],
   },
   {
@@ -188,11 +189,6 @@ const GROUPS: OfflineGroup[] = [
       { moduleId: "saints", title: "Жития святых" },
       { moduleId: "saintIcons", title: "Иконы святых" },
     ],
-  },
-  {
-    key: "monastery",
-    title: "Монастырь",
-    items: [{ moduleId: "aboutMonastery", title: "О монастыре" }],
   },
 ];
 
