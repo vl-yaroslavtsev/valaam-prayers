@@ -3,6 +3,7 @@ import { ref, shallowRef } from "vue";
 import { saintsIndexStorage, saintDetailsStorage, metadataStorage } from "@/services/storage";
 import { saintsApi } from "@/services/api/SaintsApi";
 import type { SaintDetailApiElement } from "@/services/api/SaintsApi";
+import { classifyLoadError, type LoadErrorKind } from "@/services/loadError";
 
 export interface SaintIndex {
   id: number;
@@ -153,6 +154,11 @@ export const useSaintsStore = defineStore("saints", () => {
     return saints.value.find((saint) => saint.id === id);
   };
 
+  const detailErrorKinds = new Map<number, LoadErrorKind>();
+
+  const getSaintErrorKind = (id: number): LoadErrorKind =>
+    detailErrorKinds.get(id) ?? "server";
+
   /**
    * Получает полные данные святого
    */
@@ -163,13 +169,16 @@ export const useSaintsStore = defineStore("saints", () => {
       // HTTP-кэширование для него обеспечивает Service Worker (см. src/service-worker.js).
       const cached = await saintDetailsStorage?.get(id);
       if (cached) {
+        detailErrorKinds.delete(id);
         return transformApiSaintDetail(cached);
       }
 
       const detail = await saintsApi.getSaintDetail(id);
+      detailErrorKinds.delete(id);
       return transformApiSaintDetail(detail);
     } catch (err) {
       console.error(`Failed to get saint details for ID ${id}:`, err);
+      detailErrorKinds.set(id, classifyLoadError(err));
       return null;
     }
   };
@@ -184,5 +193,6 @@ export const useSaintsStore = defineStore("saints", () => {
     initStore,
     getSaintById,
     getSaintDetails,
+    getSaintErrorKind,
   };
 }); 

@@ -16,11 +16,15 @@ import {
 import { CalendarDaysStorage } from "@/services/storage/CalendarDaysStorage";
 import { getCalendarDownloadRange, getCalendarRetentionBoundary } from "@/services/download/calendarRange";
 import { getCalendarIconSize, getSaintIconSize } from "@/services/download/device";
-import type { DownloadContext, DownloadModule, DownloadModuleId, PrayerDownloadModuleId } from "@/services/download/types";
-
-const MOLITVOSLOV_ROOT_SECTION_ID = 842;
-const LITURGICAL_BOOKS_SECTION_ID = 937;
-const SPIRITUAL_LITERATURE_SECTION_ID = 976;
+import {
+  LITURGICAL_BOOKS_SECTION_ID,
+  MOLITVOSLOV_ROOT_SECTION_ID,
+  SPIRITUAL_LITERATURE_SECTION_ID,
+  type DownloadContext,
+  type DownloadModule,
+  type DownloadModuleId,
+  type PrayerDownloadModuleId,
+} from "@/services/download/types";
 
 const PAGE_SIZE = 100;
 const MEDIA_BASE_URL = "https://app.valaam.ru";

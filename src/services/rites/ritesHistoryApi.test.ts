@@ -9,6 +9,7 @@ import {
   rememberConfirmedEmailFromUrl,
   resetRitesStatusesCacheForTests,
 } from "@/services/rites/ritesApi";
+import { HttpError, NetworkError } from "@/services/loadError";
 
 const STATUSES = [
   { id: 17, xmlId: "new", name: "Сформирована", color: null },
@@ -100,6 +101,18 @@ describe("loadHistoryRites", () => {
       }),
     );
     await expect(loadHistoryRites({ page: 1 })).rejects.toThrow("Система недоступна");
+
+    fetchMock.mockImplementationOnce(() =>
+      Promise.resolve({
+        ok: false,
+        status: 500,
+        json: () => Promise.resolve({ fullErrors: [{ description: "Система недоступна" }] }),
+      }),
+    );
+    await expect(loadHistoryRites({ page: 1 })).rejects.toBeInstanceOf(HttpError);
+
+    fetchMock.mockRejectedValueOnce(new TypeError("socket closed"));
+    await expect(loadHistoryRites({ page: 1 })).rejects.toBeInstanceOf(NetworkError);
   });
 });
 

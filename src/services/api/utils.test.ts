@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { fetchJsonWithProgress } from "@/services/api/utils";
+import { fetchJson, fetchJsonWithProgress } from "@/services/api/utils";
+import { HttpError, NetworkError } from "@/services/loadError";
 import { hangingFetch } from "@/test/helpers";
 
 describe("fetchJsonWithProgress", () => {
@@ -102,5 +103,76 @@ describe("fetchJsonWithProgress", () => {
     const expectation = expect(pending).rejects.toMatchObject({ name: "AbortError" });
     await vi.advanceTimersByTimeAsync(50);
     await expectation;
+  });
+
+  it("при сетевой ошибке выбрасывает NetworkError, при HTTP — HttpError", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockRejectedValueOnce(new TypeError("socket closed")));
+    await expect(fetchJsonWithProgress("/data")).rejects.toBeInstanceOf(NetworkError);
+
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValueOnce({
+        ok: false,
+        status: 503,
+        statusText: "Service Unavailable",
+        body: null,
+      }),
+    );
+    await expect(fetchJsonWithProgress("/data")).rejects.toBeInstanceOf(HttpError);
+  });
+});
+
+describe("fetchJson", () => {
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+  });
+
+  it("оборачивает сетевую ошибку и внутренний таймаут в NetworkError", async () => {
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    vi.stubGlobal("fetch", vi.fn().mockRejectedValueOnce(new TypeError("anything from webview")));
+    await expect(fetchJson("/data", { retries: 0 })).rejects.toBeInstanceOf(NetworkError);
+
+    vi.useFakeTimers();
+    vi.stubGlobal("fetch", hangingFetch());
+    const pending = fetchJson("/data", { retries: 0, timeout: 50 });
+    const expectation = expect(pending).rejects.toMatchObject({
+      name: "NetworkError",
+      isTimeout: true,
+    });
+    await vi.advanceTimersByTimeAsync(50);
+    await expectation;
+  });
+
+  it("выбрасывает HttpError на 404, 5xx и не-JSON ответ", async () => {
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValueOnce({
+        ok: false,
+        status: 404,
+        statusText: "Not Found",
+        headers: new Headers(),
+      }),
+    );
+    await expect(fetchJson("/data", { retries: 0 })).rejects.toMatchObject({
+      name: "HttpError",
+      status: 404,
+      message: "Not found",
+    });
+
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValueOnce({
+        ok: true,
+        status: 200,
+        statusText: "OK",
+        headers: new Headers({ "content-type": "text/html" }),
+      }),
+    );
+    await expect(fetchJson("/data", { retries: 0 })).rejects.toMatchObject({
+      name: "HttpError",
+      message: "Response is not JSON",
+    });
   });
 });

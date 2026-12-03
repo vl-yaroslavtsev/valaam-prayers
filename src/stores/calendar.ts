@@ -2,6 +2,7 @@ import { defineStore } from "pinia";
 import { computed, ref, shallowRef } from "vue";
 import { daysApi } from "@/services/api/DaysApi";
 import type { CalendarDayApiElement, CalendarMarkersResponse } from "@/services/api/DaysApi";
+import { classifyLoadError, type LoadErrorKind } from "@/services/loadError";
 import { calendarDaysStorage, calendarMarkersStorage } from "@/services/storage";
 
 export interface CalendarDay {
@@ -41,6 +42,8 @@ export const useCalendarStore = defineStore("calendar", () => {
   const markers = shallowRef<CalendarMarkersResponse | null>(null);
   const isMarkersLoading = ref(false);
   const markersError = ref<string | null>(null);
+  const markersErrorKind = ref<LoadErrorKind | null>(null);
+  const dayErrorKinds = new Map<string, LoadErrorKind>();
   // Выбранный день на вкладке «Календарь» (YYYYMMDD); null - сегодняшний
   const selectedDayCode = ref<string | null>(null);
   const setSelectedDayCode = (code: string | null) => {
@@ -56,6 +59,7 @@ export const useCalendarStore = defineStore("calendar", () => {
       isMarkersLoading.value = true;
     }
     markersError.value = null;
+    markersErrorKind.value = null;
 
     try {
       const fresh = await daysApi.getCalendarMarkers();
@@ -70,6 +74,7 @@ export const useCalendarStore = defineStore("calendar", () => {
       console.error("Failed to load calendar markers:", err);
       if (!markers.value) {
         markersError.value = err instanceof Error ? err.message : "Unknown error";
+        markersErrorKind.value = classifyLoadError(err);
       }
     } finally {
       isMarkersLoading.value = false;
@@ -110,12 +115,22 @@ export const useCalendarStore = defineStore("calendar", () => {
   const loadDayByCode = async (code: string): Promise<CalendarDayApiElement | null> => {
     try {
       const cached = await readCachedDay(code);
-      if (cached) return cached;
+      if (cached) {
+        dayErrorKinds.delete(code);
+        return cached;
+      }
 
       const { items } = await daysApi.getDaysPage(code, code, 1, 1);
-      return items[0] ?? null;
+      const day = items[0] ?? null;
+      if (day) {
+        dayErrorKinds.delete(code);
+      } else {
+        dayErrorKinds.set(code, "server");
+      }
+      return day;
     } catch (err) {
       console.error(`Failed to get calendar day for code ${code}:`, err);
+      dayErrorKinds.set(code, classifyLoadError(err));
       return null;
     }
   };
@@ -126,12 +141,16 @@ export const useCalendarStore = defineStore("calendar", () => {
    */
   const loadDaysBatch = async (codes: string[]): Promise<Map<string, CalendarDayApiElement>> => {
     const loaded = new Map<string, CalendarDayApiElement>();
+    const missing: string[] = [];
     try {
-      const missing: string[] = [];
       for (const code of codes) {
         const cached = await readCachedDay(code);
-        if (cached) loaded.set(code, cached);
-        else missing.push(code);
+        if (cached) {
+          loaded.set(code, cached);
+          dayErrorKinds.delete(code);
+        } else {
+          missing.push(code);
+        }
       }
 
       if (missing.length > 0) {
@@ -141,13 +160,28 @@ export const useCalendarStore = defineStore("calendar", () => {
           1,
           missing.length
         );
-        for (const item of items) loaded.set(item.code, item);
+        for (const item of items) {
+          loaded.set(item.code, item);
+          dayErrorKinds.delete(item.code);
+        }
+        for (const code of missing) {
+          if (!loaded.has(code)) {
+            dayErrorKinds.set(code, "server");
+          }
+        }
       }
     } catch (err) {
       console.error(`Failed to get calendar days ${codes[0]}-${codes[codes.length - 1]}:`, err);
+      const kind = classifyLoadError(err);
+      const failedCodes = missing.length > 0 ? missing : codes.filter((code) => !loaded.has(code));
+      for (const code of failedCodes) {
+        dayErrorKinds.set(code, kind);
+      }
     }
     return loaded;
   };
+
+  const getDayErrorKind = (code: string): LoadErrorKind => dayErrorKinds.get(code) ?? "server";
 
   // Дни, уже прочитанные за сессию: слайдер и читалка не ходят за одним днём дважды
   const dayRequests = new Map<string, Promise<CalendarDayApiElement | null>>();
@@ -193,12 +227,14 @@ export const useCalendarStore = defineStore("calendar", () => {
     markers,
     isMarkersLoading,
     markersError,
+    markersErrorKind,
     selectedDayCode,
     // Getters
     getDays,
     getDayById,
     getDayByCode,
     getDaysByCodes,
+    getDayErrorKind,
     // Actions
     initStore,
     refreshMarkers,

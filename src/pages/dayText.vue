@@ -6,6 +6,7 @@
     :load="load"
     :favorite="config.favorite"
     :history="config.history"
+    offline-module="calendar"
     :f7router="f7router"
   />
 </template>
@@ -19,6 +20,7 @@ import {
   buildReadingText,
   resolveDayTextReaderConfig,
 } from "@/components/calendar/dayText";
+import { LoadError } from "@/services/loadError";
 import { useCalendarStore } from "@/stores/calendar";
 
 const { code, kind, readingId, f7router } = defineProps<{
@@ -39,7 +41,10 @@ const load = async (): Promise<ReaderTextDocument> => {
       : buildReadingText(day, config.readingId!)
     : null;
   if (!dayText) {
-    throw new Error(`Day text not found: ${config.code}`);
+    throw new LoadError(
+      day ? "server" : calendarStore.getDayErrorKind(config.code),
+      `Day text not found: ${config.code}`
+    );
   }
   return {
     ...dayText.prayerText,

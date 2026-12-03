@@ -113,18 +113,33 @@ describe("useReaderText", () => {
     expect(reader.text.value).toContain("<p>По-церковнославянски</p>");
   });
 
-  it("при ошибке загрузки очищает сноски и показывает сообщение об ошибке", async () => {
+  it("при ошибке загрузки очищает текст и сноски, классифицирует ошибку и поддерживает retry", async () => {
     const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+    const load = vi
+      .fn()
+      .mockRejectedValueOnce(new TypeError("Failed to fetch"))
+      .mockResolvedValueOnce({
+        title: "Утренние молитвы",
+        lang: ["ru"],
+        text_ru: "<p>Загруженный текст</p>",
+      });
     const reader = useReaderText({
       initialTitle: "Молитва",
-      load: () => Promise.reject(new Error("offline")),
+      load,
     });
 
     await new Promise((resolve) => setTimeout(resolve, 0));
     await nextTick();
 
-    expect(reader.text.value).toBe("Данные не найдены");
+    expect(reader.text.value).toBe("");
     expect(reader.footnotes.value).toEqual({});
+    expect(reader.errorKind.value).toBe("offline");
+
+    await reader.retry();
+    await nextTick();
+
+    expect(reader.errorKind.value).toBeNull();
+    expect(reader.text.value).toContain("<p>Загруженный текст</p>");
     errorSpy.mockRestore();
   });
 });

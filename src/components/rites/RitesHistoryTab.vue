@@ -1,7 +1,7 @@
 <template>
   <div ref="rootRef" class="history" :class="{ 'history--empty': isEmptyHistory }">
     <!-- Первая загрузка -->
-    <div v-if="!isLoaded && !error" class="history-state" aria-busy="true">
+    <div v-if="!isLoaded && !errorKind" class="history-state" aria-busy="true">
       <f7-skeleton-block class="history-skeleton history-skeleton--filters" effect="wave" />
       <f7-skeleton-block
         v-if="isTablet"
@@ -13,10 +13,13 @@
     </div>
 
     <!-- Ошибка первой загрузки -->
-    <div v-else-if="error && !isLoaded" class="history-state history-state--center">
-      <p class="history-state__text">{{ error }}</p>
-      <f7-button outline large class="history-button" @click="loadFirst()">Повторить</f7-button>
-    </div>
+    <LoadErrorState
+      v-else-if="errorKind && !isLoaded"
+      :kind="errorKind"
+      :loading="isLoading"
+      :auto-retry="props.active"
+      @retry="loadFirst()"
+    />
 
     <!-- История пуста: нет записок и фильтр не задан -->
     <div v-else-if="isEmptyHistory" class="rites-empty">
@@ -108,10 +111,13 @@
         </f7-link>
       </div>
 
-      <div v-if="error" class="history-state history-state--center">
-        <p class="history-state__text">{{ error }}</p>
-        <f7-button outline large class="history-button" @click="loadFirst()">Повторить</f7-button>
-      </div>
+      <LoadErrorState
+        v-if="errorKind"
+        :kind="errorKind"
+        :loading="isRefreshing"
+        :auto-retry="props.active"
+        @retry="loadFirst()"
+      />
 
       <!-- Фильтр ничего не нашёл -->
       <div v-else-if="items.length === 0" class="history-state history-state--center">
@@ -137,20 +143,14 @@
         </template>
       </f7-list>
 
-      <div v-if="loadMoreError && items.length > 0" class="history-state history-state--center">
-        <p class="history-state__text">{{ loadMoreError }}</p>
-        <f7-button
-          outline
-          large
-          class="history-button"
-          :preloader="isLoadingMore"
-          :loading="isLoadingMore"
-          :disabled="isLoadingMore"
-          @click="loadMore()"
-        >
-          Повторить
-        </f7-button>
-      </div>
+      <LoadErrorState
+        v-if="loadMoreErrorKind && items.length > 0"
+        :kind="loadMoreErrorKind"
+        compact
+        :loading="isLoadingMore"
+        :auto-retry="props.active"
+        @retry="loadMore()"
+      />
     </template>
 
     <f7-popover class="history-order-popover">
@@ -185,8 +185,10 @@ import RitesHistoryItem from "@/components/rites/RitesHistoryItem.vue";
 import RitesHistorySelect, {
   type HistorySelectOption,
 } from "@/components/rites/RitesHistorySelect.vue";
+import LoadErrorState from "@/components/LoadErrorState.vue";
 import SvgIcon from "@/components/SvgIcon.vue";
 import { useTheme } from "@/composables/useTheme";
+import { classifyLoadError, type LoadErrorKind } from "@/services/loadError";
 import {
   getConfirmedEmail,
   loadHistoryFilter,
@@ -291,8 +293,8 @@ const isLoading = ref(false);
 /** Смена фильтра или порядка: список остаётся на месте, чтобы страница не схлопывалась */
 const isRefreshing = ref(false);
 const isLoadingMore = ref(false);
-const error = ref<string | null>(null);
-const loadMoreError = ref<string | null>(null);
+const errorKind = ref<LoadErrorKind | null>(null);
+const loadMoreErrorKind = ref<LoadErrorKind | null>(null);
 
 // "" значит «не выбрано»
 const selectedType = ref("");
@@ -328,10 +330,10 @@ const activeFilterCount = computed(
 );
 const isFilterActive = computed(() => activeFilterCount.value > 0);
 const isEmptyHistory = computed(
-  () => isLoaded.value && !isLoading.value && !error.value && items.value.length === 0 && !isFilterActive.value,
+  () => isLoaded.value && !isLoading.value && !errorKind.value && items.value.length === 0 && !isFilterActive.value,
 );
 const showControls = computed(
-  () => isLoaded.value && !isEmptyHistory.value && !(error.value && !isLoaded.value),
+  () => isLoaded.value && !isEmptyHistory.value && !(errorKind.value && !isLoaded.value),
 );
 const hasEditableItems = computed(() => items.value.some((item) => item.canChange));
 const showEditAlert = computed(() => hasEditableItems.value && !editHintDismissed.value);
@@ -400,8 +402,8 @@ async function loadFirst(): Promise<void> {
   clearExpectedRetryTimer();
   isLoadingMore.value = false;
   isSilentRefreshing = false;
-  error.value = null;
-  loadMoreError.value = null;
+  errorKind.value = null;
+  loadMoreErrorKind.value = null;
   const initial = !isLoaded.value;
   if (initial) {
     isLoading.value = true;
@@ -427,7 +429,7 @@ async function loadFirst(): Promise<void> {
   } catch (ex) {
     if (id !== requestId) return;
     console.error("Не удалось загрузить поданные записки:", ex);
-    error.value = "Не удалось загрузить поданные записки";
+    errorKind.value = classifyLoadError(ex);
   } finally {
     if (id === requestId) {
       isLoading.value = false;
@@ -444,7 +446,7 @@ async function silentRefresh(): Promise<void> {
   const id = ++requestId;
   const targetPages = Math.max(1, page.value);
   isLoadingMore.value = false;
-  loadMoreError.value = null;
+  loadMoreErrorKind.value = null;
   isSilentRefreshing = true;
 
   try {
@@ -453,7 +455,7 @@ async function silentRefresh(): Promise<void> {
     items.value = result.items;
     page.value = result.page;
     hasMore.value = result.hasMore;
-    error.value = null;
+    errorKind.value = null;
     lastLoadedAt = Date.now();
     loadedForEmail = getConfirmedEmail();
     checkExpectedPaidIds();
@@ -480,7 +482,7 @@ async function loadMore(): Promise<void> {
 
   const id = requestId;
   isLoadingMore.value = true;
-  loadMoreError.value = null;
+  loadMoreErrorKind.value = null;
   try {
     const result = await loadHistoryRites({ page: page.value + 1, ...currentQuery() });
     if (id !== requestId) return;
@@ -492,7 +494,9 @@ async function loadMore(): Promise<void> {
   } catch (ex) {
     // Очередная порция не пришла: показываем кнопку повтора внизу списка вместо вечного спиннера
     console.error("Не удалось подгрузить историю записок:", ex);
-    if (id === requestId) loadMoreError.value = "Не удалось загрузить ещё записки";
+    if (id === requestId) {
+      loadMoreErrorKind.value = classifyLoadError(ex);
+    }
   } finally {
     if (id === requestId) isLoadingMore.value = false;
   }
@@ -615,14 +619,14 @@ watch(
   },
 );
 watch(
-  [showControls, showNavActions, isFilterActive, currentOrderLabel, hasMore, loadMoreError],
+  [showControls, showNavActions, isFilterActive, currentOrderLabel, hasMore, loadMoreErrorKind],
   () => {
     emit("navState", {
       showControls: showControls.value,
       showNavActions: showNavActions.value,
       isFilterActive: isFilterActive.value,
       currentOrderLabel: currentOrderLabel.value,
-      hasMore: hasMore.value && !loadMoreError.value,
+      hasMore: hasMore.value && !loadMoreErrorKind.value,
     });
   },
   { immediate: true },

@@ -11,6 +11,7 @@ import {
 } from "@/services/rites/ritesApi";
 import { findDateFixes, formatDateParam } from "@/services/rites/ritesDates";
 import { getTypeRestrictions } from "@/services/rites/ritesDirectory";
+import { classifyLoadError, type LoadErrorKind } from "@/services/loadError";
 
 /** Сколько записка висит в «корзине удалённых», пока её можно вернуть. Потом удаляется на сервере. */
 export const UNDO_TIMEOUT_MS = 15000;
@@ -39,7 +40,7 @@ export const useRitesCartStore = defineStore("ritesCart", () => {
   const items = ref<CartItem[]>([]);
   const isLoaded = ref(false);
   const isLoading = ref(false);
-  const loadError = ref<string | null>(null);
+  const loadError = ref<LoadErrorKind | null>(null);
 
   function setActiveTab(tab: RitesTab): void {
     activeTab.value = tab;
@@ -206,7 +207,7 @@ export const useRitesCartStore = defineStore("ritesCart", () => {
           } catch (ex) {
             console.error("Не удалось загрузить корзину записок:", ex);
             if (!isLoaded.value) {
-              loadError.value = "Не удалось загрузить корзину записок";
+              loadError.value = classifyLoadError(ex);
             }
           }
         } while (reloadRequested);

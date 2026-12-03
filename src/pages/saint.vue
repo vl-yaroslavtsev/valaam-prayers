@@ -19,10 +19,12 @@
       <f7-preloader />
     </div>
 
-    <div v-else-if="state === 'error' || !details" class="saint-state">
-      <p>Не удалось загрузить страницу святого</p>
-      <f7-button small outline @click="load">Повторить</f7-button>
-    </div>
+    <LoadErrorState
+      v-else-if="state === 'error' || !details"
+      :kind="errorKind"
+      offline-module="saints"
+      @retry="load"
+    />
 
     <div v-else class="saint-content">
       <section v-if="pictureSrc || lifePreview" class="saint-card saint-life-card">
@@ -94,6 +96,7 @@
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef } from "vue";
 import { f7 } from "framework7-vue";
 import CollapsibleList from "@/components/CollapsibleList.vue";
+import LoadErrorState from "@/components/LoadErrorState.vue";
 import SvgIcon from "@/components/SvgIcon.vue";
 import { buildSrcset, htmlToText, resolveImageUrl } from "@/components/calendar/dayFormat";
 import { buildMemoDay, getServiceDateLabel, type SaintMemoDay } from "@/components/saint/memoDays";
@@ -101,6 +104,7 @@ import { getSaintLifeUrl } from "@/components/saint/saintText";
 import { useInfoToast } from "@/composables/useInfoToast";
 import { useTheme } from "@/composables/useTheme";
 import { getSaintKey } from "@/js/itemKey";
+import type { LoadErrorKind } from "@/services/loadError";
 import { useFavoritesStore } from "@/stores/favorites";
 import { usePrayersStore } from "@/stores/prayers";
 import { useSaintsStore, type SaintDetails } from "@/stores/saints";
@@ -151,13 +155,19 @@ const toggleFavorite = async () => {
 };
 
 const state = ref<"loading" | "loaded" | "error">("loading");
+const errorKind = ref<LoadErrorKind>("server");
 const details = shallowRef<SaintDetails | null>(null);
 
 // Данные читаются из БД (если святой скачан для офлайна), иначе по сети - см. getSaintDetails
 const load = async () => {
   state.value = "loading";
   details.value = await saintsStore.getSaintDetails(saintId);
-  state.value = details.value ? "loaded" : "error";
+  if (details.value) {
+    state.value = "loaded";
+  } else {
+    errorKind.value = saintsStore.getSaintErrorKind(saintId);
+    state.value = "error";
+  }
 };
 void load();
 

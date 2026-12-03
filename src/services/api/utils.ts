@@ -1,4 +1,6 @@
 
+import { HttpError, NetworkError } from '@/services/loadError';
+
 /**
  * Интерфейс для опций запроса
  */
@@ -76,7 +78,11 @@ export async function fetchJson<T = any>(
   for (let attempt = 0; attempt <= retries; attempt++) {
     // Создаем контроллер для отмены запроса по таймауту или внешнему signal
     const controller = new AbortController();
-    const timeoutId = setTimeout(() => controller.abort(), timeout);
+    let timedOut = false;
+    const timeoutId = setTimeout(() => {
+      timedOut = true;
+      controller.abort();
+    }, timeout);
     const onExternalAbort = () => controller.abort();
     if (signal) {
       if (signal.aborted) {
@@ -87,25 +93,36 @@ export async function fetchJson<T = any>(
     }
 
     try {
-      const response = await fetch(url, {
-        method,
-        headers: defaultHeaders,
-        body: requestBody,
-        cache,
-        signal: controller.signal
-      });
+      let response: Response;
+      try {
+        response = await fetch(url, {
+          method,
+          headers: defaultHeaders,
+          body: requestBody,
+          cache,
+          signal: controller.signal
+        });
+      } catch (error) {
+        if (signal?.aborted) {
+          throw error;
+        }
+        throw new NetworkError(
+          timedOut ? 'Request timeout' : error instanceof Error ? error.message : String(error),
+          { cause: error, isTimeout: timedOut }
+        );
+      }
 
       if (response.status === 404) {
-        throw new Error('Not found');
+        throw new HttpError(404, 'Not found');
       }
 
       if (!response.ok) {
-        throw new Error(`HTTP Error: ${response.status} ${response.statusText}`);
+        throw new HttpError(response.status, `HTTP Error: ${response.status} ${response.statusText}`);
       }
 
       const contentType = response.headers.get('content-type');
       if (!contentType || !contentType.includes('application/json')) {
-        throw new Error('Response is not JSON');
+        throw new HttpError(response.status, 'Response is not JSON');
       }
 
       const data = await response.json();
@@ -249,7 +266,11 @@ export async function fetchJsonWithProgress<T = any>(
   const { signal, onBytes, timeout = 15000, headers = {} } = options;
 
   const controller = new AbortController();
-  const timeoutId = setTimeout(() => controller.abort(), timeout);
+  let timedOut = false;
+  const timeoutId = setTimeout(() => {
+    timedOut = true;
+    controller.abort();
+  }, timeout);
 
   const onExternalAbort = () => controller.abort();
   if (signal) {
@@ -261,19 +282,37 @@ export async function fetchJsonWithProgress<T = any>(
   }
 
   try {
-    const response = await fetch(url, {
-      headers: { Accept: 'application/json', ...headers },
-      signal: controller.signal,
-    });
+    let response: Response;
+    try {
+      response = await fetch(url, {
+        headers: { Accept: 'application/json', ...headers },
+        signal: controller.signal,
+      });
+    } catch (error) {
+      if (signal?.aborted || timedOut) {
+        throw error;
+      }
+      throw new NetworkError(error instanceof Error ? error.message : String(error), {
+        cause: error,
+      });
+    }
 
     if (!response.ok) {
-      throw new Error(`HTTP Error: ${response.status} ${response.statusText}`);
+      throw new HttpError(response.status, `HTTP Error: ${response.status} ${response.statusText}`);
     }
 
     const reader = response.body?.getReader();
     if (!reader) {
       // Fallback для сред без поддержки потокового чтения тела ответа
-      const text = await response.text();
+      let text: string;
+      try {
+        text = await response.text();
+      } catch (error) {
+        if (signal?.aborted || timedOut) throw error;
+        throw new NetworkError(error instanceof Error ? error.message : String(error), {
+          cause: error,
+        });
+      }
       const byteSize = new TextEncoder().encode(text).length;
       onBytes?.(byteSize);
       return { data: JSON.parse(text) as T, byteSize };
@@ -282,14 +321,21 @@ export async function fetchJsonWithProgress<T = any>(
     const chunks: Uint8Array[] = [];
     let byteSize = 0;
 
-    while (true) {
-      const { done, value } = await reader.read();
-      if (done) break;
-      if (value) {
-        chunks.push(value);
-        byteSize += value.byteLength;
-        onBytes?.(value.byteLength);
+    try {
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        if (value) {
+          chunks.push(value);
+          byteSize += value.byteLength;
+          onBytes?.(value.byteLength);
+        }
       }
+    } catch (error) {
+      if (signal?.aborted || timedOut) throw error;
+      throw new NetworkError(error instanceof Error ? error.message : String(error), {
+        cause: error,
+      });
     }
 
     const merged = new Uint8Array(byteSize);

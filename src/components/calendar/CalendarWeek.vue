@@ -1,10 +1,12 @@
 <template>
   <f7-page-content class="calendar-week-view">
     <div v-if="!isReady" class="calendar-week-state">
-      <template v-if="markersError">
-        <p>Не удалось загрузить календарь</p>
-        <f7-button small outline @click="calendarStore.refreshMarkers()">Повторить</f7-button>
-      </template>
+      <LoadErrorState
+        v-if="markersError"
+        :kind="markersErrorKind ?? 'server'"
+        offline-module="calendar"
+        @retry="calendarStore.refreshMarkers()"
+      />
       <f7-preloader v-else />
     </div>
 
@@ -31,10 +33,13 @@
         </ul>
       </div>
 
-      <div v-if="loadError" class="calendar-week-state">
-        <p>Не удалось загрузить дни</p>
-        <f7-button small outline @click="retry">Повторить</f7-button>
-      </div>
+      <LoadErrorState
+        v-if="loadErrorKind"
+        :kind="loadErrorKind"
+        offline-module="calendar"
+        :compact="vlData.items.length > 0"
+        @retry="retry"
+      />
       <div v-else-if="isLoading" class="calendar-week-state">
         <f7-preloader />
       </div>
@@ -48,6 +53,8 @@ import { storeToRefs } from "pinia";
 import { f7 } from "framework7-vue";
 import type { VirtualList } from "framework7/types";
 import type { CalendarDayApiElement } from "@/services/api/DaysApi";
+import LoadErrorState from "@/components/LoadErrorState.vue";
+import { LoadError, classifyLoadError, type LoadErrorKind } from "@/services/loadError";
 import { useCalendarStore } from "@/stores/calendar";
 import CalendarWeekCard from "./CalendarWeekCard.vue";
 import { toDateCode } from "./calendarMarkers";
@@ -89,7 +96,7 @@ interface VirtualListData {
 type LoadSide = "start" | "after" | "before";
 
 const calendarStore = useCalendarStore();
-const { markers, markersError } = storeToRefs(calendarStore);
+const { markers, markersError, markersErrorKind } = storeToRefs(calendarStore);
 
 const allCodes = computed(() => (markers.value ? Object.keys(markers.value.days).sort() : []));
 const isReady = computed(() => allCodes.value.length > 0);
@@ -98,7 +105,7 @@ const vlData = shallowRef<VirtualListData>({ items: [] });
 const measureItems = shallowRef<WeekItem[]>([]);
 const measureEl = useTemplateRef<HTMLElement>("measureEl");
 const isLoading = ref(false);
-const loadError = ref(false);
+const loadErrorKind = ref<LoadErrorKind | null>(null);
 
 let vl: VirtualList.VirtualList | undefined;
 // Растёт при пересоздании окна: загрузки, начатые до этого, выбрасываются
@@ -172,7 +179,13 @@ const measure = async (rows: WeekItem[]): Promise<boolean> => {
 const fetchRows = async (from: number, to: number): Promise<WeekItem[] | null> => {
   const codes = allCodes.value.slice(from, to);
   const days = await calendarStore.getDaysByCodes(codes);
-  if (days.includes(null)) throw new Error(`Failed to load days ${codes[0]}-${codes[codes.length - 1]}`);
+  const missingIndex = days.indexOf(null);
+  if (missingIndex >= 0) {
+    throw new LoadError(
+      calendarStore.getDayErrorKind(codes[missingIndex]),
+      `Failed to load days ${codes[0]}-${codes[codes.length - 1]}`
+    );
+  }
 
   const rows = days.map((day, index) => ({
     code: codes[index],
@@ -220,7 +233,7 @@ const loadSide = async (side: LoadSide, list: VirtualList.VirtualList, gen: numb
 
 const fillBuffers = async () => {
   const list = vl;
-  if (!list || isBusy || loadError.value) return;
+  if (!list || isBusy || loadErrorKind.value) return;
 
   isBusy = true;
   const gen = generation;
@@ -231,7 +244,7 @@ const fillBuffers = async () => {
     }
   } catch (err) {
     console.error("Failed to load calendar week:", err);
-    if (gen === generation) loadError.value = true;
+    if (gen === generation) loadErrorKind.value = classifyLoadError(err);
   } finally {
     isBusy = false;
     isLoading.value = false;
@@ -245,14 +258,14 @@ const resetWindow = (code: string | null) => {
   if (!list) return;
   generation += 1;
   startCode = code;
-  loadError.value = false;
+  loadErrorKind.value = null;
   list.replaceAllItems([]);
   list.pageContentEl.scrollTop = 0;
   void fillBuffers();
 };
 
 const retry = () => {
-  loadError.value = false;
+  loadErrorKind.value = null;
   void fillBuffers();
 };
 

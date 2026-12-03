@@ -26,6 +26,11 @@ export const ALL_MODULE_IDS: DownloadModuleId[] = [
   'saintIcons',
 ];
 
+/** Корневые ID разделов молитв/книг для офлайн-модулей */
+export const MOLITVOSLOV_ROOT_SECTION_ID = 842;
+export const LITURGICAL_BOOKS_SECTION_ID = 937;
+export const SPIRITUAL_LITERATURE_SECTION_ID = 976;
+
 export type DownloadStatus = 'idle' | 'downloading' | 'completed' | 'error';
 
 /**

@@ -6,6 +6,7 @@
     :load="load"
     :favorite="config.favorite"
     :history="config.history"
+    offline-module="saints"
     :f7router="f7router"
   />
 </template>
@@ -18,6 +19,7 @@ import {
   buildSaintLifeText,
   resolveSaintLifeReaderConfig,
 } from "@/components/saint/saintText";
+import { LoadError } from "@/services/loadError";
 import { useSaintsStore } from "@/stores/saints";
 
 const { saintId, f7router } = defineProps<{
@@ -32,7 +34,10 @@ const config = resolveSaintLifeReaderConfig(saintId, initialTitle);
 const load = async (): Promise<ReaderTextDocument> => {
   const saint = await saintsStore.getSaintDetails(config.saintId);
   if (!saint) {
-    throw new Error(`Saint not found: ${config.saintId}`);
+    throw new LoadError(
+      saintsStore.getSaintErrorKind(config.saintId),
+      `Saint not found: ${config.saintId}`
+    );
   }
   const lifeText = buildSaintLifeText(saint);
   return {

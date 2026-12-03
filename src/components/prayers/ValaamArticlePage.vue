@@ -10,10 +10,11 @@
       <f7-preloader />
     </div>
 
-    <div v-else-if="state === 'error' || !article" class="article-state">
-      <p>Не удалось загрузить страницу</p>
-      <f7-button small outline @click="load">Повторить</f7-button>
-    </div>
+    <LoadErrorState
+      v-else-if="state === 'error' || !article"
+      :kind="errorKind"
+      @retry="load"
+    />
 
     <article v-else class="article-body">
       <div v-if="pictureSrc" class="article-cover">
@@ -33,8 +34,10 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef } from "vue";
 import { f7 } from "framework7-vue";
+import LoadErrorState from "@/components/LoadErrorState.vue";
 import { buildSrcset, resolveImageUrl } from "@/components/calendar/dayFormat";
 import { prepareArticleHtml } from "@/components/prayers/prepareArticleHtml";
+import { classifyLoadError, type LoadErrorKind } from "@/services/loadError";
 import { usePrayersStore, type PrayerText } from "@/stores/prayers";
 
 const { elementId, initialTitle } = defineProps<{
@@ -45,15 +48,22 @@ const { elementId, initialTitle } = defineProps<{
 const prayersStore = usePrayersStore();
 
 const state = ref<"loading" | "loaded" | "error">("loading");
+const errorKind = ref<LoadErrorKind>("server");
 const article = shallowRef<PrayerText | null>(null);
 
 const load = async () => {
   state.value = "loading";
   try {
     article.value = await prayersStore.getPrayerText(elementId);
-    state.value = article.value ? "loaded" : "error";
-  } catch {
+    if (article.value) {
+      state.value = "loaded";
+    } else {
+      errorKind.value = "server";
+      state.value = "error";
+    }
+  } catch (err) {
     article.value = null;
+    errorKind.value = classifyLoadError(err);
     state.value = "error";
   }
 };

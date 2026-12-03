@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { searchApi, SearchServerError } from "@/services/api/SearchApi";
+import { NetworkError } from "@/services/loadError";
 import { fetchUrl, stubJsonFetch } from "@/test/helpers";
 
 describe("SearchApi", () => {
@@ -35,7 +36,8 @@ describe("SearchApi", () => {
 
     const error = await searchApi.search("q", 1, 10).catch((e) => e);
 
-    expect(error).toBeInstanceOf(TypeError);
+    expect(error).toBeInstanceOf(NetworkError);
+    expect(error).not.toBeInstanceOf(SearchServerError);
   });
 
   it("переданный AbortSignal прерывает запрос fetch", async () => {

@@ -1,5 +1,11 @@
 <template>
-  <f7-page name="settings-offline" class="offline-page" @page:beforeout="dismissErrors">
+  <f7-page
+    ref="pageRef"
+    name="settings-offline"
+    class="offline-page"
+    @page:afterin="scrollToHighlighted"
+    @page:beforeout="dismissErrors"
+  >
     <f7-navbar large transparent title="Доступ без интернета" back-link></f7-navbar>
     <f7-block class="offline-intro">
       <p class="offline-intro-text" :class="{ 'is-hidden': !online }">
@@ -38,8 +44,12 @@
         <f7-list-item
           v-for="item in group.items"
           :key="item.moduleId"
+          :data-module-id="item.moduleId"
           :title="item.title"
-          :class="{ 'offline-item-downloaded': showDownloadedStyle(item.moduleId) }"
+          :class="{
+            'offline-item-downloaded': showDownloadedStyle(item.moduleId),
+            'offline-item-highlighted': highlightedModule === item.moduleId,
+          }"
         >
           <template #footer>
             <f7-progressbar
@@ -111,8 +121,9 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted, reactive, ref, watch } from "vue";
+import { computed, nextTick, onMounted, onUnmounted, reactive, ref, watch } from "vue";
 import { f7 } from "framework7-vue";
+import type { Router } from "framework7/types";
 import SvgIcon from "@/components/SvgIcon.vue";
 import { useTheme } from "@/composables/useTheme";
 import { useErrorToast } from "@/composables/useErrorToast";
@@ -179,6 +190,35 @@ const GROUPS: OfflineGroup[] = [
     ],
   },
 ];
+
+const props = defineProps<{
+  f7route?: Router.Route;
+}>();
+
+const pageRef = ref<{ $el?: HTMLElement } | null>(null);
+const rawHighlight = props.f7route?.query?.highlight;
+const highlightedModule = ref<DownloadModuleId | null>(
+  typeof rawHighlight === "string" && (ALL_MODULE_IDS as string[]).includes(rawHighlight)
+    ? (rawHighlight as DownloadModuleId)
+    : null
+);
+let highlightClearTimer: ReturnType<typeof setTimeout> | null = null;
+let highlightScrolled = false;
+
+function scrollToHighlighted(): void {
+  if (!highlightedModule.value || highlightScrolled) return;
+  highlightScrolled = true;
+  void nextTick(() => {
+    const el = pageRef.value?.$el?.querySelector<HTMLElement>(
+      `[data-module-id="${highlightedModule.value}"]`
+    );
+    el?.scrollIntoView({ behavior: "smooth", block: "center" });
+    highlightClearTimer = setTimeout(() => {
+      highlightedModule.value = null;
+      highlightClearTimer = null;
+    }, 3500);
+  });
+}
 
 const { isDarkMode } = useTheme();
 const settingsStore = useSettingsStore();
@@ -506,6 +546,10 @@ onMounted(() => {
 
 onUnmounted(() => {
   pageActive = false;
+  if (highlightClearTimer) {
+    clearTimeout(highlightClearTimer);
+    highlightClearTimer = null;
+  }
   stopNetworkWatch?.();
   dismissErrors();
 });
@@ -652,6 +696,14 @@ onUnmounted(() => {
     // margin: 2px 8px;
     // border-radius: 12px;
     background: var(--offline-downloaded-bg);
+  }
+}
+
+.offline-item-highlighted {
+  :deep(.item-content) {
+    box-shadow: inset 3px 0 0 var(--offline-accent);
+    background: color-mix(in srgb, var(--offline-accent) 12%, transparent);
+    transition: background 400ms ease, box-shadow 400ms ease;
   }
 }
 

@@ -37,10 +37,13 @@
           </div>
         </Transition>
       </template>
-      <div v-else-if="markersError" class="calendar-month-state">
-        <p>Не удалось загрузить календарь</p>
-        <f7-button small outline @click="calendarStore.refreshMarkers()">Повторить</f7-button>
-      </div>
+      <LoadErrorState
+        v-else-if="markersError"
+        :kind="markersErrorKind ?? 'server'"
+        offline-module="calendar"
+        compact
+        @retry="calendarStore.refreshMarkers()"
+      />
       <div v-else class="calendar-month-state">
         <f7-preloader />
       </div>
@@ -63,6 +66,7 @@ import type { Calendar } from "framework7/types";
 
 import chevronLeft from "@/assets/icons/chevron-left.svg?raw";
 import chevronRight from "@/assets/icons/chevron-right.svg?raw";
+import LoadErrorState from "@/components/LoadErrorState.vue";
 import { useCalendarStore } from "@/stores/calendar";
 import {
   DAY_CLASSES,
@@ -112,7 +116,7 @@ const LEGEND = [
 ];
 
 const calendarStore = useCalendarStore();
-const { markers, markersError } = storeToRefs(calendarStore);
+const { markers, markersError, markersErrorKind } = storeToRefs(calendarStore);
 
 const styles = computed(() => (markers.value ? buildDayStyles(markers.value.days) : null));
 // Границы берём из самих дней: так они не зависят от часового пояса пользователя

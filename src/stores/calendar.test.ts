@@ -77,11 +77,13 @@ describe("useCalendarStore", () => {
       await store.refreshMarkers();
       expect(store.markers).toBeNull();
       expect(store.markersError).toBe("offline");
+      expect(store.markersErrorKind).toBe("offline");
 
       vi.mocked(daysApi.getCalendarMarkers).mockResolvedValueOnce(freshSnapshot);
       await store.refreshMarkers();
       expect(store.markers).toEqual(freshSnapshot);
       expect(store.markersError).toBeNull();
+      expect(store.markersErrorKind).toBeNull();
     });
 
     it("ошибка записи в кэш не ломает загрузку", async () => {
@@ -224,11 +226,16 @@ describe("useCalendarStore", () => {
       expect(daysApi.getDaysPage).toHaveBeenCalledTimes(1);
     });
 
-    it("при ошибке сети возвращает null и не запоминает неудачу", async () => {
+    it("при ошибке сети возвращает null, запоминает тип ошибки и не кэширует неудачу", async () => {
       const store = useCalendarStore();
-      vi.mocked(daysApi.getDaysPage).mockRejectedValueOnce(new Error("offline"));
+      vi.mocked(daysApi.getDaysPage).mockRejectedValueOnce(new TypeError("Failed to fetch"));
 
       expect(await store.getDaysByCodes(["20260101", "20260102"])).toEqual([null, null]);
+      expect(store.getDayErrorKind("20260101")).toBe("offline");
+
+      vi.mocked(daysApi.getDaysPage).mockRejectedValueOnce(new Error("HTTP Error: 500"));
+      expect(await store.getDaysByCodes(["20260101"])).toEqual([null]);
+      expect(store.getDayErrorKind("20260101")).toBe("server");
 
       const days = [calendarDay("20260101"), calendarDay("20260102")];
       vi.mocked(daysApi.getDaysPage).mockResolvedValueOnce({ items: days, nav, byteSize: 1 });

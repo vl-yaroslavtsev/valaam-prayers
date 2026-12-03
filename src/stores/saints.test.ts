@@ -95,10 +95,16 @@ describe("useSaintsStore", () => {
     });
   });
 
-  it("getSaintDetails при ошибке сети возвращает null", async () => {
-    vi.mocked(saintsApi.getSaintDetail).mockRejectedValue(new Error("offline"));
+  it("getSaintDetails при ошибке возвращает null и сохраняет классификацию ошибки", async () => {
+    const store = useSaintsStore();
+    vi.mocked(saintsApi.getSaintDetail).mockRejectedValueOnce(new TypeError("Failed to fetch"));
 
-    expect(await useSaintsStore().getSaintDetails(5)).toBeNull();
+    expect(await store.getSaintDetails(5)).toBeNull();
+    expect(store.getSaintErrorKind(5)).toBe("offline");
+
+    vi.mocked(saintsApi.getSaintDetail).mockRejectedValueOnce(new Error("HTTP Error: 500"));
+    expect(await store.getSaintDetails(5)).toBeNull();
+    expect(store.getSaintErrorKind(5)).toBe("server");
   });
 
   it("saveSaintIndexToCache при отсутствии lastSyncTime делает full sync (clear+putAll)", async () => {

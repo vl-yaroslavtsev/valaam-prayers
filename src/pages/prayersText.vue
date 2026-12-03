@@ -13,6 +13,7 @@
     :load="load"
     :favorite="config.favorite"
     :history="config.history"
+    :offline-module="offlineModule"
     :f7router="f7router"
   />
 </template>
@@ -24,6 +25,7 @@ import TextReaderPage from "@/components/TextReaderPage.vue";
 import ValaamArticlePage from "@/components/prayers/ValaamArticlePage.vue";
 import type { ReaderTextDocument } from "@/components/textReader";
 import { resolvePrayerTextReaderConfig } from "@/components/prayers/prayerTextConfig";
+import { resolvePrayerOfflineModule } from "@/services/loadError";
 import { ABOUT_APP_ELEMENT_ID, usePrayersStore } from "@/stores/prayers";
 
 const { elementId, sectionId, f7router } = defineProps<{
@@ -46,6 +48,9 @@ const isValaamArticle = computed(
 );
 
 const bookPath = computed(() => prayersStore.getBookPath(config.value.rawId));
+const offlineModule = computed(() =>
+  resolvePrayerOfflineModule((id) => prayersStore.isItemInSection(config.value.rawId, id))
+);
 
 const load = async (): Promise<ReaderTextDocument> => {
   const { rawId, isSection, initialTitle } = config.value;

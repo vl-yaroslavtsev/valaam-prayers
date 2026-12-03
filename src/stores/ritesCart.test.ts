@@ -84,7 +84,7 @@ describe("useRitesCartStore", () => {
     const store = useRitesCartStore();
 
     await store.load();
-    expect(store.loadError).toBe("Не удалось загрузить корзину записок");
+    expect(store.loadError).toBe("offline");
 
     await store.load();
     expect(store.loadError).toBeNull();
@@ -312,11 +312,11 @@ describe("useRitesCartStore", () => {
 
       await store.load();
       expect(store.isLoaded).toBe(false);
-      expect(store.loadError).toBe("Не удалось загрузить корзину записок");
+      expect(store.loadError).toBe("offline");
 
       await store.load();
       expect(store.isLoaded).toBe(false);
-      expect(store.loadError).toBe("Не удалось загрузить корзину записок");
+      expect(store.loadError).toBe("offline");
     });
 
     it("load() не затирает addItem и updateItem, сделанные во время запроса (H1)", async () => {

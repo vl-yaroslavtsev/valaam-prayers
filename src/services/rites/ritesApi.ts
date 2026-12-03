@@ -1,4 +1,5 @@
 import { getNativePlatform } from "@/services/native/nativeRpc";
+import { HttpError, NetworkError } from "@/services/loadError";
 
 // В production (npm run build) ходим на боевой API, в dev / debug / test — на dev.valaam.ru.
 // Переопределить можно через VITE_PAYMENT_API_URL.
@@ -205,16 +206,32 @@ async function request<T>(
 ): Promise<ApiResult<T>> {
   let controller: AbortController | null = null;
   let timer: ReturnType<typeof setTimeout> | null = null;
+  let timedOut = false;
   let fetchInit = init;
 
   if (!init.signal && !init.keepalive && timeoutMs > 0) {
     controller = new AbortController();
-    timer = setTimeout(() => controller?.abort(), timeoutMs);
+    timer = setTimeout(() => {
+      timedOut = true;
+      controller?.abort();
+    }, timeoutMs);
     fetchInit = { ...init, signal: controller.signal };
   }
 
   try {
-    const response = await fetch(`${RITES_API_URL}${path}`, fetchInit);
+    let response: Response;
+    try {
+      response = await fetch(`${RITES_API_URL}${path}`, fetchInit);
+    } catch (error) {
+      if (init.signal?.aborted) throw error;
+      const message =
+        error instanceof Error && error.message
+          ? error.message
+          : timedOut
+            ? "Request timeout"
+            : String(error);
+      throw new NetworkError(message, { cause: error, isTimeout: timedOut });
+    }
     let parsed: { ok: true; value: unknown } | { ok: false; value: null };
     if (typeof response.text === "function") {
       const raw = await response.text().catch(() => null);
@@ -276,7 +293,10 @@ async function getStatuses(): Promise<RiteStatus[]> {
     statusesPromise = request<RiteStatus[]>("/rites/statuses")
       .then((result) => {
         if (!result.ok || !Array.isArray(result.data) || result.data.length === 0) {
-          throw new Error("Не удалось получить статусы записок");
+          throw new HttpError(
+            result.ok ? 200 : result.status,
+            "Не удалось получить статусы записок",
+          );
         }
         return result.data;
       })
@@ -335,10 +355,13 @@ async function loadRitesPage(
 
   const result = await request<RitesListResponse>(`/rites?${query}`);
   if (!result.ok) {
-    throw new Error(collectErrors(result.errors)[0]?.description ?? `HTTP ${result.status}`);
+    throw new HttpError(
+      result.status,
+      collectErrors(result.errors)[0]?.description ?? `HTTP ${result.status}`,
+    );
   }
   if (!result.data || !Array.isArray(result.data.items)) {
-    throw new Error("Некорректный ответ сервера");
+    throw new HttpError(200, "Некорректный ответ сервера");
   }
 
   const { items, nav, confirmedEmail } = result.data;
@@ -453,10 +476,13 @@ export async function loadHistoryFilter({
 
   const result = await request<Partial<HistoryFilter>>(`/rites/filter?${query}`);
   if (!result.ok) {
-    throw new Error(collectErrors(result.errors)[0]?.description ?? `HTTP ${result.status}`);
+    throw new HttpError(
+      result.status,
+      collectErrors(result.errors)[0]?.description ?? `HTTP ${result.status}`,
+    );
   }
   if (!result.data || !Array.isArray(result.data.types) || !Array.isArray(result.data.statuses)) {
-    throw new Error("Некорректный ответ сервера");
+    throw new HttpError(200, "Некорректный ответ сервера");
   }
   return {
     types: result.data.types,
@@ -476,10 +502,13 @@ export function deleteRite(id: number, { keepalive = false } = {}): Promise<ApiR
 export async function loadTypeRestrictions(): Promise<TypeRestriction[]> {
   const result = await request<TypeRestriction[]>("/rites/typeRestrictions");
   if (!result.ok) {
-    throw new Error(collectErrors(result.errors)[0]?.description ?? `HTTP ${result.status}`);
+    throw new HttpError(
+      result.status,
+      collectErrors(result.errors)[0]?.description ?? `HTTP ${result.status}`,
+    );
   }
   if (!Array.isArray(result.data)) {
-    throw new Error("Некорректный ответ сервера");
+    throw new HttpError(200, "Некорректный ответ сервера");
   }
   return result.data;
 }
@@ -543,10 +572,13 @@ export function submitRite({
 async function loadList<T>(path: string): Promise<T[]> {
   const result = await request<T[]>(path);
   if (!result.ok) {
-    throw new Error(collectErrors(result.errors)[0]?.description ?? `HTTP ${result.status}`);
+    throw new HttpError(
+      result.status,
+      collectErrors(result.errors)[0]?.description ?? `HTTP ${result.status}`,
+    );
   }
   if (!Array.isArray(result.data)) {
-    throw new Error("Некорректный ответ сервера");
+    throw new HttpError(200, "Некорректный ответ сервера");
   }
   return result.data;
 }

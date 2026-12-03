@@ -1,7 +1,7 @@
-import { ref, computed, watch } from "vue";
+import { ref, shallowRef, computed } from "vue";
 import type { Language } from "@/types/common";
 import { useSettingsStore } from "@/stores/settings";
-import { useApiState } from "@/composables/useApiState";
+import { classifyLoadError, type LoadErrorKind } from "@/services/loadError";
 import { prepareReadingHtml } from "@/text-processing-v3/readingAnnotations";
 import type { ReaderTextDocument } from "@/components/textReader";
 
@@ -65,7 +65,36 @@ export interface UseReaderTextOptions {
  */
 export function useReaderText({ initialTitle, load }: UseReaderTextOptions) {
   const settingsStore = useSettingsStore();
-  const { isLoading, error, data } = useApiState(load());
+
+  const data = shallowRef<ReaderTextDocument | null>(null);
+  const isLoading = ref(true);
+  const error = shallowRef<unknown>(null);
+  const errorKind = ref<LoadErrorKind | null>(null);
+
+  let loadToken = 0;
+
+  const reload = async (): Promise<void> => {
+    const token = ++loadToken;
+    isLoading.value = true;
+    error.value = null;
+    errorKind.value = null;
+    try {
+      const result = await load();
+      if (token !== loadToken) return;
+      data.value = result;
+    } catch (err) {
+      if (token !== loadToken) return;
+      console.error("Failed to load reader text:", err);
+      error.value = err;
+      errorKind.value = classifyLoadError(err);
+    } finally {
+      if (token === loadToken) {
+        isLoading.value = false;
+      }
+    }
+  };
+
+  void reload();
 
   const title = computed(() => data.value?.title || initialTitle);
   const favoriteTitle = computed(() => data.value?.favoriteTitle ?? title.value);
@@ -92,10 +121,7 @@ export function useReaderText({ initialTitle, load }: UseReaderTextOptions) {
   });
 
   const prepared = computed(() => {
-    if (error.value) {
-      return { html: "Данные не найдены", footnotes: {} as Record<string, string> };
-    }
-    if (!data.value) {
+    if (error.value || !data.value) {
       return { html: "", footnotes: {} as Record<string, string> };
     }
     return buildReaderText(data.value, currentLanguage.value, title.value);
@@ -103,12 +129,6 @@ export function useReaderText({ initialTitle, load }: UseReaderTextOptions) {
 
   const text = computed(() => prepared.value.html);
   const footnotes = computed(() => prepared.value.footnotes);
-
-  watch(error, (err) => {
-    if (err) {
-      console.error("Failed to load reader text:", err);
-    }
-  });
 
   return {
     title,
@@ -118,6 +138,9 @@ export function useReaderText({ initialTitle, load }: UseReaderTextOptions) {
     currentLanguage,
     availableLanguages,
     isLoading,
+    error,
+    errorKind,
     data,
+    retry: reload,
   };
 }

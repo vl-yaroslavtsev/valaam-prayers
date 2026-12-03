@@ -28,12 +28,17 @@
           <f7-preloader />
         </div>
 
-        <div v-else-if="loadError" class="rite-state">
+        <div v-else-if="loadErrorKind" class="rite-state">
           <f7-button class="rite-round rite-round--right" aria-label="Закрыть" @click="opened = false">
             <SvgIcon icon="cancel" :size="14" color="primary-accent-50" />
           </f7-button>
-          <p class="rite-state__text">{{ loadError }}</p>
-          <f7-button outline small @click="init">Повторить</f7-button>
+          <LoadErrorState
+            :kind="loadErrorKind"
+            compact
+            :dark="false"
+            :auto-retry="opened"
+            @retry="init"
+          />
         </div>
 
         <template v-else>
@@ -181,7 +186,9 @@ import RiteDateField from "@/components/rites/RiteDateField.vue";
 import RiteInfoSheet from "@/components/rites/RiteInfoSheet.vue";
 import RiteNameRow from "@/components/rites/RiteNameRow.vue";
 import RiteSelect from "@/components/rites/RiteSelect.vue";
+import LoadErrorState from "@/components/LoadErrorState.vue";
 import SvgIcon from "@/components/SvgIcon.vue";
+import { classifyLoadError, type LoadErrorKind } from "@/services/loadError";
 import {
   MAX_NAMES,
   MESSAGE_BAD_DATE,
@@ -293,7 +300,7 @@ const nowTs = (): number => Math.floor(Date.now() / 1000);
 
 // Данные с сервера
 const loading = ref(false);
-const loadError = ref("");
+const loadErrorKind = ref<LoadErrorKind | null>(null);
 const types = ref<RiteType[]>([]);
 const restrictions = ref<TypeRestriction[]>([]);
 const explanationsByKind = ref<Record<Kind, string[]>>({ health: [], repose: [] });
@@ -323,7 +330,7 @@ const explanationEditing = ref(false);
 
 let errorDialog: Dialog.Dialog | null = null;
 
-const ready = computed(() => !loading.value && !loadError.value);
+const ready = computed(() => !loading.value && !loadErrorKind.value);
 const kind = computed<Kind>(() => type.value?.type ?? "health");
 const explanations = computed(() => explanationsByKind.value[kind.value]);
 const minDate = computed(() => (type.value ? calculateMinDate(now.value, type.value) : 0));
@@ -577,7 +584,7 @@ async function init(): Promise<void> {
   nameSheetOpened.value = false;
   amountSheetOpened.value = false;
   activeRowIndex.value = 0;
-  loadError.value = "";
+  loadErrorKind.value = null;
 
   const cached = getCachedRiteFormData();
   if (cached) {
@@ -624,7 +631,7 @@ async function init(): Promise<void> {
   } catch (error) {
     if (reqId !== initRequestId) return;
     console.error("Не удалось загрузить данные формы записки:", error);
-    loadError.value = "Не удалось загрузить форму. Проверьте соединение и повторите.";
+    loadErrorKind.value = classifyLoadError(error);
   } finally {
     if (reqId === initRequestId) loading.value = false;
   }

@@ -83,19 +83,13 @@
         </div>
 
         <!-- Ошибка загрузки -->
-        <div v-else-if="store.loadError" class="rites-state rites-state--center">
-          <p class="rites-state__text">{{ store.loadError }}</p>
-          <f7-button
-            outline
-            large
-            :preloader="store.isLoading"
-            :loading="store.isLoading"
-            :disabled="store.isLoading"
-            @click="refreshCart()"
-          >
-            Повторить
-          </f7-button>
-        </div>
+        <LoadErrorState
+          v-else-if="store.loadError"
+          :kind="store.loadError"
+          :loading="store.isLoading"
+          :auto-retry="isActive && activeTab === 'cart'"
+          @retry="refreshCart()"
+        />
 
         <!-- Пустая корзина -->
         <div v-else-if="isEmpty" class="rites-empty">
@@ -249,6 +243,7 @@ import { f7 } from "framework7-vue";
 import type { Dialog, Router, Toast } from "framework7/types";
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import BurgerIcon from "@/assets/icons/burger.svg?raw";
+import LoadErrorState from "@/components/LoadErrorState.vue";
 import SvgIcon from "@/components/SvgIcon.vue";
 import RitePopup, { type RitePopupMode } from "@/components/rites/RitePopup.vue";
 import RitesCartItem from "@/components/rites/RitesCartItem.vue";

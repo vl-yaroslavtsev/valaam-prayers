@@ -16,7 +16,7 @@
       v-model:current-language="currentLanguage"
       :available-languages="availableLanguages"
       :text-theme="textTheme"
-      :is-hidden="isNavbarHidden"
+      :is-hidden="isNavbarHidden && !errorKind"
       :animate-visibility="readingBarsAnimate"
       :favorite="navbarFavorite"
       :is-favorite-disabled="isLoading || !data"
@@ -26,31 +26,41 @@
       @start-tutorial="onStartTutorial"
     />
     <f7-page-content :class="`theme-${settingsStore.textTheme}`">
-      <TextPaginator
-        ref="textPaginator"
-        :is-loading="isLoading"
-        :text="text"
-        :initial-progress="initialProgress"
-        :lang="currentLanguage"
-        :item-id="props.itemId"
-        :modified-ts="data?.modified_ts ?? 0"
-        :highlight-transform="isSearchModeActive ? getHighlightedPageHtml : undefined"
-        :bookmarked-pages="bookmarkedPages"
-        :show-bookmark-tabs="isNavbarHidden"
-        @tap="onTextPaginatorTap"
-        @action="onTextAction"
-        @touchstart="onTextTouchStart($event.event)"
-      />
-      <ReadingScrubOverlay
-        :is-page-scrubbing="isPageScrubbing"
-        :is-slider-scrubbing="isSliderScrubbing"
-        :subtitle="subtitle"
-        :text-theme="textTheme"
-        :current-language="currentLanguage"
-      />
-      <div v-if="showBookmarkCorner" class="bookmark-corner-indicator">
-        <SvgIcon icon="bookmark-filled" color="primary-accent-50" :size="24" />
+      <div v-if="errorKind && !isLoading" class="reader-error-state">
+        <LoadErrorState
+          :kind="errorKind"
+          :offline-module="props.offlineModule"
+          :dark="textTheme === 'dark'"
+          @retry="retry"
+        />
       </div>
+      <template v-else>
+        <TextPaginator
+          ref="textPaginator"
+          :is-loading="isLoading"
+          :text="text"
+          :initial-progress="initialProgress"
+          :lang="currentLanguage"
+          :item-id="props.itemId"
+          :modified-ts="data?.modified_ts ?? 0"
+          :highlight-transform="isSearchModeActive ? getHighlightedPageHtml : undefined"
+          :bookmarked-pages="bookmarkedPages"
+          :show-bookmark-tabs="isNavbarHidden"
+          @tap="onTextPaginatorTap"
+          @action="onTextAction"
+          @touchstart="onTextTouchStart($event.event)"
+        />
+        <ReadingScrubOverlay
+          :is-page-scrubbing="isPageScrubbing"
+          :is-slider-scrubbing="isSliderScrubbing"
+          :subtitle="subtitle"
+          :text-theme="textTheme"
+          :current-language="currentLanguage"
+        />
+        <div v-if="showBookmarkCorner" class="bookmark-corner-indicator">
+          <SvgIcon icon="bookmark-filled" color="primary-accent-50" :size="24" />
+        </div>
+      </template>
     </f7-page-content>
     <TextSettingsSelector
       v-model:isOpened="isTextSettingsSheetOpened"
@@ -95,6 +105,7 @@
       @close="closeChapterNav"
     />
     <PageNavigationToolbar
+      v-if="!errorKind"
       ref="pageNavToolbar"
       v-show="!isBrightnessTouching"
       :current-page="currentPage"
@@ -183,7 +194,9 @@ import ChapterNavigationToolbar from "@/components/ChapterNavigationToolbar.vue"
 import ReadingScrubOverlay from "@/components/ReadingScrubOverlay.vue";
 import ReadingBasicsTutorial from "@/components/reading-tutorial/ReadingBasicsTutorial.vue";
 import SpotlightHint from "@/components/reading-tutorial/SpotlightHint.vue";
+import LoadErrorState from "@/components/LoadErrorState.vue";
 import SvgIcon from "@/components/SvgIcon.vue";
+import type { DownloadModuleId } from "@/services/download/types";
 import type { TextTapPayload } from "@/components/text-paginator/tapZone";
 import type { TextAction } from "@/text-processing-v3/readingAnnotations";
 import type {
@@ -203,6 +216,8 @@ const props = withDefaults(
     favorite?: ReaderFavoriteConfig | null;
     /** null — прогресс не запоминается и кнопка сброса скрыта (мысль/притча дня) */
     history?: ReaderHistoryConfig | null;
+    /** Модуль офлайн-скачивания, к которому относится документ (для подсказки при отсутствии сети) */
+    offlineModule?: DownloadModuleId | null;
     f7router: Router.Router;
   }>(),
   {
@@ -211,6 +226,7 @@ const props = withDefaults(
     itemUrl: "",
     favorite: null,
     history: null,
+    offlineModule: null,
   }
 );
 
@@ -283,7 +299,9 @@ const {
   currentLanguage,
   availableLanguages,
   isLoading,
+  errorKind,
   data,
+  retry,
 } = useReaderText({
   initialTitle: props.initialTitle,
   load: props.load,
@@ -303,7 +321,7 @@ const navbarFavorite = computed<NavbarFavoriteConfig | null>(() => {
 
 // Состояние пагинатора
 const isTextCalculating = computed(() => textPaginator.value?.isCalculating || false);
-const textTheme = computed(() => textPaginator.value?.theme || "light");
+const textTheme = computed(() => textPaginator.value?.theme || settingsStore.textTheme || "light");
 const headers = computed(() => textPaginator.value?.headers || []);
 const totalPages = computed(() => textPaginator.value?.pagesCount || 0);
 const progress = computed(() => textPaginator.value?.progress || 0);
@@ -580,5 +598,15 @@ const isBrightnessTouching = computed(() => navbarRef.value?.isBrightnessTouchin
   right: 0px;
   pointer-events: none;
   z-index: 6;
+}
+
+.reader-error-state {
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 100%;
+  padding-top: calc(var(--f7-navbar-height) + var(--f7-safe-area-top));
+  padding-bottom: var(--f7-safe-area-bottom);
 }
 </style>

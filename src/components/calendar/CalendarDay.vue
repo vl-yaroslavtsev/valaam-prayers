@@ -2,10 +2,12 @@
   <div class="calendar-day-view">
     <div v-if="!isReady" class="page-content">
       <div class="calendar-day-state">
-        <template v-if="markersError">
-          <p>Не удалось загрузить календарь</p>
-          <f7-button small outline @click="calendarStore.refreshMarkers()">Повторить</f7-button>
-        </template>
+        <LoadErrorState
+          v-if="markersError"
+          :kind="markersErrorKind ?? 'server'"
+          offline-module="calendar"
+          @retry="calendarStore.refreshMarkers()"
+        />
         <f7-preloader v-else />
       </div>
     </div>
@@ -41,10 +43,13 @@
             @prev="swiperRef?.swiper.slidePrev()"
             @next="swiperRef?.swiper.slideNext()"
           />
-          <div v-else-if="dayStates[code]?.status === 'error'" class="calendar-day-state">
-            <p>Не удалось загрузить день</p>
-            <f7-button small outline @click="loadDays([code], true)">Повторить</f7-button>
-          </div>
+          <LoadErrorState
+            v-else-if="dayStates[code]?.status === 'error'"
+            :kind="dayStates[code].errorKind"
+            offline-module="calendar"
+            :auto-retry="code === currentCode"
+            @retry="loadDays([code], true)"
+          />
           <div v-else class="calendar-day-state">
             <f7-preloader />
           </div>
@@ -70,6 +75,8 @@ import type { Router } from "framework7/types";
 import type { SwiperContainer } from "swiper/element";
 import type { VirtualData, VirtualOptions } from "swiper/types";
 import type { CalendarDayApiElement } from "@/services/api/DaysApi";
+import LoadErrorState from "@/components/LoadErrorState.vue";
+import type { LoadErrorKind } from "@/services/loadError";
 import { useCalendarStore } from "@/stores/calendar";
 import CalendarDayContent from "./CalendarDayContent.vue";
 import { toDateCode } from "./calendarMarkers";
@@ -88,10 +95,10 @@ const PREFETCH_CHUNK = 7;
 type DayState =
   | { status: "loading" }
   | { status: "loaded"; day: CalendarDayApiElement }
-  | { status: "error" };
+  | { status: "error"; errorKind: LoadErrorKind };
 
 const calendarStore = useCalendarStore();
-const { markers, markersError } = storeToRefs(calendarStore);
+const { markers, markersError, markersErrorKind } = storeToRefs(calendarStore);
 const swiperRef = useTemplateRef<SwiperContainer>("swiperRef");
 
 const allCodes = computed(() => (markers.value ? Object.keys(markers.value.days).sort() : []));
@@ -167,7 +174,9 @@ const loadDays = async (codes: string[], force = false) => {
   const days = await calendarStore.getDaysByCodes(toLoad);
   toLoad.forEach((code, index) => {
     const day = days[index];
-    dayStates[code] = day ? { status: "loaded", day } : { status: "error" };
+    dayStates[code] = day
+      ? { status: "loaded", day }
+      : { status: "error", errorKind: calendarStore.getDayErrorKind(code) };
   });
 };
 
