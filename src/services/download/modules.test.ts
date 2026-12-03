@@ -5,6 +5,7 @@ import { saintsApi } from "@/services/api/SaintsApi";
 import {
   calendarDaysStorage,
   calendarIconsStorage,
+  monasteryImagesStorage,
   prayerDetailsStorage,
   saintDetailsStorage,
   saintIconsStorage,
@@ -335,6 +336,84 @@ describe("download modules", () => {
       await expect(getModule("calendar").download(createCtx("calendar"))).rejects.toMatchObject({ name: "AbortError" });
 
       expect(await calendarDaysStorage?.get("20231231")).toMatchObject({ code: "20231231" });
+    });
+  });
+
+  describe("aboutMonastery", () => {
+    const BASE = "https://app.valaam.ru";
+    const monasteryItem = {
+      ...prayerText(65480),
+      parent: 1858,
+      picture: "/upload/webp/api/iblock/b1e/414_q75/cover.webp",
+      picture_2x: "/upload/webp/api/iblock/b1e/828_q75/cover.webp",
+      picture_3x: null,
+      text: '<p>1</p><img class="lazy" data-src="/upload/app/prayers/65480/a.webp" data-srcorig="/upload/app/prayers/65480/a-orig.webp" />',
+      text_ru: '<img src="/upload/app/prayers/65480/b.webp" /><img src="data:image/gif;base64,AAAA" /><img src="https://other.example/c.webp" />',
+    };
+
+    it("скачивает тексты раздела 1736 и все картинки: picture и <img> из текстов", async () => {
+      vi.mocked(prayersApi.getPrayersPage).mockResolvedValue({
+        items: [monasteryItem, prayerText(71195)],
+        nav: makeNav(1, 1),
+        byteSize: 1,
+      });
+      const fetchMock = vi
+        .fn()
+        .mockImplementation(() => new Response(new Uint8Array([1, 2, 3]), { status: 200 }));
+      vi.stubGlobal("fetch", fetchMock);
+
+      const ctx = createCtx("aboutMonastery");
+      await getModule("aboutMonastery").download(ctx);
+
+      expect(vi.mocked(prayersApi.getPrayersPage).mock.calls[0][0]).toBe(1736);
+      expect(await prayerDetailsStorage?.get(65480)).toMatchObject({ id: 65480, moduleId: "aboutMonastery" });
+      expect(await prayerDetailsStorage?.get(71195)).toMatchObject({ id: 71195, moduleId: "aboutMonastery" });
+
+      const expectedUrls = [
+        "/upload/webp/api/iblock/b1e/414_q75/cover.webp",
+        "/upload/webp/api/iblock/b1e/828_q75/cover.webp",
+        "/upload/app/prayers/65480/a.webp",
+        "/upload/app/prayers/65480/b.webp",
+      ].map((path) => `${BASE}${path}`);
+      for (const url of expectedUrls) {
+        expect(await monasteryImagesStorage?.hasIcon(url)).toBe(true);
+      }
+      expect(fetchMock).toHaveBeenCalledTimes(expectedUrls.length);
+      expect(ctx.state.pendingIconUrls).toEqual([]);
+    });
+
+    it("getSize: размер текстов плюс Content-Length картинок", async () => {
+      vi.mocked(prayersApi.getPrayersPage).mockResolvedValue({
+        items: [monasteryItem],
+        nav: makeNav(1, 1),
+        byteSize: 1000,
+      });
+      const fetchMock = vi.fn().mockImplementation(
+        () => new Response(null, { status: 200, headers: { "Content-Length": "500" } }),
+      );
+      vi.stubGlobal("fetch", fetchMock);
+
+      const size = await getModule("aboutMonastery").getSize();
+
+      expect(size).toBe(1000 + 4 * 500);
+      expect(fetchMock).toHaveBeenCalledTimes(4);
+      expect(fetchMock.mock.calls.every(([, init]) => init?.method === "HEAD")).toBe(true);
+    });
+
+    it("remove() удаляет тексты и картинки только этого модуля", async () => {
+      await prayerDetailsStorage?.putAll([
+        prayerDetail(1, "aboutMonastery"),
+        prayerDetail(2, "molitvoslov"),
+      ]);
+      await monasteryImagesStorage?.putIcon(`${BASE}/upload/m.webp`, new Blob([new Uint8Array([1])]));
+      await saintIconsStorage?.putIcon(`${BASE}/upload/s.webp`, new Blob([new Uint8Array([1])]));
+
+      await getModule("aboutMonastery").remove();
+
+      expect(await prayerDetailsStorage?.get(1)).toBeUndefined();
+      expect(await prayerDetailsStorage?.get(2)).toMatchObject({ id: 2, moduleId: "molitvoslov" });
+      expect(await monasteryImagesStorage?.hasIcon(`${BASE}/upload/m.webp`)).toBe(false);
+      expect(await saintIconsStorage?.hasIcon(`${BASE}/upload/s.webp`)).toBe(true);
     });
   });
 

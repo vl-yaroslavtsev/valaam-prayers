@@ -1,5 +1,6 @@
 import { isOnline } from "@/services/download/network";
 import {
+  ABOUT_MONASTERY_SECTION_ID,
   LITURGICAL_BOOKS_SECTION_ID,
   MOLITVOSLOV_ROOT_SECTION_ID,
   SPIRITUAL_LITERATURE_SECTION_ID,
@@ -105,6 +106,7 @@ const OFFLINE_MODULE_LABELS: Record<DownloadModuleId, string> = {
   calendarIcons: "Иконы календаря",
   saints: "Жития святых",
   saintIcons: "Иконы святых",
+  aboutMonastery: "О монастыре",
 };
 
 export function getOfflineModuleLabel(moduleId: DownloadModuleId): string {
@@ -114,8 +116,8 @@ export function getOfflineModuleLabel(moduleId: DownloadModuleId): string {
 /**
  * Определяет модуль офлайн-скачивания для элемента/раздела из prayersStore.
  * Важен порядок: «Богослужебные книги» (937) лежат внутри «Молитвослова» (842),
- * поэтому 937 проверяется раньше 842. Раздел «О монастыре» (1736) и «О приложении»
- * ни в один офлайн-модуль не входят и возвращают null.
+ * поэтому 937 проверяется раньше 842. «О монастыре» (1736) - отдельный модуль,
+ * в него входит и «О приложении» (71195).
  */
 export function resolvePrayerOfflineModule(
   isInSection: (sectionId: number) => boolean
@@ -128,6 +130,9 @@ export function resolvePrayerOfflineModule(
   }
   if (isInSection(MOLITVOSLOV_ROOT_SECTION_ID)) {
     return "molitvoslov";
+  }
+  if (isInSection(ABOUT_MONASTERY_SECTION_ID)) {
+    return "aboutMonastery";
   }
   return null;
 }

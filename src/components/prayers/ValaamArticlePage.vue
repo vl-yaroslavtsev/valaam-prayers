@@ -13,6 +13,7 @@
     <LoadErrorState
       v-else-if="state === 'error' || !article"
       :kind="errorKind"
+      :offline-module="offlineModule"
       @retry="load"
     />
 
@@ -37,12 +38,14 @@ import { f7 } from "framework7-vue";
 import LoadErrorState from "@/components/LoadErrorState.vue";
 import { buildSrcset, resolveImageUrl } from "@/components/calendar/dayFormat";
 import { prepareArticleHtml } from "@/components/prayers/prepareArticleHtml";
+import type { DownloadModuleId } from "@/services/download/types";
 import { classifyLoadError, type LoadErrorKind } from "@/services/loadError";
 import { usePrayersStore, type PrayerText } from "@/stores/prayers";
 
-const { elementId, initialTitle } = defineProps<{
+const { elementId, initialTitle, offlineModule } = defineProps<{
   elementId: number;
   initialTitle?: string;
+  offlineModule?: DownloadModuleId | null;
 }>();
 
 const prayersStore = usePrayersStore();
@@ -152,7 +155,7 @@ onBeforeUnmount(() => {
   }
 }
 
-:global(.dark) .valaam-article-page {
+.dark .valaam-article-page {
   --article-text: var(--content-color-baige-90);
   --article-heading: var(--content-color-white-100);
   --article-accent: var(--brand-color-primary-accent-70);

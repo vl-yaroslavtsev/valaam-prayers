@@ -189,6 +189,11 @@ const GROUPS: OfflineGroup[] = [
       { moduleId: "saintIcons", title: "Иконы святых" },
     ],
   },
+  {
+    key: "monastery",
+    title: "Монастырь",
+    items: [{ moduleId: "aboutMonastery", title: "О монастыре" }],
+  },
 ];
 
 const props = defineProps<{

@@ -3,6 +3,7 @@
     v-if="isValaamArticle"
     :element-id="config.rawId"
     :initial-title="config.initialTitle"
+    :offline-module="offlineModule"
   />
   <TextReaderPage
     v-else

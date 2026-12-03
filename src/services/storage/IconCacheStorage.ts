@@ -4,7 +4,10 @@ export const CALENDAR_ICONS_CACHE = "offline-icons-calendar";
 /** Кэш иконок святых */
 export const SAINT_ICONS_CACHE = "offline-icons-saints";
 
-export const OFFLINE_ICON_CACHES = [CALENDAR_ICONS_CACHE, SAINT_ICONS_CACHE] as const;
+/** Картинки раздела «О монастыре»: обложки статей и <img> внутри текста */
+export const MONASTERY_IMAGES_CACHE = "offline-images-monastery";
+
+export const OFFLINE_ICON_CACHES = [CALENDAR_ICONS_CACHE, SAINT_ICONS_CACHE, MONASTERY_IMAGES_CACHE] as const;
 
 const ICON_ALIAS_HEADER = "X-Icon-Alias";
 

@@ -8,6 +8,7 @@ import type { SaintDetailApiElement } from "@/services/api/SaintsApi";
 import {
   calendarDaysStorage,
   calendarIconsStorage,
+  monasteryImagesStorage,
   prayerDetailsStorage,
   saintDetailsStorage,
   saintIconsStorage,
@@ -17,6 +18,7 @@ import { CalendarDaysStorage } from "@/services/storage/CalendarDaysStorage";
 import { getCalendarDownloadRange, getCalendarRetentionBoundary } from "@/services/download/calendarRange";
 import { getCalendarIconSize, getSaintIconSize } from "@/services/download/device";
 import {
+  ABOUT_MONASTERY_SECTION_ID,
   LITURGICAL_BOOKS_SECTION_ID,
   MOLITVOSLOV_ROOT_SECTION_ID,
   SPIRITUAL_LITERATURE_SECTION_ID,
@@ -256,30 +258,157 @@ function createIconModule(config: IconModuleConfig): DownloadModule {
         await ctx.checkpoint({ iconListComplete: true });
       }
 
-      const storage = config.getStorage();
-      const pending = [...(ctx.state.pendingIconUrls ?? [])];
-
-      while (pending.length > 0) {
-        if (ctx.signal.aborted) throw new DOMException("Aborted", "AbortError");
-        const url = pending[0];
-
-        const alreadyDownloaded = await storage.hasIcon(url);
-        if (!alreadyDownloaded) {
-          const response = await fetchIcon(url, ctx.signal);
-          const blob = await response.blob();
-          await storage.putIcon(url, blob);
-          ctx.onBytes(blob.size);
-        }
-
-        pending.shift();
-        await ctx.checkpoint({ pendingIconUrls: [...pending] });
-      }
+      await downloadPendingIcons(ctx, config.getStorage());
     },
     async remove() {
       await config.getStorage().clear();
     },
   };
 }
+
+type IconStorage = ReturnType<IconModuleConfig["getStorage"]>;
+
+/** Фаза B: скачивает файлы из очереди pendingIconUrls, чекпоинт после каждого файла. */
+async function downloadPendingIcons(ctx: DownloadContext, storage: IconStorage): Promise<void> {
+  const pending = [...(ctx.state.pendingIconUrls ?? [])];
+
+  while (pending.length > 0) {
+    if (ctx.signal.aborted) throw new DOMException("Aborted", "AbortError");
+    const url = pending[0];
+
+    const alreadyDownloaded = await storage.hasIcon(url);
+    if (!alreadyDownloaded) {
+      const response = await fetchIcon(url, ctx.signal);
+      const blob = await response.blob();
+      await storage.putIcon(url, blob);
+      ctx.onBytes(blob.size);
+    }
+
+    pending.shift();
+    await ctx.checkpoint({ pendingIconUrls: [...pending] });
+  }
+}
+
+const IMAGE_SRC_ATTRS = ["src", "data-src", "data-srcorig"] as const;
+const HEAD_BATCH_SIZE = 6;
+
+/** Только картинки с сервера приложения: чужие хосты без CORS не скачать, а ошибка остановила бы весь модуль. */
+function toMediaUrl(path: string | null | undefined): string | null {
+  const raw = path?.trim();
+  if (!raw || raw.startsWith("data:")) return null;
+  try {
+    const url = new URL(raw, MEDIA_BASE_URL);
+    return url.origin === MEDIA_BASE_URL ? url.href : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Картинки элемента: picture/picture_2x/picture_3x и <img> внутри текстов.
+ * Для <img> берётся тот же атрибут, что показывает статья (prepareArticleHtml): src, затем data-src, затем data-srcorig.
+ */
+function collectPrayerImageUrls(item: PrayerTextApiResponse): string[] {
+  const urls = new Set<string>();
+  const add = (path: string | null | undefined) => {
+    const url = toMediaUrl(path);
+    if (url) urls.add(url);
+  };
+
+  add(item.picture);
+  add(item.picture_2x);
+  add(item.picture_3x);
+
+  for (const html of [item.text, item.text_cs, item.text_cs_cf, item.text_ru]) {
+    if (!html) continue;
+    const doc = new DOMParser().parseFromString(html, "text/html");
+    doc.body.querySelectorAll("img").forEach((img) => {
+      const attr = IMAGE_SRC_ATTRS.find((name) => img.getAttribute(name)?.trim());
+      if (attr) add(img.getAttribute(attr));
+    });
+  }
+
+  return [...urls];
+}
+
+/** Размер картинок по Content-Length. Если сервер не отдал размер или запрос не удался, считаем 0. */
+async function sumImageSizes(urls: string[]): Promise<number> {
+  let total = 0;
+  for (let i = 0; i < urls.length; i += HEAD_BATCH_SIZE) {
+    const sizes = await Promise.all(
+      urls.slice(i, i + HEAD_BATCH_SIZE).map(async (url) => {
+        try {
+          const response = await fetch(iconRequestUrl(url), { method: "HEAD" });
+          return Number(response.headers.get("Content-Length")) || 0;
+        } catch {
+          return 0;
+        }
+      })
+    );
+    total += sizes.reduce((sum, size) => sum + size, 0);
+  }
+  return total;
+}
+
+/**
+ * «О монастыре»: все элементы раздела 1736 (в prayer-details) и их картинки (в Cache Storage).
+ * Фаза A - постранично тексты и сбор URL картинок, фаза B - сами файлы (как в иконках).
+ */
+const aboutMonasteryModule: DownloadModule = {
+  id: "aboutMonastery",
+  /** API не отдаёт размер картинок: размер текстов + Content-Length каждой картинки. */
+  async getSize(since) {
+    let total = 0;
+    const urls = new Set<string>();
+    let page = 1;
+    let totalPages = 1;
+
+    while (page <= totalPages) {
+      const { items, nav, byteSize } = await prayersApi.getPrayersPage(ABOUT_MONASTERY_SECTION_ID, page, PAGE_SIZE, {
+        since,
+      });
+      totalPages = nav.page_count;
+      total += byteSize;
+      for (const item of items) collectPrayerImageUrls(item).forEach((url) => urls.add(url));
+      page++;
+    }
+
+    return total + (await sumImageSizes([...urls]));
+  },
+  async download(ctx: DownloadContext) {
+    if (!ctx.state.iconListComplete) {
+      const collected = new Set(ctx.state.pendingIconUrls ?? []);
+      let page = (ctx.state.listState?.currentPage ?? 0) + 1;
+      let totalPages = ctx.state.listState?.totalPages ?? Infinity;
+
+      while (page <= totalPages) {
+        if (ctx.signal.aborted) throw new DOMException("Aborted", "AbortError");
+        const { items, nav } = await prayersApi.getPrayersPage(ABOUT_MONASTERY_SECTION_ID, page, PAGE_SIZE, {
+          since: ctx.since,
+          signal: ctx.signal,
+          onBytes: ctx.onBytes,
+        });
+        totalPages = nav.page_count;
+        await prayerDetailsStorage?.putAll(items.map((item) => ({ ...item, moduleId: "aboutMonastery" as const })));
+        for (const item of items) collectPrayerImageUrls(item).forEach((url) => collected.add(url));
+
+        await ctx.checkpoint({
+          listState: { currentPage: page, totalPages },
+          pendingIconUrls: Array.from(collected),
+        });
+        page++;
+      }
+
+      await ctx.checkpoint({ iconListComplete: true });
+    }
+
+    await downloadPendingIcons(ctx, monasteryImagesStorage!);
+  },
+  async remove() {
+    await prayerDetailsStorage?.deleteByModule("aboutMonastery");
+    await monasteryImagesStorage?.clear();
+  },
+};
 
 const calendarModule = createListModule<CalendarDayApiElement>({
   id: "calendar",
@@ -384,6 +513,7 @@ const MODULES: Record<DownloadModuleId, DownloadModule> = {
   liturgicalBooks: liturgicalBooksModule,
   saints: saintsModule,
   saintIcons: saintIconsModule,
+  aboutMonastery: aboutMonasteryModule,
 };
 
 export function getModule(moduleId: DownloadModuleId): DownloadModule {

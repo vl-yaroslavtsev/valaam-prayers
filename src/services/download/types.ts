@@ -1,5 +1,5 @@
 /**
- * Идентификаторы модулей офлайн-скачивания (7 типов данных)
+ * Идентификаторы модулей офлайн-скачивания (8 типов данных)
  */
 export type DownloadModuleId =
   | 'calendar'
@@ -8,12 +8,13 @@ export type DownloadModuleId =
   | 'spiritualLiterature'
   | 'liturgicalBooks'
   | 'saints'
-  | 'saintIcons';
+  | 'saintIcons'
+  | 'aboutMonastery';
 
 /** Модули, которые пишут тексты в prayer-details */
 export type PrayerDownloadModuleId = Extract<
   DownloadModuleId,
-  'molitvoslov' | 'spiritualLiterature' | 'liturgicalBooks'
+  'molitvoslov' | 'spiritualLiterature' | 'liturgicalBooks' | 'aboutMonastery'
 >;
 
 export const ALL_MODULE_IDS: DownloadModuleId[] = [
@@ -24,12 +25,14 @@ export const ALL_MODULE_IDS: DownloadModuleId[] = [
   'liturgicalBooks',
   'saints',
   'saintIcons',
+  'aboutMonastery',
 ];
 
 /** Корневые ID разделов молитв/книг для офлайн-модулей */
 export const MOLITVOSLOV_ROOT_SECTION_ID = 842;
 export const LITURGICAL_BOOKS_SECTION_ID = 937;
 export const SPIRITUAL_LITERATURE_SECTION_ID = 976;
+export const ABOUT_MONASTERY_SECTION_ID = 1736;
 
 export type DownloadStatus = 'idle' | 'downloading' | 'completed' | 'error';
 

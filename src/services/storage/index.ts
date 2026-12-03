@@ -14,7 +14,7 @@ import { PaginationCacheStorage } from "./PaginationCacheStorage";
 import { BookmarksStorage } from "./BookmarksStorage";
 import { CalendarDaysStorage } from "./CalendarDaysStorage";
 import { CalendarMarkersStorage } from "./CalendarMarkersStorage";
-import { CALENDAR_ICONS_CACHE, IconCacheStorage, SAINT_ICONS_CACHE } from "./IconCacheStorage";
+import { CALENDAR_ICONS_CACHE, IconCacheStorage, MONASTERY_IMAGES_CACHE, SAINT_ICONS_CACHE } from "./IconCacheStorage";
 import { DownloadProgressStorage } from "./DownloadProgressStorage";
 import {
   NativeCalendarMarkersStorage,
@@ -45,6 +45,7 @@ let calendarDaysStorage: StoreTable<"calendar-days"> | null = null;
 let calendarMarkersStorage: CalendarMarkersStore | null = null;
 let calendarIconsStorage: IconCacheStorage | null = null;
 let saintIconsStorage: IconCacheStorage | null = null;
+let monasteryImagesStorage: IconCacheStorage | null = null;
 let downloadProgressStorage: DownloadProgressStorage | null = null;
 
 /** Ключ в metadata: избранное по умолчанию уже засеяно (в IDB это делает upgrade() в indexedDB.ts) */
@@ -106,6 +107,7 @@ async function initStorage() {
   paginationCacheStorage = new PaginationCacheStorage();
   calendarIconsStorage = new IconCacheStorage(CALENDAR_ICONS_CACHE);
   saintIconsStorage = new IconCacheStorage(SAINT_ICONS_CACHE);
+  monasteryImagesStorage = new IconCacheStorage(MONASTERY_IMAGES_CACHE);
   downloadProgressStorage = new DownloadProgressStorage();
 
   if (await ensureNativeBridge("db")) {
@@ -137,5 +139,6 @@ export {
   calendarMarkersStorage,
   calendarIconsStorage,
   saintIconsStorage,
+  monasteryImagesStorage,
   downloadProgressStorage,
 };

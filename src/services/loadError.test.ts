@@ -8,6 +8,7 @@ import {
   resolvePrayerOfflineModule,
 } from "@/services/loadError";
 import {
+  ABOUT_MONASTERY_SECTION_ID,
   LITURGICAL_BOOKS_SECTION_ID,
   MOLITVOSLOV_ROOT_SECTION_ID,
   SPIRITUAL_LITERATURE_SECTION_ID,
@@ -76,8 +77,12 @@ describe("resolvePrayerOfflineModule", () => {
     );
   });
 
-  it("возвращает null для разделов без офлайн-скачивания (например, О монастыре 1736)", () => {
-    expect(resolvePrayerOfflineModule((id) => id === 1736)).toBeNull();
+  it("распознаёт раздел «О монастыре» (1736)", () => {
+    expect(resolvePrayerOfflineModule((id) => id === ABOUT_MONASTERY_SECTION_ID)).toBe("aboutMonastery");
+  });
+
+  it("возвращает null для разделов без офлайн-скачивания", () => {
+    expect(resolvePrayerOfflineModule(() => false)).toBeNull();
   });
 });
 
@@ -88,5 +93,6 @@ describe("getOfflineModuleLabel", () => {
     expect(getOfflineModuleLabel("spiritualLiterature")).toBe("Духовная литература");
     expect(getOfflineModuleLabel("calendar")).toBe("Календарь");
     expect(getOfflineModuleLabel("saints")).toBe("Жития святых");
+    expect(getOfflineModuleLabel("aboutMonastery")).toBe("О монастыре");
   });
 });

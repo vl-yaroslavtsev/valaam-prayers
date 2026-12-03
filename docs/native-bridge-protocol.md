@@ -47,7 +47,7 @@
 
 ### Скачивание
 
-Модули: `calendar`, `calendarIcons`, `molitvoslov`, `spiritualLiterature`, `liturgicalBooks`, `saints`, `saintIcons`.
+Модули: `calendar`, `calendarIcons`, `molitvoslov`, `spiritualLiterature`, `liturgicalBooks`, `saints`, `saintIcons`, `aboutMonastery`.
 
 `DownloadProgress`: `{ moduleId, status: "idle" | "downloading" | "completed" | "error", downloadedBytes, totalBytes, error?, updatedAt (мс), isUpdate?: boolean, waitingForNetwork?: boolean }`.
 
@@ -79,6 +79,7 @@ API: база `https://app.valaam.ru/api`. Ответ имеет вид `{ statu
 - `calendarIcons`: `GET /days/icons?from_date&to_date&image_size=s`, размер `GET /days/icons/count?...`. Элемент `{id, code, url, prayers_url}`: качаются оба URL. Двухфазно: сначала собрать список, затем файлы.
 - `molitvoslov`: разделы берутся из таблицы `prayer-sections` (`parent = 842`, кроме `id = 937`). Для каждого `GET /prayers/list?section_id=ID`, размер `GET /prayers/count?section_id=ID` суммой по разделам. Пишутся в `prayer-details` с `moduleId = "molitvoslov"`. Если таблица разделов пуста, ошибка `SECTIONS_NOT_READY`.
 - `liturgicalBooks`: раздел 937, `spiritualLiterature`: раздел 976 (те же эндпоинты, свои `moduleId`).
+- `aboutMonastery`: раздел 1736 («О монастыре», вместе с «О приложении» 71195): `GET /prayers/list?section_id=1736`, пишутся в `prayer-details` с `moduleId = "aboutMonastery"`. Затем картинки, только с `https://app.valaam.ru`: `picture`, `picture_2x`, `picture_3x` и `<img>` внутри `text`, `text_cs`, `text_cs_cf`, `text_ru` (атрибут `src`, иначе `data-src`, иначе `data-srcorig`). Двухфазно, как иконки. Размер: сумма размеров страниц списка и `Content-Length` (HEAD) каждой картинки.
 - `saints`: `GET /saints/list`, размер `GET /saints/count`, пишутся в `saint-details`.
 - `saintIcons`: `GET /saints/icons?image_size=m|l`, размер `GET /saints/icons/count?image_size=...`, элемент `{id, url}`.
 - URL, начинающиеся с `/`, дополняются префиксом `https://app.valaam.ru`.
@@ -94,7 +95,7 @@ API: база `https://app.valaam.ru/api`. Ответ имеет вид `{ statu
 
 - Ручные `download.start` и `download.checkForUpdate`: любая сеть, без ограничений.
 - Иконки (`calendarIcons`, `saintIcons`): только по сети без лимита (Wi-Fi/Ethernet).
-- Тексты и календарь (`calendar`, `molitvoslov`, `spiritualLiterature`, `liturgicalBooks`, `saints`): по сети без лимита без ограничений. По сети с лимитом только если суммарный размер ожидающих обновлений этих модулей не больше 5 МБ (`AUTO_UPDATE_METERED_LIMIT_BYTES`). Иначе ждут сеть без лимита. Размер берётся как у `download.getUpdateSize`.
+- Тексты и календарь (`calendar`, `molitvoslov`, `spiritualLiterature`, `liturgicalBooks`, `saints`, `aboutMonastery`): по сети без лимита без ограничений. По сети с лимитом только если суммарный размер ожидающих обновлений этих модулей не больше 5 МБ (`AUTO_UPDATE_METERED_LIMIT_BYTES`). Иначе ждут сеть без лимита. Размер берётся как у `download.getUpdateSize`.
 - Не запускаться при Data Saver / Low Data Mode, в роуминге и при низком заряде. Автообновление тихое: без уведомлений.
 - `lastCheckAt` обновляется после каждой успешной проверки модулей, разрешённых текущей сетью (даже если изменений нет; отложенные до сети без лимита модули не считаются проверенными). События `download.progress` от запусков автообновления имеют `isUpdate: true`, а их ошибки не публикуются как `status: "error"`. Ручной `download.checkForUpdate` публикует ошибки как обычно.
 
@@ -202,7 +203,7 @@ Id события приложения хранится в самом событ
 
 ### Seed
 
-Начальные данные в формате ответов API. Нативка один раз применяет их к пустой БД тем же кодом приёма данных, что и загрузчик (второго парсера нет). Модули `calendar` и `molitvoslov` после применения считаются скачанными, а последующие обновления идут по сети с `modified_since`, равным времени съёма seed. Исключение для `calendar`, `calendarIcons` и виджета: `modified_since` не вернёт дни, которых клиент ещё не качал и которые не менялись на сервере, поэтому если диапазон календаря вырос с момента последней синхронизации (диапазон на тот момент считается той же функцией от её времени), обновление идёт без `modified_since`.
+Начальные данные в формате ответов API. Нативка один раз применяет их к пустой БД тем же кодом приёма данных, что и загрузчик (второго парсера нет). Модули `calendar`, `aboutMonastery` и `molitvoslov` после применения считаются скачанными, а последующие обновления идут по сети с `modified_since`, равным времени съёма seed. Исключение для `calendar`, `calendarIcons` и виджета: `modified_since` не вернёт дни, которых клиент ещё не качал и которые не менялись на сервере, поэтому если диапазон календаря вырос с момента последней синхронизации (диапазон на тот момент считается той же функцией от её времени), обновление идёт без `modified_since`.
 
 Seed генерирует `npm run seed:fetch` (`scripts/fetch-seed.mjs`) в папку `native-seed/` в корне веб-проекта. Папка в `.gitignore`, лежит вне `www/`, `src/` и `public/`, поэтому на сервер не попадает. Нативные сборки копируют её в ресурсы приложения вместе с `www/` (`npm run native:prepare` собирает и то и другое).
 
@@ -217,9 +218,10 @@ native-seed/
   saints-index.json                     # GET /saints
   calendar-markers.json                 # GET /days/calendar
   calendar-days-001.json ...            # GET /days/list?from_date&to_date&page=N&page_size=100
+  about-monastery-001.json ...          # GET /prayers/list?section_id=1736&page=N&page_size=100
   molitvoslov-<sectionId>-001.json ...  # GET /prayers/list?section_id=<id>&page=N&page_size=100
   widget-days-001.json ...              # GET /days/widget/list?from_date&to_date&page=N&page_size=100
-  upload/...                            # иконки виджета, пути из manifest.widget.icons
+  upload/...                            # иконки виджета (manifest.widget.icons) и картинки «О монастыре» (manifest.modules.aboutMonastery.images)
 ```
 
 Каждый файл самоописываемый (конверт):
@@ -255,6 +257,11 @@ native-seed/
       "apiSize": 88620640,
       "sections": [1078, 835],
       "files": [{ "file": "molitvoslov-835-001.json", "bytes": 3900000, "sectionId": 835, "page": 1, "totalPages": 6 }]
+    },
+    "aboutMonastery": {
+      "apiSize": 2500000,
+      "files": [{ "file": "about-monastery-001.json", "bytes": 180000, "page": 1, "totalPages": 1 }],
+      "images": [{ "file": "upload/webp/api/iblock/b1e/414_q75/cover.webp", "bytes": 45000 }]
     }
   },
   "widget": {
@@ -268,7 +275,7 @@ native-seed/
 - `widget` лежит рядом с `modules`. `files` — страницы `/days/widget/list` за тот же диапазон, что и календарь (`manifest.calendarRange`), тот же конверт. `icons` — до 30 относительных путей `upload/...` с сегодняшнего дня вперёд; файлы лежат в каталоге seed по этим путям.
 - `seedVersion` это версия формата. Нативка с версией больше поддерживаемой (сейчас 1) seed пропускает.
 - `createdAt` это заголовок `Date` первого ответа сервера минус 60 секунд запаса (не часы компьютера и не время окончания съёма). Тогда `modified_since = createdAt` гарантированно заберёт всё изменённое с момента съёма.
-- `apiSize` это поле `size` из `/days/count` и `/prayers/count` (сумма по разделам). Оно идёт в `download_size_<id>`, как и при загрузке по сети.
+- `apiSize` это поле `size` из `/days/count` и `/prayers/count` (сумма по разделам). Для `aboutMonastery` это сумма размеров ответов страниц списка и размеров файлов картинок (как в `download.getSize`). Оно идёт в `download_size_<id>`, как и при загрузке по сети.
 - Разделы молитвослова скрипт вычисляет из `/prayers`: `parent = 842`, кроме `id = 937`.
 
 Соответствие таблицам и метаданным (применяет нативка):
@@ -278,6 +285,7 @@ native-seed/
 - `calendar-markers.json`: из сырого `data` оставляются ключи из 8 цифр (значение строка или `null`), плюс `min` и `max` числами. В `calendar-markers` пишется `{ id: "snapshot", min, max, days }` (та же трансформация, что в `DaysApi.getCalendarMarkers`).
 - `calendar-days-*.json`: `data.items` в `calendar-days`.
 - `molitvoslov-*.json`: `data.items` с добавленным `moduleId = "molitvoslov"` в `prayer-details`.
+- `about-monastery-*.json`: `data.items` с добавленным `moduleId = "aboutMonastery"` в `prayer-details`; картинки из `images` копируются в офлайн-кэш картинок и регистрируются в `icon_files` с `module = "aboutMonastery"`.
 - По завершению модуля: `last_sync_download_<id> = createdAt` (не текущее время), `download_size_<id> = download_estimate_<id> = apiSize`, состояние модуля `completed`, `downloadedBytes = totalBytes = apiSize`.
 
 Состояние seed хранится в `metadata`, ключ `seed_state`, значение `{ status, seedVersion, createdAt, error? }`:
@@ -290,7 +298,7 @@ native-seed/
 Этапы:
 
 1. Блокирующий (секунды): индексы, разделы, раскраска; в конце `last_sync_prayers` и `last_sync_saints = createdAt`, статус `importing`. Ошибка: откат строк этих таблиц и ключей `last_sync_*`, метка `error`, дальше приложение работает по сети.
-2. Фоновый: модули `calendar`, затем `molitvoslov` как обычные модули с прогрессом в `download.progress`. Запись по странице (длинных транзакций нет), чекпоинт после каждого файла. Ошибка модуля: его данные и состояние стираются (как `cancel`), модуль остаётся нескачанным, seed идёт дальше. После обоих модулей метка `completed`.
+2. Фоновый: модули `calendar`, `aboutMonastery`, затем `molitvoslov` (все присутствующие в `manifest.modules`) как обычные модули с прогрессом в `download.progress`. Запись по странице и картинке (длинных транзакций нет), чекпоинт после каждого файла. Ошибка модуля: его данные и состояние стираются (как `cancel`), модуль остаётся нескачанным, seed идёт дальше. После всех модулей метка `completed`.
 
 Пока модуль принадлежит seed: `download.start` ничего не делает (`accepted: true`), `download.checkForUpdate` возвращает `accepted: false, started: false`, `download.cancel` и `download.delete` останавливают seed этого модуля и стирают данные (метка не меняется), `download.resumeInterrupted` и автообновление такие модули пропускают. `download.getModuleInfo.downloaded` становится `true` только по завершению модуля.
 
