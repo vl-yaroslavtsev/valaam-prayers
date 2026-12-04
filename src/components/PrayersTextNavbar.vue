@@ -3,13 +3,16 @@
     ref="navbar" 
     large
     :hidden="isHidden"
-    class="prayers-text-navbar navbar-large-collapsed"
-    :class="{
-      'navbar-hidden-statusbar': isHidden,
-      'navbar-transitioning': animateVisibility !== false,
-      'has-book-path': !!bookPath?.length,
-      'has-subtitle': subtitle.length > 0,
-    }">
+    class="prayers-text-navbar reading-bar navbar-large-collapsed"
+    :class="[
+      `reading-bar-theme-${textTheme}`,
+      {
+        'navbar-hidden-statusbar': isHidden,
+        'navbar-transitioning': animateVisibility !== false,
+        'has-book-path': !!bookPath?.length,
+        'has-subtitle': subtitle.length > 0,
+      },
+    ]">
     <f7-nav-left :back-link="true"></f7-nav-left>
     <f7-nav-title sliding></f7-nav-title>
     <f7-nav-right>
@@ -20,7 +23,8 @@
         v-if="currentLanguage && availableLanguages.length > 1"
         ref="languageSelector"
         v-model="currentLanguage" 
-        :available-languages="availableLanguages" />
+        :available-languages="availableLanguages"
+        :dark="isDarkPaper" />
       <f7-link
         v-if="favorite"
         ref="favoriteLink"
@@ -61,10 +65,10 @@
         </div>
       </div>
     </f7-nav-title-large>
-    <div :class="`navbar-footer theme-${textTheme}`">
+    <div class="navbar-footer" :class="{ 'is-dark': isDarkPaper }">
       <SvgIcon
         icon="sun" 
-        :color="textTheme === 'dark' ? 'baige-30' : 'black-40'" 
+        :color="isDarkPaper ? 'baige-30' : 'black-40'" 
         class="flex-shrink-0" 
         :size="24" />
       <f7-range
@@ -100,7 +104,6 @@ import type { Language } from "@/types/common";
 import { useSettingsStore } from "@/stores/settings";
 import { useFavoritesStore, type FavoriteType } from "@/stores/favorites";
 import { useInfoToast } from "@/composables/useInfoToast";
-import { useTheme } from "@/composables/useTheme";
 import { device } from "@/js/device";
 
 import SvgIcon from "@/components/SvgIcon.vue";
@@ -154,8 +157,8 @@ onBeforeUnmount(() => {
   isMorePopupOpened.value = false;
 });
 
-const { isDarkMode } = useTheme();
-const navIconColor = computed(() => (isDarkMode.value ? "baige-90" : "black-primary"));
+const isDarkPaper = computed(() => props.textTheme === "dark");
+const navIconColor = computed(() => (isDarkPaper.value ? "baige-90" : "black-primary"));
 
 const settingsStore = useSettingsStore();
 const { addFavorite, deleteFavorite, isFavorite } = useFavoritesStore();
@@ -285,11 +288,16 @@ defineExpose({
 <style scoped lang="less">
 .prayers-text-navbar {
   --f7-navbar-large-title-height: 80px;
+  --f7-navbar-border-color: transparent;
 
   --f7-range-bar-size: 4px;
   --f7-range-bar-border-radius: 2px;
   --f7-range-knob-width: 16px;
   --f7-range-knob-height: 24px;
+
+  &.reading-bar {
+    --f7-navbar-border-color: transparent;
+  }
 
   &.has-book-path.has-subtitle {
     --f7-navbar-large-title-height: 96px;
@@ -383,7 +391,8 @@ defineExpose({
   left: 0;
   right: 0;
   height: 30px;
-  color: var(--content-color-black-40);
+  background-color: var(--reading-bar-bg-color);
+  color: var(--reading-bar-muted-color);
   display: flex;
   align-items: center;
   gap: 16px;
@@ -396,14 +405,29 @@ defineExpose({
     0
   );  
 
+  &::after {
+    content: "";
+    position: absolute;
+    left: 0;
+    bottom: 0;
+    right: auto;
+    top: auto;
+    height: 1px;
+    width: 100%;
+    background-color: var(--reading-bar-border-color);
+    display: block;
+    z-index: 15;
+    transform-origin: 50% 100%;
+    transform: scaleY(calc(1 / var(--f7-device-pixel-ratio)));
+  }
+
   .navbar-footer-text {
     width: 24px;
     text-align: right;
     flex-shrink: 0;
   }
 
-  &.theme-dark {
-    color: var(--content-color-baige-30);
+  &.is-dark {
     --f7-range-bar-bg-color: var(--content-color-baige-10);
     --f7-range-bar-active-bg-color: var(--brand-color-primary-accent-30);
     --f7-range-knob-color: var(--brand-color-primary-accent-30);

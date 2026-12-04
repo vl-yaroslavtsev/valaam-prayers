@@ -29,13 +29,14 @@ type Language = 'cs' | 'cs-cf' | 'ru';
 
 interface Props {
   availableLanguages: Language[];
+  dark?: boolean;
 }
 
 const props = defineProps<Props>();
 const currentLanguage = defineModel<Language>({ required: true });
 
 const { isDarkMode } = useTheme();
-const iconColor = computed(() => (isDarkMode.value ? "baige-90" : "black-primary"));
+const iconColor = computed(() => ((props.dark ?? isDarkMode.value) ? "baige-90" : "black-primary"));
 
 const getLanguageLabel = (language: Language): string => {
   const labels: Record<Language, string> = {

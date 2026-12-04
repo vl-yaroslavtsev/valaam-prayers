@@ -1,7 +1,8 @@
 <template>
   <f7-toolbar
     ref="searchNavToolbar"
-    class="search-navigation-toolbar"
+    class="search-navigation-toolbar reading-bar"
+    :class="`reading-bar-theme-${textTheme}`"
     bottom
     hidden
   >
@@ -31,11 +32,11 @@
 import { computed, watch, onMounted, useTemplateRef, type ComponentPublicInstance } from "vue";
 import { f7 } from "framework7-vue";
 import SvgIcon from "@/components/SvgIcon.vue";
-import { useTheme } from "@/composables/useTheme";
 
 interface Props {
   currentIndex: number; // 0-based индекс текущего результата
   total: number;
+  textTheme: string;
   isHidden: boolean;
 }
 
@@ -53,8 +54,7 @@ const currentNumber = computed(() => (props.currentIndex >= 0 ? props.currentInd
 
 const searchNavToolbar = useTemplateRef<ComponentPublicInstance>("searchNavToolbar");
 
-const { isDarkMode } = useTheme();
-const iconColor = computed(() => (isDarkMode.value ? "baige-60" : "black-40"));
+const iconColor = computed(() => (props.textTheme === "dark" ? "baige-60" : "black-40"));
 
 const applyVisibility = (isHidden: boolean) => {
   if (!searchNavToolbar.value) return;
@@ -74,7 +74,7 @@ onMounted(() => applyVisibility(props.isHidden));
 .search-navigation-toolbar {
   --f7-toolbar-height: calc(40px + var(--f7-safe-area-bottom));
   --f7-link-touch-ripple-color: rgba(255, 255, 255, 0.15);
-  --match-counter-color: var(--content-color-black-60);
+  --match-counter-color: var(--reading-bar-subtitle-color);
 
   :deep(.toolbar-inner) {
     padding: 0 16px;
@@ -111,15 +111,5 @@ onMounted(() => applyVisibility(props.isHidden));
     letter-spacing: 0.05em;
     color: var(--match-counter-color);
   }
-
-  &.theme-dark {
-    .match-counter {
-      color: var(--content-color-baige-90);
-    }
-  }
-}
-
-:global(.dark .search-navigation-toolbar) {
-  --match-counter-color: var(--content-color-baige-60);
 }
 </style>

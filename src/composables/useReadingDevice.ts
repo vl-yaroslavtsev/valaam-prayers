@@ -69,9 +69,8 @@ export function useReadingDevice({
     const next: SystemBarsSnapshot = {
       fullScreen: !keepSystemBars && barsMode === "fullscreen",
       statusBarVisible: keepSystemBars,
-      textColor: chromeVisible
-        ? (isDarkMode.value ? "light" : "dark")
-        : (settingsStore.textTheme === "dark" ? "light" : "dark"),
+      // Панели читалки повторяют полярность выбранной бумаги (светлая/тёмная)
+      textColor: settingsStore.textTheme === "dark" ? "light" : "dark",
     };
 
     const prev = lastBarsSnapshot;

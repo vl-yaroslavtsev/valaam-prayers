@@ -126,12 +126,18 @@ describe("useReadingDevice", () => {
     expect(deviceMock.setFullScreen).toHaveBeenLastCalledWith(true);
     expect(deviceMock.setStatusBarTextColor).toHaveBeenLastCalledWith("light");
 
-    // Открытие панелей чтения возвращает системные панели
+    // Открытие панелей чтения возвращает системные панели; цвет текста статус-бара
+    // остаётся привязан к теме бумаги (dark -> light), т.к. навбар читалки в тон бумаги
     h.isNavbarHidden.value = false;
     h.isPageNavHidden.value = false;
     await nextTick();
     expect(deviceMock.setFullScreen).toHaveBeenLastCalledWith(false);
     expect(deviceMock.showStatusBar).toHaveBeenLastCalledWith(true);
+    expect(deviceMock.setStatusBarTextColor).toHaveBeenLastCalledWith("light");
+
+    // Смена бумаги на светлую переводит текст статус-бара в dark, даже если открыт навбар
+    settingsStore.setTextTheme("sepia");
+    await nextTick();
     expect(deviceMock.setStatusBarTextColor).toHaveBeenLastCalledWith("dark");
 
     // Скраббинг снова скрывает статус-бар

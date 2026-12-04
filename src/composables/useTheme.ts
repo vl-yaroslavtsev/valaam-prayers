@@ -70,9 +70,9 @@ export function useTheme() {
     }
 
     // Нативный статус-бар красит оболочка. Здесь только браузер и PWA:
-    // цвет совпадает с навбаром — #e7e6e6 в светлой теме, #1f1b1a в тёмной.
+    // цвет совпадает с навбаром — #eae7e3 в светлой теме, #292625 в тёмной.
     if (isBrowser) {
-      device.setStatusBarColor(dark ? '#1f1b1a' : '#e7e6e6')
+      device.setStatusBarColor(dark ? '#292625' : '#eae7e3')
     }
   }
 

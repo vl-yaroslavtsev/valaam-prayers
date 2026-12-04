@@ -1,7 +1,8 @@
 <template>
   <f7-toolbar 
     ref="pageNavToolbar"
-    class="page-navigation-toolbar"
+    class="page-navigation-toolbar reading-bar"
+    :class="`reading-bar-theme-${textTheme}`"
     bottom
     hidden
   >
@@ -47,12 +48,12 @@
 import { ref, computed, watch, nextTick, onMounted, onBeforeUnmount, useTemplateRef, type ComponentPublicInstance } from "vue";
 import { f7 } from "framework7-vue";
 import SvgIcon from "@/components/SvgIcon.vue";
-import { useTheme } from "@/composables/useTheme";
 import { device } from "@/js/device";
 
 interface Props {
   currentPage: number;
   totalPages: number;
+  textTheme: string;
   isHidden: boolean;
   animateVisibility?: boolean;
   showResetProgress?: boolean;
@@ -89,8 +90,7 @@ const getF7Range = (): { setValue: (value: number, byTouchMove?: boolean) => voi
   return el?.f7Range ?? null;
 };
 
-const { isDarkMode } = useTheme();
-const iconColor = computed(() => (isDarkMode.value ? "baige-60" : "black-40"));
+const iconColor = computed(() => (props.textTheme === "dark" ? "baige-60" : "black-40"));
 
 // На Android/iOS системный жест "Назад" (свайп от края экрана) перехватывает
 // касания нижнего меню у краёв. Отключаем его на всё время показа тулбара, а не
@@ -312,9 +312,9 @@ defineExpose({
   z-index: 600;
   --f7-toolbar-height: calc(70px + var(--f7-safe-area-bottom));
   --f7-link-touch-ripple-color: rgba(255, 255, 255, 0.15);
-  --page-counter-color: var(--content-color-black-60);
+  --page-counter-color: var(--reading-bar-subtitle-color);
 
-  --f7-range-bar-bg-color: var(--content-color-black-20);
+  --f7-range-bar-bg-color: var(--reading-bar-range-bg-color);
   --f7-range-bar-active-bg-color: var(--brand-color-primary-accent-50);
   --f7-range-knob-color: var(--brand-color-primary-accent-50);
   
@@ -363,10 +363,5 @@ defineExpose({
   .page-range-slider {
     width: 100%;
   }
-}
-
-:global(.dark .page-navigation-toolbar) {
-  --page-counter-color: var(--content-color-baige-60);
-  --f7-range-bar-bg-color: var(--content-color-baige-30);
 }
 </style>
