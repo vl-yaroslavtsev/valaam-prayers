@@ -86,6 +86,66 @@ describe("nextMemoDate", () => {
   });
 });
 
+describe("переходящая память 1–13 марта", () => {
+  const pad = (day: number) => String(day).padStart(2, "0");
+
+  it("в високосный год сдвигается на день раньше, старый стиль 16–28 февраля сохраняется", () => {
+    for (let day = 1; day <= 13; day++) {
+      const template = `Y03${pad(day)}`;
+      const leap = buildMemoDay(
+        { date_template: template, description: "", is_relative: true },
+        new Date(2024, 0, 1)
+      );
+      const common = buildMemoDay(
+        { date_template: template, description: "", is_relative: true },
+        new Date(2025, 0, 1)
+      );
+      const leapNew = day === 1 ? "20240229" : `202403${pad(day - 1)}`;
+      const leapLabel = day === 1 ? "29 февраля" : `${day - 1} марта`;
+
+      expect(leap).toMatchObject({
+        code: leapNew,
+        label: `${day + 15} февраля / ${leapLabel}`,
+      });
+      expect(common).toMatchObject({
+        code: `202503${pad(day)}`,
+        label: `${day + 15} февраля / ${day} марта`,
+      });
+    }
+  });
+
+  it("без переноса дата 1–13 марта одна и та же в оба года", () => {
+    for (let day = 1; day <= 13; day++) {
+      const template = `Y03${pad(day)}`;
+      const leap = buildMemoDay(
+        { date_template: template, description: "", is_relative: false },
+        new Date(2024, 0, 1)
+      );
+      const common = buildMemoDay(
+        { date_template: template, description: "", is_relative: false },
+        new Date(2025, 0, 1)
+      );
+
+      expect(leap?.code).toBe(`202403${pad(day)}`);
+      expect(common?.code).toBe(`202503${pad(day)}`);
+    }
+  });
+
+  it("соседние дни и прошедшая память високосного года не сдвигаются лишний раз", () => {
+    const relative = { description: "", is_relative: true } as const;
+
+    expect(buildMemoDay({ ...relative, date_template: "Y0228" }, new Date(2024, 0, 1))?.code).toBe("20240228");
+    expect(buildMemoDay({ ...relative, date_template: "Y0314" }, new Date(2024, 0, 1))?.code).toBe("20240314");
+    // 1 марта 2024 память Y0301 уже была 29 февраля
+    expect(buildMemoDay({ ...relative, date_template: "Y0301" }, new Date(2024, 2, 1))?.code).toBe("20250301");
+    // 29 февраля — сам день памяти
+    expect(buildMemoDay({ ...relative, date_template: "Y0301" }, new Date(2024, 1, 29))?.code).toBe("20240229");
+    // 13 марта 2024 память Y0313 уже была 12 марта
+    expect(buildMemoDay({ ...relative, date_template: "Y0313" }, new Date(2024, 2, 13))?.code).toBe("20250313");
+    expect(buildMemoDay({ ...relative, date_template: "Y0313" }, new Date(2024, 2, 12))?.code).toBe("20240312");
+  });
+});
+
 describe("formatMemoDate / buildMemoDay", () => {
   it("подпись «старый стиль / новый стиль»", () => {
     expect(formatMemoDate(new Date(2026, 1, 7))).toBe("25 января / 7 февраля");

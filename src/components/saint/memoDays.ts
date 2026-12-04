@@ -82,9 +82,23 @@ function dateInYear(year: number, month: number, day: number): Date {
 const addDays = (date: Date, delta: number): Date =>
   new Date(date.getFullYear(), date.getMonth(), date.getDate() + delta);
 
+const isLeapYear = (year: number) => new Date(year, 1, 29).getMonth() === 1;
+
+/**
+ * Фиксированная дата по новому стилю.
+ * `Y0301`–`Y0313` при переходящей памяти (`is_relative`) записаны новым стилем
+ * невисокосного года — это старый стиль 16–28 февраля. В високосный год та же
+ * память на день раньше: 29 февраля … 12 марта. `Y0229` в шаблонах не бывает.
+ */
+function fixedMemoDate(year: number, month: number, day: number, isRelative: boolean): Date {
+  const date = dateInYear(year, month, day);
+  const shiftsInLeapYear = isRelative && month === 3 && day >= 1 && day <= 13 && isLeapYear(year);
+  return shiftsInLeapYear ? addDays(date, -1) : date;
+}
+
 /** Дата дня памяти в указанном году (новый стиль) */
-export function resolveMemoDate(rule: MemoRule, year: number): Date {
-  if (rule.kind === "fixed") return dateInYear(year, rule.month, rule.day);
+export function resolveMemoDate(rule: MemoRule, year: number, isRelative = false): Date {
+  if (rule.kind === "fixed") return fixedMemoDate(year, rule.month, rule.day, isRelative);
   if (rule.kind === "easter") return addDays(calculateEaster(year), rule.offset);
 
   const base = dateInYear(year, rule.month, rule.day);
@@ -99,10 +113,10 @@ export function resolveMemoDate(rule: MemoRule, year: number): Date {
 }
 
 /** Ближайшее предстоящее (или сегодняшнее) вхождение дня памяти */
-export function nextMemoDate(rule: MemoRule, today = new Date()): Date {
+export function nextMemoDate(rule: MemoRule, today = new Date(), isRelative = false): Date {
   const start = new Date(today.getFullYear(), today.getMonth(), today.getDate());
-  const thisYear = resolveMemoDate(rule, start.getFullYear());
-  return thisYear >= start ? thisYear : resolveMemoDate(rule, start.getFullYear() + 1);
+  const thisYear = resolveMemoDate(rule, start.getFullYear(), isRelative);
+  return thisYear >= start ? thisYear : resolveMemoDate(rule, start.getFullYear() + 1, isRelative);
 }
 
 /** «25 января / 7 февраля»: старый стиль / новый стиль */
@@ -126,7 +140,7 @@ export function buildMemoDay(
   const rule = parseMemoTemplate(memo.date_template);
   if (!rule) return null;
 
-  const date = nextMemoDate(rule, today);
+  const date = nextMemoDate(rule, today, memo.is_relative);
   return {
     code: formatDate(date, "yyyyMMdd"),
     label: formatMemoDate(date),
