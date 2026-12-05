@@ -1,0 +1,113 @@
+// Переопределение Material Design цветовой схемы Framework7 под палитру приложения (vars.less).
+// Framework7 вставляет дефолтные --f7-md-* переменные (на базе #007aff) через prepend в <head>,
+// поэтому правила ниже на .md и .md.dark / .md .dark перекрывают их по каскаду и специфичности.
+
+.md {
+  // Primary (сохраняем базовый тёмный/светлый тон для ссылок, текстовых кнопок и фокуса)
+  --f7-md-primary: var(--content-color-black-primary);
+  --f7-md-primary-rgb: 31, 27, 26;
+  --f7-md-primary-shade: #120f0f;
+  --f7-md-primary-tint: var(--content-color-black-secondary);
+  --f7-md-on-primary: var(--content-color-white-100);
+  --f7-md-primary-container: var(--brand-color-secondary-accent);
+  --f7-md-on-primary-container: var(--brand-color-primary-accent-30);
+  --f7-md-inverse-primary: var(--brand-color-primary-accent-70);
+
+  // Secondary (фирменный тёплый акцент и пергаментный tonal-контейнер)
+  --f7-md-secondary: var(--brand-color-primary-accent-50);
+  --f7-md-on-secondary: var(--content-color-white-100);
+  --f7-md-secondary-container: var(--brand-color-secondary-accent);
+  --f7-md-on-secondary-container: var(--brand-color-primary-accent-30);
+
+  // Surfaces (тёплые нейтральные поверхности светлой темы без синего оттенка F7)
+  --f7-md-surface: var(--content-color-baige-100);
+  --f7-md-surface-variant: var(--content-color-black-10-no-opacity);
+  --f7-md-surface-variant-rgb: 219, 219, 219;
+  --f7-md-surface-1: var(--content-color-black-5-no-opacity);
+  --f7-md-surface-1-rgb: 231, 230, 230;
+  --f7-md-surface-2: var(--bar-bg-color-light);
+  --f7-md-surface-2-rgb: 234, 231, 227;
+  --f7-md-surface-3: #e2dfda;
+  --f7-md-surface-3-rgb: 226, 223, 218;
+  --f7-md-surface-4: var(--content-color-black-10-no-opacity);
+  --f7-md-surface-4-rgb: 219, 219, 219;
+  --f7-md-surface-5: #d4d0cb;
+  --f7-md-surface-5-rgb: 212, 208, 203;
+
+  // Text & outlines
+  --f7-md-on-surface: var(--content-color-black-primary);
+  --f7-md-on-surface-variant: var(--content-color-black-60);
+  --f7-md-on-surface-variant-rgb: 110, 108, 107;
+  --f7-md-outline: var(--content-color-black-40);
+  --f7-md-outline-variant: var(--content-color-black-10);
+
+  // Inverse
+  --f7-md-inverse-surface: var(--content-color-black-primary);
+  --f7-md-inverse-on-surface: var(--content-color-baige-90);
+
+  // Theme color aliases
+  --f7-theme-color: var(--f7-md-primary);
+  --f7-theme-color-rgb: var(--f7-md-primary-rgb);
+  --f7-theme-color-shade: var(--f7-md-primary-shade);
+  --f7-theme-color-tint: var(--f7-md-primary-tint);
+
+  // Named F7 color variables synced with app palette
+  --f7-color-primary: var(--brand-color-primary-accent-50);
+  --f7-color-red: var(--red-r-100);
+  --f7-color-green: var(--other-green);
+  --f7-color-blue: var(--other-blue);
+  --f7-color-purple: var(--other-purple);
+
+  &.dark,
+  & .dark {
+    // Primary
+    --f7-md-primary: var(--content-color-white-100);
+    --f7-md-primary-rgb: 255, 255, 255;
+    --f7-md-primary-shade: var(--content-color-baige-100);
+    --f7-md-primary-tint: var(--content-color-white-100);
+    --f7-md-on-primary: var(--content-color-black-primary);
+    --f7-md-primary-container: var(--brand-color-primary-accent-30);
+    --f7-md-on-primary-container: var(--brand-color-secondary-accent);
+    --f7-md-inverse-primary: var(--brand-color-primary-accent-50);
+
+    // Secondary
+    --f7-md-secondary: var(--brand-color-primary-accent-70);
+    --f7-md-on-secondary: var(--content-color-black-primary);
+    --f7-md-secondary-container: var(--brand-color-primary-accent-30);
+    --f7-md-on-secondary-container: var(--brand-color-secondary-accent);
+
+    // Surfaces (тёплые тёмные поверхности)
+    --f7-md-surface: var(--content-color-black-primary);
+    --f7-md-surface-variant: var(--content-color-baige-10-no-opacity);
+    --f7-md-surface-variant-rgb: 53, 49, 48;
+    --f7-md-surface-1: var(--content-color-baige-5-no-opacity);
+    --f7-md-surface-1-rgb: 41, 38, 37;
+    --f7-md-surface-2: #2f2b2a;
+    --f7-md-surface-2-rgb: 47, 43, 42;
+    --f7-md-surface-3: var(--content-color-black-secondary);
+    --f7-md-surface-3-rgb: 53, 50, 49;
+    --f7-md-surface-4: #3d3938;
+    --f7-md-surface-4-rgb: 61, 57, 56;
+    --f7-md-surface-5: #45403e;
+    --f7-md-surface-5-rgb: 69, 64, 62;
+
+    // Text & outlines
+    --f7-md-on-surface: var(--content-color-baige-90);
+    --f7-md-on-surface-variant: var(--content-color-baige-60);
+    --f7-md-on-surface-variant-rgb: 157, 155, 155;
+    --f7-md-outline: var(--content-color-baige-40);
+    --f7-md-outline-variant: var(--content-color-baige-10);
+
+    // Inverse
+    --f7-md-inverse-surface: var(--content-color-baige-100);
+    --f7-md-inverse-on-surface: var(--content-color-black-primary);
+
+    // Theme color aliases
+    --f7-theme-color: var(--f7-md-primary);
+    --f7-theme-color-rgb: var(--f7-md-primary-rgb);
+    --f7-theme-color-shade: var(--f7-md-primary-shade);
+    --f7-theme-color-tint: var(--f7-md-primary-tint);
+
+    --f7-color-primary: var(--brand-color-primary-accent-70);
+  }
+}
