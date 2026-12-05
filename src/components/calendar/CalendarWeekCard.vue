@@ -90,7 +90,6 @@ const arrowColor = computed(() =>
 
   --f7-card-margin-horizontal: 0;
   --f7-card-margin-vertical: 0;
-  --f7-card-border-radius: 16px;
   --f7-card-bg-color: #f1f1f1;
   --f7-card-text-color: var(--week-card-text);
 

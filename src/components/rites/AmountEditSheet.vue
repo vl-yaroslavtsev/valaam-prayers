@@ -249,13 +249,6 @@ function onEnter(event: KeyboardEvent): void {
   --f7-toolbar-height: 60px;
   --f7-toolbar-inner-padding-left: 16px;
   --f7-toolbar-inner-padding-right: 16px;
-  --f7-input-font-size: 20px;
-  --f7-input-item-bg-color: var(--content-color-white-100);
-  --f7-input-item-border-radius: 8px 8px 0 0;
-  --f7-input-text-color: var(--content-color-black-primary);
-  --f7-input-placeholder-color: var(--content-color-black-60);
-  --f7-input-invalid-border-color: var(--red-r-100);
-  --f7-input-clear-button-color: rgba(31, 27, 26, 0.45);
   color: var(--content-color-black-primary);
   font-family: "PT Sans", sans-serif;
 

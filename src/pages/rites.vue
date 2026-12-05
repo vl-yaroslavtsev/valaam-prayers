@@ -789,9 +789,8 @@ onBeforeUnmount(() => {
     }
 
     &__badge {
-      --f7-badge-bg-color: var(--button-tonal-light-bg);
-      --f7-badge-text-color: var(--button-tonal-light-text);
-      --f7-badge-font-weight: 700;
+      --f7-badge-bg-color: var(--f7-button-tonal-bg-color);
+      --f7-badge-text-color: var(--f7-button-tonal-text-color);
 
       margin-left: 0;
     }
@@ -1148,13 +1147,6 @@ onBeforeUnmount(() => {
     font-size: 14px; // 12px;
     line-height: 16px;
     color: var(--rites-note);
-  }
-}
-
-.dark .rites-page {
-  .rites-tabbar__badge {
-    --f7-badge-bg-color: var(--button-tonal-dark-bg);
-    --f7-badge-text-color: var(--button-tonal-dark-text);
   }
 }
 

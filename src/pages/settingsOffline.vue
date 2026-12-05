@@ -560,13 +560,11 @@ onUnmounted(() => {
 .offline-page {
   --offline-accent: var(--brand-color-primary-accent-50);
   --offline-downloaded-bg: var(--brand-color-secondary-accent);
-  --offline-usage-track: var(--content-color-black-10);
 }
 
 .dark .offline-page {
   --offline-accent: var(--brand-color-primary-accent-70);
   --offline-downloaded-bg: var(--content-color-black-secondary);
-  --offline-usage-track: var(--content-color-baige-10);
 }
 
 .offline-intro {
@@ -660,11 +658,6 @@ onUnmounted(() => {
 }
 
 .offline-usage-bar {
-  --f7-progressbar-height: 4px;
-  --f7-progressbar-border-radius: 4px;
-  --f7-progressbar-progress-color: var(--offline-accent);
-  --f7-progressbar-bg-color: var(--offline-usage-track);
-
   margin-top: 10px;
 
   &::after {
@@ -764,7 +757,6 @@ onUnmounted(() => {
 
 .offline-progress {
   --f7-progressbar-height: 1px;
-  --f7-progressbar-progress-color: var(--offline-accent);
   --f7-progressbar-bg-color: transparent;
 
   position: absolute;

@@ -799,10 +799,6 @@ defineExpose({
     }
 
     &__badge {
-      --f7-badge-bg-color: var(--history-link);
-      --f7-badge-text-color: var(--f7-button-fill-text-color);
-      --f7-badge-font-weight: 700;
-
       margin-left: 0;
     }
   }

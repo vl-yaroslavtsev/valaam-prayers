@@ -45,27 +45,8 @@ const onSelect = (value: CalendarViewMode) => {
   max-width: 240px;
   font-family: var(--font-family);
 
-  --f7-segmented-strong-padding: 3px;
-  --f7-segmented-strong-between-buttons: 0px;
-  --f7-segmented-strong-bg-color: var(--content-color-black-10);
-  --f7-segmented-strong-button-text-color: var(--content-color-black-60);
-  --f7-segmented-strong-button-active-text-color: var(--content-color-black-primary);
-  --f7-segmented-strong-button-active-bg-color: var(--content-color-white-100);
-  --f7-segmented-strong-button-active-box-shadow: 0 1px 3px rgba(31, 27, 26, 0.12);
-  --f7-segmented-strong-button-font-weight: 400;
-  // --f7-segmented-strong-button-active-font-weight: 700;
   --f7-button-small-height: 30px;
   --f7-button-small-font-size: 14px;
   --f7-button-padding-horizontal: 6px;
-  --f7-touch-ripple-color: var(--f7-touch-ripple-black);
-}
-
-.dark .calendar-view-switcher {
-  --f7-segmented-strong-bg-color: var(--content-color-baige-10);
-  --f7-segmented-strong-button-text-color: var(--content-color-baige-60);
-  --f7-segmented-strong-button-active-text-color: var(--content-color-white-100);
-  --f7-segmented-strong-button-active-bg-color: var(--content-color-baige-20);
-  --f7-segmented-strong-button-active-box-shadow: none;
-  --f7-touch-ripple-color: var(--f7-touch-ripple-white);
 }
 </style>

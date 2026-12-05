@@ -460,17 +460,7 @@ html:has(.rite-name-sheet.modal-in) .rite-popup .rite-scroll {
 
   --f7-toolbar-inner-padding-left: 16px;
   --f7-toolbar-inner-padding-right: 16px;
-  
-  --f7-input-font-size: 20px; //22px;
-  --f7-input-item-bg-color: var(--content-color-white-100);
-  --f7-input-item-border-radius: 8px 8px 0 0;
-  // --f7-input-padding-left: 24px;
-  // --f7-input-padding-right: 24px;
-  --f7-input-text-color: var(--content-color-black-primary);
-  --f7-input-placeholder-color: var(--content-color-black-60);
-  --f7-input-invalid-border-color: var(--red-r-100);
-  --f7-input-error-text-color: var(--red-r-100);
-  // padding-top: 32px;
+
   color: var(--content-color-black-primary);
   font-family: "PT Sans", sans-serif;
 
@@ -621,24 +611,12 @@ html:has(.rite-name-sheet.modal-in) .rite-popup .rite-scroll {
 
   .autocomplete-dropdown {
     border-radius: 0 0 8px 8px;
-    --f7-autocomplete-dropdown-bg-color: var(--content-color-white-100);
-    box-shadow: 0 4px 30px rgba(0, 0, 0, 0.1);
     clip-path: inset(0 -40px -40px -40px);
 
     .autocomplete-dropdown-inner {
       height: auto;
       max-height: none!important;
       overflow: visible;
-    }
-
-    .list,
-    .item-title {
-      color: var(--content-color-black-primary);
-    }
-
-    .item-title b {
-      font-weight: 700;
-      color: var(--content-color-black-primary);
     }
 
     &:has(ul:empty) {
