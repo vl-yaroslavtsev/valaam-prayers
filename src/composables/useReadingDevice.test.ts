@@ -140,8 +140,16 @@ describe("useReadingDevice", () => {
     await nextTick();
     expect(deviceMock.setStatusBarTextColor).toHaveBeenLastCalledWith("dark");
 
-    // Ночная тема бумаги тоже требует светлого текста статус-бара
+    // Ночные темы бумаги тоже требуют светлого текста статус-бара
     settingsStore.setTextTheme("night");
+    await nextTick();
+    expect(deviceMock.setStatusBarTextColor).toHaveBeenLastCalledWith("light");
+
+    settingsStore.setTextTheme("sepia-contrast");
+    await nextTick();
+    expect(deviceMock.setStatusBarTextColor).toHaveBeenLastCalledWith("dark");
+
+    settingsStore.setTextTheme("night-contrast");
     await nextTick();
     expect(deviceMock.setStatusBarTextColor).toHaveBeenLastCalledWith("light");
 

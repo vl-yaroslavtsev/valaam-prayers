@@ -491,7 +491,8 @@ defineExpose({
     --skeleton-icon-color: rgba(255, 255, 255, 0.25);
   }
 
-  &.theme-night {
+  &.theme-night,
+  &.theme-night-contrast {
     --skeleton-color: #242220;
     --skeleton-icon-color: rgba(158, 152, 144, 0.2);
   }
@@ -557,6 +558,10 @@ defineExpose({
 
   .theme-night & {
     color: #5c5853;
+  }
+
+  .theme-night-contrast & {
+    color: rgba(236, 234, 229, 0.45);
   }
 }
 </style>

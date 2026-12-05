@@ -270,6 +270,7 @@ const textThemeLabels: Record<AppSettings['textTheme'], string> = {
   'light': 'Светлая',
   'dark': 'Тёмная',
   'night': 'Ночная',
+  'night-contrast': 'Ночная (контраст)',
 };
 
 const textPageModeLabels: Record<AppSettings['pageMode'], string> = {

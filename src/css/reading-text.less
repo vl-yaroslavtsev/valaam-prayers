@@ -26,19 +26,19 @@ html.reading-compact-padding {
 }
 
 .theme-sepia {
-  --reading-text-kinovar-color: #807866;
-  --reading-text-text-color: #807c73;
-  --reading-text-background-color: #f2ebda;
+  --reading-text-kinovar-color: #8c3b2b;
+  --reading-text-text-color: #4d3c22;
+  --reading-text-background-color: #f0dec6;
   --reading-text-h1-color: var(--reading-text-text-color);
-  --reading-text-subtitle-color: rgba(128, 124, 115, 0.6);
+  --reading-text-subtitle-color: rgba(77, 60, 34, 0.65);
 }
 
 .theme-sepia-contrast {
-  --reading-text-kinovar-color: #806d40;
-  --reading-text-text-color: #333;
-  --reading-text-background-color: #f2ebda;
+  --reading-text-kinovar-color: #8c2424;
+  --reading-text-text-color: #111111;
+  --reading-text-background-color: #f0dec6;
   --reading-text-h1-color: var(--reading-text-text-color);
-  --reading-text-subtitle-color: rgba(51, 51, 51, 0.6);
+  --reading-text-subtitle-color: rgba(17, 17, 17, 0.6);
 }
 
 .theme-grey {
@@ -81,6 +81,14 @@ html.reading-compact-padding {
   --reading-text-subtitle-color: #6b6660;
 }
 
+.theme-night-contrast {
+  --reading-text-kinovar-color: #d48c84;
+  --reading-text-text-color: #eceae5;
+  --reading-text-background-color: #000000;
+  --reading-text-h1-color: #f5f3ef;
+  --reading-text-subtitle-color: rgba(236, 234, 229, 0.6);
+}
+
 // Панели читалки (навбар и нижние тулбары) подстраиваются под тон выбранной бумаги
 .reading-bar {
   --reading-bar-bg-color: var(--bar-bg-color-light);
@@ -113,10 +121,19 @@ html.reading-compact-padding {
   --reading-bar-bg-color-rgb: 234, 231, 227;
 }
 
-.reading-bar-theme-sepia,
+.reading-bar-theme-sepia {
+  --reading-bar-bg-color: #e5d0b5;
+  --reading-bar-bg-color-rgb: 229, 208, 181;
+  --reading-bar-border-color: rgba(77, 60, 34, 0.14);
+  --reading-bar-text-color: #4d3c22;
+  --reading-bar-subtitle-color: rgba(77, 60, 34, 0.65);
+  --reading-bar-muted-color: rgba(77, 60, 34, 0.45);
+  --reading-bar-range-bg-color: rgba(77, 60, 34, 0.22);
+}
+
 .reading-bar-theme-sepia-contrast {
-  --reading-bar-bg-color: #e7decb;
-  --reading-bar-bg-color-rgb: 231, 222, 203;
+  --reading-bar-bg-color: #e5d0b5;
+  --reading-bar-bg-color-rgb: 229, 208, 181;
 }
 
 .reading-bar-theme-cream {
@@ -147,6 +164,16 @@ html.reading-compact-padding {
   --reading-bar-subtitle-color: #6b6660;
   --reading-bar-muted-color: #57534e;
   --reading-bar-range-bg-color: rgba(158, 152, 144, 0.25);
+}
+
+.reading-bar-theme-night-contrast {
+  --reading-bar-bg-color: #0d0c0b;
+  --reading-bar-bg-color-rgb: 13, 12, 11;
+  --reading-bar-border-color: rgba(236, 234, 229, 0.16);
+  --reading-bar-text-color: rgba(236, 234, 229, 0.9);
+  --reading-bar-subtitle-color: rgba(236, 234, 229, 0.6);
+  --reading-bar-muted-color: rgba(236, 234, 229, 0.4);
+  --reading-bar-range-bg-color: rgba(236, 234, 229, 0.28);
 }
 
 [class*=' theme-'], 
@@ -248,7 +275,8 @@ html.reading-compact-padding {
 
   // Тёмная и ночная бумага читалки
   &.theme-dark,
-  &.theme-night {
+  &.theme-night,
+  &.theme-night-contrast {
     .fn-badge.badge {
       // Вариант 1: Мягкий бейдж в тон киновари (чуть плотнее фон на тёмном)
       --f7-badge-bg-color: color-mix(in srgb, var(--reading-text-kinovar-color) 22%, transparent);
@@ -373,7 +401,8 @@ html.reading-compact-padding {
   }
 
   &.theme-dark,
-  &.theme-night {
+  &.theme-night,
+  &.theme-night-contrast {
     mark.search-highlight {
       background-color: var(--brand-color-primary-accent-50);
       color: rgba(0, 0, 0, 0.95);
@@ -416,6 +445,12 @@ html.reading-compact-padding {
 .theme-night {
   .text-page {
     --page-border-color: rgba(158, 152, 144, 0.18);
+  }
+}
+
+.theme-night-contrast {
+  .text-page {
+    --page-border-color: rgba(236, 234, 229, 0.22);
   }
 }
 
