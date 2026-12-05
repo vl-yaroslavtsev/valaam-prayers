@@ -24,7 +24,8 @@
         ref="languageSelector"
         v-model="currentLanguage" 
         :available-languages="availableLanguages"
-        :dark="isDarkPaper" />
+        :dark="isDarkPaper"
+        :icon-color="navIconColor" />
       <f7-link
         v-if="favorite"
         ref="favoriteLink"
@@ -99,7 +100,7 @@
 import { ref, computed, watch, useTemplateRef, watchEffect, onBeforeUnmount, ComponentPublicInstance, readonly } from "vue";
 import { f7 } from "framework7-vue";
 import type { Router } from "framework7/types";
-import type { Language } from "@/types/common";
+import { isDarkTextTheme, type Language } from "@/types/common";
 
 import { useSettingsStore } from "@/stores/settings";
 import { useFavoritesStore, type FavoriteType } from "@/stores/favorites";
@@ -157,8 +158,11 @@ onBeforeUnmount(() => {
   isMorePopupOpened.value = false;
 });
 
-const isDarkPaper = computed(() => props.textTheme === "dark");
-const navIconColor = computed(() => (isDarkPaper.value ? "baige-90" : "black-primary"));
+const isDarkPaper = computed(() => isDarkTextTheme(props.textTheme));
+const navIconColor = computed(() => {
+  if (props.textTheme === "night") return "baige-60";
+  return isDarkPaper.value ? "baige-90" : "black-primary";
+});
 
 const settingsStore = useSettingsStore();
 const { addFavorite, deleteFavorite, isFavorite } = useFavoritesStore();

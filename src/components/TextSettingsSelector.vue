@@ -269,6 +269,7 @@ const textThemeLabels: Record<AppSettings['textTheme'], string> = {
   'yellow': 'Жёлтая',  
   'light': 'Светлая',
   'dark': 'Тёмная',
+  'night': 'Ночная',
 };
 
 const textPageModeLabels: Record<AppSettings['pageMode'], string> = {

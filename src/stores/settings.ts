@@ -1,6 +1,6 @@
 import { defineStore } from "pinia";
 import { computed, ref, readonly } from "vue";
-import type { Language } from "@/types/common";
+import type { Language, TextTheme } from "@/types/common";
 import { device } from "@/js/device";
 
 // Единый префикс для всех настроек
@@ -52,14 +52,7 @@ interface AppSettings {
 
   // Темы
   appTheme: "light" | "dark" | "auto";
-  textTheme:
-    | "light"
-    | "dark"
-    | "grey"
-    | "sepia"
-    | "sepia-contrast"
-    | "cream"
-    | "yellow";
+  textTheme: TextTheme;
 
   // Шрифты
   fontFamily:

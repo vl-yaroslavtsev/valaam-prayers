@@ -2,6 +2,7 @@ import { ref, watch, onUnmounted, type Ref } from "vue";
 import { useTheme } from "@/composables/useTheme";
 import { useComponentsStore } from "@/stores/components";
 import { useSettingsStore } from "@/stores/settings";
+import { isDarkTextTheme } from "@/types/common";
 import { device } from "@/js/device";
 import {
   noteReadingInteraction,
@@ -70,7 +71,7 @@ export function useReadingDevice({
       fullScreen: !keepSystemBars && barsMode === "fullscreen",
       statusBarVisible: keepSystemBars,
       // Панели читалки повторяют полярность выбранной бумаги (светлая/тёмная)
-      textColor: settingsStore.textTheme === "dark" ? "light" : "dark",
+      textColor: isDarkTextTheme(settingsStore.textTheme) ? "light" : "dark",
     };
 
     const prev = lastBarsSnapshot;

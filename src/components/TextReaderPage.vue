@@ -30,7 +30,7 @@
         <LoadErrorState
           :kind="errorKind"
           :offline-module="props.offlineModule"
-          :dark="textTheme === 'dark'"
+          :dark="isDarkTextTheme(textTheme)"
           @retry="retry"
         />
       </div>
@@ -175,6 +175,7 @@ import { ref, computed, useTemplateRef, watch, nextTick } from "vue";
 import type { Router } from "framework7/types";
 
 import { useSettingsStore } from "@/stores/settings";
+import { isDarkTextTheme } from "@/types/common";
 import { useBookmarks, progressToPage } from "@/composables/useBookmarks";
 import { useReadingTutorial } from "@/composables/useReadingTutorial";
 import { useReadingHints } from "@/composables/useReadingHints";

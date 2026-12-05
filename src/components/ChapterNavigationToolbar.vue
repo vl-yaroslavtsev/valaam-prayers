@@ -32,6 +32,7 @@
 import { computed, watch, onMounted, useTemplateRef, type ComponentPublicInstance } from "vue";
 import { f7 } from "framework7-vue";
 import SvgIcon from "@/components/SvgIcon.vue";
+import { isDarkTextTheme } from "@/types/common";
 
 interface Props {
   currentIndex: number; // 0-based индекс текущей главы
@@ -61,7 +62,10 @@ const getToolbarEl = (): HTMLElement | null =>
 const getContentLinkEl = (): HTMLElement | null =>
   contentLinkRef.value?.$el ?? null;
 
-const iconColor = computed(() => (props.textTheme === "dark" ? "baige-60" : "black-40"));
+const iconColor = computed(() => {
+  if (props.textTheme === "night") return "baige-40";
+  return isDarkTextTheme(props.textTheme) ? "baige-60" : "black-40";
+});
 
 const applyVisibility = (isHidden: boolean) => {
   if (!chapterNavToolbar.value) return;

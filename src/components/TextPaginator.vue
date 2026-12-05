@@ -490,6 +490,11 @@ defineExpose({
     --skeleton-color: #515151;
     --skeleton-icon-color: rgba(255, 255, 255, 0.25);
   }
+
+  &.theme-night {
+    --skeleton-color: #242220;
+    --skeleton-icon-color: rgba(158, 152, 144, 0.2);
+  }
 }
 
 .skeleton-text-line {
@@ -548,6 +553,10 @@ defineExpose({
 
   .theme-dark & {
     color: var(--content-color-baige-40);
+  }
+
+  .theme-night & {
+    color: #5c5853;
   }
 }
 </style>

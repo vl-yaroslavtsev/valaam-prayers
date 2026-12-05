@@ -3,6 +3,7 @@ import { f7, f7ready } from 'framework7-vue'
 import { device, isBrowser } from '@/js/device'
 import { useEventListener } from '@/composables/useEventListener'
 import { useSettingsStore } from '@/stores/settings'
+import { isDarkTextTheme } from '@/types/common'
 
 type Theme = 'light' | 'dark' | 'auto'
 
@@ -46,9 +47,9 @@ export function useTheme() {
 
     // автоматически переключаем textTheme
     const currentTextTheme = settingsStore.textTheme
-    if (shouldBeDark && !['dark'].includes(currentTextTheme)) {
+    if (shouldBeDark && !isDarkTextTheme(currentTextTheme)) {
       settingsStore.setTextTheme('dark')
-    } else if (!shouldBeDark && currentTextTheme === 'dark') {
+    } else if (!shouldBeDark && isDarkTextTheme(currentTextTheme)) {
       settingsStore.setTextTheme('grey')
     }
     

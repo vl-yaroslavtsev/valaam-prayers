@@ -49,6 +49,7 @@ import { ref, computed, watch, nextTick, onMounted, onBeforeUnmount, useTemplate
 import { f7 } from "framework7-vue";
 import SvgIcon from "@/components/SvgIcon.vue";
 import { device } from "@/js/device";
+import { isDarkTextTheme } from "@/types/common";
 
 interface Props {
   currentPage: number;
@@ -90,7 +91,10 @@ const getF7Range = (): { setValue: (value: number, byTouchMove?: boolean) => voi
   return el?.f7Range ?? null;
 };
 
-const iconColor = computed(() => (props.textTheme === "dark" ? "baige-60" : "black-40"));
+const iconColor = computed(() => {
+  if (props.textTheme === "night") return "baige-40";
+  return isDarkTextTheme(props.textTheme) ? "baige-60" : "black-40";
+});
 
 // На Android/iOS системный жест "Назад" (свайп от края экрана) перехватывает
 // касания нижнего меню у краёв. Отключаем его на всё время показа тулбара, а не

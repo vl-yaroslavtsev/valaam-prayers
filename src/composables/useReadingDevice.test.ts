@@ -140,6 +140,11 @@ describe("useReadingDevice", () => {
     await nextTick();
     expect(deviceMock.setStatusBarTextColor).toHaveBeenLastCalledWith("dark");
 
+    // Ночная тема бумаги тоже требует светлого текста статус-бара
+    settingsStore.setTextTheme("night");
+    await nextTick();
+    expect(deviceMock.setStatusBarTextColor).toHaveBeenLastCalledWith("light");
+
     // Скраббинг снова скрывает статус-бар
     settingsStore.setReadingSystemBars("hide-status-bar");
     h.isNavbarHidden.value = true;
