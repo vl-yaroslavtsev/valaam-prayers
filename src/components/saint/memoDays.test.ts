@@ -19,11 +19,25 @@ describe("calculateEaster", () => {
     expect(ymd(calculateEaster(2026))).toBe("2026-04-12");
     expect(ymd(calculateEaster(2027))).toBe("2027-05-02");
   });
+
+  it("считает Пасху после 2030 года и на смене разницы календарей", () => {
+    // Значения сверены с PHP-реализацией (Calendar\Utils::calculateEaster)
+    expect(ymd(calculateEaster(2028))).toBe("2028-04-16");
+    expect(ymd(calculateEaster(2030))).toBe("2030-04-28");
+    expect(ymd(calculateEaster(2031))).toBe("2031-04-13");
+    expect(ymd(calculateEaster(2032))).toBe("2032-05-02");
+    expect(ymd(calculateEaster(2099))).toBe("2099-04-12");
+    // С 29 февраля 2100 ст. ст. разница календарей 14 суток
+    expect(ymd(calculateEaster(2100))).toBe("2100-05-02");
+    expect(ymd(calculateEaster(2101))).toBe("2101-04-24");
+    expect(ymd(calculateEaster(2200))).toBe("2200-04-06");
+  });
 });
 
 describe("parseMemoTemplate", () => {
   it("разбирает все виды шаблонов", () => {
-    expect(parseMemoTemplate("Y1015")).toEqual({ kind: "fixed", month: 10, day: 15 });
+    expect(parseMemoTemplate("J1002")).toEqual({ kind: "fixed", month: 10, day: 2, oldStyle: true });
+    expect(parseMemoTemplate("Y1015")).toEqual({ kind: "fixed", month: 10, day: 15, oldStyle: false });
     expect(parseMemoTemplate("E+70")).toEqual({ kind: "easter", offset: 70 });
     expect(parseMemoTemplate("E-9")).toEqual({ kind: "easter", offset: -9 });
     expect(parseMemoTemplate("SU~0207")).toEqual({
@@ -32,8 +46,18 @@ describe("parseMemoTemplate", () => {
       mode: "~",
       month: 2,
       day: 7,
+      oldStyle: false,
     });
-    expect(parseMemoTemplate("SA>0830")).toMatchObject({ weekday: 6, mode: ">" });
+    expect(parseMemoTemplate("SU~J0125")).toEqual({
+      kind: "weekday",
+      weekday: 0,
+      mode: "~",
+      month: 1,
+      day: 25,
+      oldStyle: true,
+    });
+    expect(parseMemoTemplate("SA>0830")).toMatchObject({ weekday: 6, mode: ">", oldStyle: false });
+    expect(parseMemoTemplate("SA<J1026")).toMatchObject({ weekday: 6, mode: "<", month: 10, day: 26, oldStyle: true });
   });
 
   it("неизвестный шаблон даёт null", () => {
@@ -44,8 +68,41 @@ describe("parseMemoTemplate", () => {
 
 describe("resolveMemoDate", () => {
   it("фиксированная дата; 29 февраля в невисокосный год переносится на 28", () => {
-    expect(ymd(resolveMemoDate({ kind: "fixed", month: 10, day: 15 }, 2026))).toBe("2026-10-15");
-    expect(ymd(resolveMemoDate({ kind: "fixed", month: 2, day: 29 }, 2027))).toBe("2027-02-28");
+    expect(ymd(resolveMemoDate({ kind: "fixed", month: 10, day: 15, oldStyle: false }, 2026))).toBe("2026-10-15");
+    expect(ymd(resolveMemoDate({ kind: "fixed", month: 2, day: 29, oldStyle: false }, 2027))).toBe("2027-02-28");
+  });
+
+  it("дата по старому стилю (J) переводится в новый стиль", () => {
+    const at = (template: string, year: number, isRelative = false) =>
+      ymd(resolveMemoDate(parseMemoTemplate(template)!, year, isRelative));
+
+    expect(at("J0410", 2026)).toBe("2026-04-23");
+    expect(at("J1219", 2026)).toBe("2026-01-01");
+    // Рождество: 25 декабря ст. ст. приходится на 7 января того же года н. ст.
+    expect(at("J1225", 2026)).toBe("2026-01-07");
+    expect(at("J1225", 2028)).toBe("2028-01-07");
+    expect(at("J1231", 2026)).toBe("2026-01-13");
+    expect(at("J0101", 2026)).toBe("2026-01-14");
+    // Разница календарей меняется с 1 марта 2100 года н. ст. (29 февраля 2100 ст. ст.)
+    expect(at("J0101", 2100)).toBe("2100-01-14");
+    expect(at("J0301", 2100)).toBe("2100-03-15");
+  });
+
+  it("февраль по старому стилю: 29 февраля есть только в високосный юлианский год", () => {
+    const at = (template: string, year: number) => ymd(resolveMemoDate(parseMemoTemplate(template)!, year));
+
+    // J0229 в обычный год - 28 февраля ст. ст. (13 марта н. ст.), в високосный - 29 февраля ст. ст. (тоже 13 марта)
+    expect(at("J0229", 2026)).toBe("2026-03-13");
+    expect(at("J0229", 2028)).toBe("2028-03-13");
+    // 28 февраля ст. ст.: 13 марта н. ст. в обычный год, 12 марта в високосный
+    expect(at("J0228", 2026)).toBe("2026-03-13");
+    expect(at("J0228", 2028)).toBe("2028-03-12");
+    // 16 февраля ст. ст.: 1 марта н. ст. в обычный год, 29 февраля в високосный
+    expect(at("J0216", 2026)).toBe("2026-03-01");
+    expect(at("J0216", 2028)).toBe("2028-02-29");
+    expect(at("J0301", 2026)).toBe("2026-03-14");
+    expect(at("J0301", 2028)).toBe("2028-03-14");
+    expect(at("J0229", 2100)).toBe("2100-03-14");
   });
 
   it("относительно Пасхи", () => {
@@ -65,6 +122,36 @@ describe("resolveMemoDate", () => {
     // Если дата сама воскресенье - берётся соседнее воскресенье
     expect(ymd(resolveMemoDate(parseMemoTemplate("SU>0207")!, 2027))).toBe("2027-02-14");
     expect(ymd(resolveMemoDate(parseMemoTemplate("SU<0207")!, 2027))).toBe("2027-01-31");
+  });
+
+  it("воскресенье и суббота от даты по старому стилю", () => {
+    const at = (template: string, year: number) => ymd(resolveMemoDate(parseMemoTemplate(template)!, year));
+
+    // 25 января ст. ст. 2026 - 7 февраля н. ст. (суббота): ближайшее воскресенье - 8 февраля
+    expect(at("SU~J0125", 2026)).toBe("2026-02-08");
+    expect(at("SU>J0125", 2026)).toBe("2026-02-08");
+    expect(at("SU~J0125", 2028)).toBe("2028-02-06");
+    // 25 декабря ст. ст. - 7 января н. ст.: воскресенье до даты - 4 января
+    expect(at("SU<J1225", 2026)).toBe("2026-01-04");
+    expect(at("SA<J1026", 2026)).toBe("2026-11-07");
+    expect(at("SU>J0618", 2026)).toBe("2026-07-05");
+  });
+
+  it("<= и >=: сама дата подходит, если это нужный день недели", () => {
+    const at = (template: string, year: number) => ymd(resolveMemoDate(parseMemoTemplate(template)!, year));
+
+    expect(parseMemoTemplate("SU<=J0818")).toMatchObject({ weekday: 0, mode: "<", inclusive: true, oldStyle: true });
+    // 26 января ст. ст. 2026 - 8 февраля н. ст., воскресенье
+    expect(at("SU<=J0126", 2026)).toBe("2026-02-08");
+    expect(at("SU>=J0126", 2026)).toBe("2026-02-08");
+    expect(at("SU<J0126", 2026)).toBe("2026-02-01");
+    expect(at("SU>J0126", 2026)).toBe("2026-02-15");
+    // 18 августа ст. ст. 2026 - 31 августа н. ст., понедельник
+    expect(at("SU<=J0818", 2026)).toBe("2026-08-30");
+    // 23 февраля ст. ст. 2026 - 8 марта н. ст., воскресенье; в 2027 - 8 марта, понедельник
+    expect(at("SU>=J0223", 2026)).toBe("2026-03-08");
+    expect(at("SU>=J0223", 2027)).toBe("2027-03-14");
+    expect(at("SU>=J0223", 2028)).toBe("2028-03-12");
   });
 
   it("суббота после даты", () => {
@@ -149,6 +236,23 @@ describe("переходящая память 1–13 марта", () => {
 describe("formatMemoDate / buildMemoDay", () => {
   it("подпись «старый стиль / новый стиль»", () => {
     expect(formatMemoDate(new Date(2026, 1, 7))).toBe("25 января / 7 февраля");
+    expect(formatMemoDate(new Date(2026, 0, 1))).toBe("19 декабря / 1 января");
+    expect(formatMemoDate(new Date(2026, 2, 13))).toBe("28 февраля / 13 марта");
+    expect(formatMemoDate(new Date(2028, 2, 13))).toBe("29 февраля / 13 марта");
+    // С 1 марта 2100 года н. ст. разница календарей 14 суток
+    expect(formatMemoDate(new Date(2100, 2, 14))).toBe("29 февраля / 14 марта");
+  });
+
+  it("собирает день памяти по старому стилю", () => {
+    expect(
+      buildMemoDay({ date_template: "J1002", description: "", is_relative: false }, new Date(2026, 9, 1))
+    ).toEqual({ code: "20261015", label: "2 октября / 15 октября", description: "", isRelative: false });
+    expect(
+      buildMemoDay({ date_template: "J0229", description: "", is_relative: false }, new Date(2028, 0, 1))
+    ).toMatchObject({ code: "20280313", label: "29 февраля / 13 марта" });
+    expect(
+      buildMemoDay({ date_template: "J0229", description: "", is_relative: false }, new Date(2026, 0, 1))
+    ).toMatchObject({ code: "20260313", label: "28 февраля / 13 марта" });
   });
 
   it("собирает день памяти с кодом дня календаря", () => {
@@ -169,6 +273,9 @@ describe("getServiceDateLabel", () => {
   it("строит подпись по разделам Минеи", () => {
     expect(getServiceDateLabel("Во 2-й день", "Октябрь")).toBe("2 октября / 15 октября");
     expect(getServiceDateLabel("Во 25-й день", "Январь")).toBe("25 января / 7 февраля");
+    expect(getServiceDateLabel("Во 19-й день", "Декабрь")).toBe("19 декабря / 1 января");
+    expect(getServiceDateLabel("Во 29-й день", "Февраль")).toBe("29 февраля / 13 марта");
+    expect(getServiceDateLabel("Во 1-й день", "Март")).toBe("1 марта / 14 марта");
   });
 
   it("возвращает null, если разделы не распознаны", () => {
