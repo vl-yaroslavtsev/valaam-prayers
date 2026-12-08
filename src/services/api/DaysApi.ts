@@ -8,7 +8,7 @@ import type { ApiNav } from '@/services/api/types';
 export type ImageSize = 's' | 'm' | 'l';
 
 export type FastingTypeCode = 'none' | 'day' | 'great' | 'nativity' | 'apostles' | 'dormition';
-export type FastingRuleCode = 'none' | 'no_meat' | 'oil' | 'fish' | 'no_oil' | 'dry' | 'no_food';
+export type FastingRuleCode = 'none' | 'no_meat' | 'oil' | 'fish' | 'fish_roe' | 'no_oil' | 'dry' | 'no_food';
 
 export interface FastingRule {
   code: FastingRuleCode;

@@ -61,6 +61,7 @@ export const FASTING_ICONS = {
   no_meat: "fasting-no-meat",
   oil: "fasting-oil",
   fish: "fasting-fish",
+  fish_roe: "fasting-fish-roe",
   no_oil: "fasting-no-oil",
   dry: "fasting-dry",
   no_food: "fasting-no-food",
