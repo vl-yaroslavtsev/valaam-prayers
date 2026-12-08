@@ -17,7 +17,7 @@
     <f7-card-content :padding="false">
       <div class="week-card-header">
         <div class="week-card-date">
-          <p class="week-card-old-style">{{ header.oldStyle }}</p>
+          <p class="week-card-old-style">{{ subtitle }}</p>
           <p class="week-card-long-date">{{ header.longDate }}</p>
         </div>
         <SvgIcon icon="arrow-small" :size="24" :color="arrowColor" />
@@ -30,7 +30,21 @@
 
       <div class="week-card-body">
         <p v-if="titleHtml" class="week-card-title" v-html="titleHtml"></p>
-        <p v-if="saintsHtml" class="week-card-saints" v-html="saintsHtml"></p>
+        <div v-if="saintLines.length" class="week-card-saints">
+          <div v-for="(line, index) in saintLines" :key="index" class="week-card-saint">
+            <SvgIcon
+              v-if="line.sign"
+              :class="[
+                'week-card-saint-sign',
+                { 'is-red-sign': isMajorFeast && !isEaster && line.sign !== 'six' },
+              ]"
+              :icon="HOLIDAY_SIGN_ICONS[line.sign]"
+              :size="26"
+              :color="signColor(line.sign)"
+            />
+            <span v-html="line.html"></span>
+          </div>
+        </div>
       </div>
     </f7-card-content>
   </f7-card>
@@ -41,9 +55,15 @@ import { computed } from "vue";
 import { useTheme } from "@/composables/useTheme";
 import SvgIcon from "@/components/SvgIcon.vue";
 import type { CalendarDayApiElement } from "@/services/api/DaysApi";
-import { FASTING_ICONS, getDayHeader, parseDayCode } from "./dayFormat";
 import {
-  buildWeekSaintsHtml,
+  FASTING_ICONS,
+  HOLIDAY_SIGN_ICONS,
+  getDayHeader,
+  parseDayCode,
+  type HolidaySign,
+} from "./dayFormat";
+import {
+  buildWeekSaintsLines,
   buildWeekTitleHtml,
   isMajorFeastStyle,
   type WeekCardStyle,
@@ -59,6 +79,9 @@ const emit = defineEmits<{ select: [] }>();
 const { isDarkMode } = useTheme();
 
 const header = computed(() => getDayHeader(day.code));
+const subtitle = computed(() =>
+  day.tone ? `${header.value.oldStyle} · Глас ${day.tone}` : header.value.oldStyle
+);
 const isSunday = computed(() => parseDayCode(day.code).getDay() === 0);
 const isEaster = computed(() => tint.background === "easter");
 const isMajorFeast = computed(() => isMajorFeastStyle(tint));
@@ -68,7 +91,7 @@ const fastingIcon = computed(() => FASTING_ICONS[day.fasting.rules.monastic?.cod
 const fastingText = computed(() => day.fasting.rules.monastic?.title ?? day.fasting.title);
 
 const titleHtml = computed(() => buildWeekTitleHtml(day));
-const saintsHtml = computed(() => buildWeekSaintsHtml(day));
+const saintLines = computed(() => buildWeekSaintsLines(day));
 
 const mutedColor = computed(() =>
   isEaster.value ? "baige-90" : isDarkMode.value ? "baige-60" : "black-60"
@@ -76,6 +99,13 @@ const mutedColor = computed(() =>
 const arrowColor = computed(() =>
   isEaster.value ? "baige-90" : isDarkMode.value ? "baige-40" : "black-40"
 );
+
+// Шестеричная служба - чёрный знак, остальные - акцентным цветом; на Пасхе все знаки белые
+const signColor = (sign: HolidaySign) => {
+  if (isEaster.value) return "white";
+  if (sign === "six") return isDarkMode.value ? "baige-90" : "black-primary";
+  return isDarkMode.value ? "primary-accent-70" : "primary-accent-50";
+};
 </script>
 
 <style scoped lang="less">
@@ -141,6 +171,10 @@ const arrowColor = computed(() =>
 
   &.is-major-feast {
     --week-card-feast: var(--calendar-red);
+
+    .week-card-saint-sign.is-red-sign {
+      color: var(--calendar-red);
+    }
   }
 }
 
@@ -190,13 +224,17 @@ const arrowColor = computed(() =>
 
   &.is-major-feast {
     --week-card-feast: var(--calendar-red);
+
+    .week-card-saint-sign.is-red-sign {
+      color: var(--calendar-red);
+    }
   }
 }
 
 .week-card :deep(.card-content) {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 12px;
   padding: 12px 14px;
 }
 
@@ -263,19 +301,19 @@ const arrowColor = computed(() =>
   color: var(--week-card-text);
 }
 
-// Высота как в макете: три строки святых, остальное обрезается многоточием
+// Шесть строк святых, остальное обрезается многоточием
 .week-card-saints {
   display: -webkit-box;
   -webkit-box-orient: vertical;
-  -webkit-line-clamp: 3;
-  line-clamp: 3;
+  -webkit-line-clamp: 6;
+  line-clamp: 6;
   min-height: 80px;
   overflow: hidden;
   color: var(--week-card-muted);
 
   :deep(strong),
   :deep(b) {
-    font-weight: 400;
+    font-weight: 700;
   }
 
   // Двунадесятый праздник (<strong><em>): жирный, крупный, не курсив - как в режиме дня
@@ -287,5 +325,15 @@ const arrowColor = computed(() =>
     line-height: var(--mobile-main-text-bold-b1-line-height);
     color: var(--week-card-feast);
   }
+}
+
+.week-card-saint + .week-card-saint {
+  padding-top: 12px; //8px;
+}
+
+.week-card-saint .week-card-saint-sign {
+  display: inline-flex;
+  vertical-align: top;
+  margin-right: 6px;
 }
 </style>

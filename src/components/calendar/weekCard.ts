@@ -1,6 +1,6 @@
 import type { CalendarDayApiElement } from "@/services/api/DaysApi";
 import { parseMarkers, type DayBackground, type DayOutline } from "./calendarMarkers";
-import { formatSaintsBlock } from "./dayFormat";
+import { formatSaintsBlock, type SaintLine } from "./dayFormat";
 
 /** Фон карточки дня в видах «неделя» и «день»: тот же набор цветов, что у раскраски месяца */
 export type WeekCardBackground = DayBackground | "none";
@@ -33,22 +33,22 @@ export function isMajorFeastStyle(style: WeekCardStyle): boolean {
   );
 }
 
-/** «Седмица 2-я по Пасхе. Глас 1.» - неделя дня (HTML, в ней бывают ссылки) и глас */
+const WEEK_LINK_REGEXP = /<a\b/i;
+
+/** Особая седмица/неделя (только если в HTML есть ссылка), с точкой в конце */
 export function buildWeekTitleHtml(day: CalendarDayApiElement): string {
-  return [day.week ? `${day.week}.` : null, day.tone ? `Глас ${day.tone}.` : null]
-    .filter(Boolean)
-    .join(" ");
+  return day.week && WEEK_LINK_REGEXP.test(day.week) ? `${day.week}.` : "";
 }
 
-/** Святые дня одним абзацем (HTML) без знаков праздников: обрезается по строкам стилем */
-export function buildWeekSaintsHtml(day: CalendarDayApiElement): string {
-  return day.saints_blocks
-    .map(formatSaintsBlock)
-    .filter((block) => block.lines.length > 0)
-    .map((block) =>
-      block.title
-        ? `${block.title} ${block.lines.map((line) => line.html).join(", ")}`
-        : block.lines.map((line) => line.html).join(" ")
-    )
-    .join(" ");
+/** Строки святых дня со знаками праздников: выводятся отдельными абзацами с обрезкой по строкам */
+export function buildWeekSaintsLines(day: CalendarDayApiElement): SaintLine[] {
+  return day.saints_blocks.flatMap((block) => {
+    const formatted = formatSaintsBlock(block);
+    if (formatted.lines.length === 0) return [];
+    if (formatted.title) {
+      const sign = formatted.lines.find((line) => line.sign)?.sign ?? null;
+      return [{ sign, html: `${formatted.title} ${formatted.lines.map((line) => line.html).join(", ")}` }];
+    }
+    return formatted.lines;
+  });
 }

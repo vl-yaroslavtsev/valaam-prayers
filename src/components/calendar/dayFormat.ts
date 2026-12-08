@@ -83,6 +83,14 @@ export function formatDayShortDate(code: string): string {
 
 export type HolidaySign = "great" | "vigil" | "polyeleos" | "doxology" | "six";
 
+export const HOLIDAY_SIGN_ICONS = {
+  great: "holiday-great",
+  vigil: "holiday-vigil",
+  polyeleos: "holiday-polyeleos",
+  doxology: "holiday-doxology",
+  six: "holiday-six",
+} as const;
+
 const SIGN_TOKENS: Record<string, HolidaySign> = {
   "(+)": "great",
   "(+": "vigil",

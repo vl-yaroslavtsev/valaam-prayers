@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { calendarDay } from "@/test/helpers";
 import {
-  buildWeekSaintsHtml,
+  buildWeekSaintsLines,
   buildWeekTitleHtml,
   getWeekCardStyle,
   isMajorFeastStyle,
@@ -61,22 +61,20 @@ describe("isMajorFeastStyle", () => {
 });
 
 describe("buildWeekTitleHtml", () => {
-  it("неделя и глас через точку; HTML недели остаётся как есть", () => {
+  it("выводит седмицу с точкой только если в ней есть ссылка; глас сюда не входит", () => {
     const day = { ...calendarDay("20260101"), week: 'Седмица <a href="/x">2-я</a>', tone: 4 };
-    expect(buildWeekTitleHtml(day)).toBe('Седмица <a href="/x">2-я</a>. Глас 4.');
+    expect(buildWeekTitleHtml(day)).toBe('Седмица <a href="/x">2-я</a>.');
   });
 
-  it("без гласа и без недели - только то, что есть", () => {
-    expect(buildWeekTitleHtml({ ...calendarDay("20260101"), week: "Сырная седмица" })).toBe(
-      "Сырная седмица."
-    );
-    expect(buildWeekTitleHtml({ ...calendarDay("20260101"), tone: 2 })).toBe("Глас 2.");
+  it("седмицу без ссылки и одиночный глас скрывает", () => {
+    expect(buildWeekTitleHtml({ ...calendarDay("20260101"), week: "Сырная седмица" })).toBe("");
+    expect(buildWeekTitleHtml({ ...calendarDay("20260101"), tone: 2 })).toBe("");
     expect(buildWeekTitleHtml(calendarDay("20260101"))).toBe("");
   });
 });
 
-describe("buildWeekSaintsHtml", () => {
-  it("склеивает строки всех блоков, вырезает знаки праздников и собирает icons с префиксом", () => {
+describe("buildWeekSaintsLines", () => {
+  it("возвращает каждого святого отдельной строкой со знаком праздника и собирает icons с префиксом", () => {
     const day = {
       ...calendarDay("20260101"),
       saints_blocks: [
@@ -97,20 +95,28 @@ describe("buildWeekSaintsHtml", () => {
         },
       ],
     };
-    expect(buildWeekSaintsHtml(day)).toBe(
-      'Сщмч. <a href="/saints/1">Киприана</a> (304) Блж. Андрея (936) <strong>Мц. Александры</strong> (1938) Икон Божией Матери: <a href="/saints/2">«Зна́мение» Курская-Коренная</a> (1295), <a href="/saints/3">«Зна́мение» Абалакская</a> (1637)'
-    );
+    expect(buildWeekSaintsLines(day)).toEqual([
+      { sign: "six", html: 'Сщмч. <a href="/saints/1">Киприана</a> (304)' },
+      { sign: null, html: "Блж. Андрея (936)" },
+      { sign: "polyeleos", html: "<strong>Мц. Александры</strong> (1938)" },
+      {
+        sign: null,
+        html: 'Икон Божией Матери: <a href="/saints/2">«Зна́мение» Курская-Коренная</a> (1295), <a href="/saints/3">«Зна́мение» Абалакская</a> (1637)',
+      },
+    ]);
   });
 
-  it("блок icons с 1 иконой получает префикс «Иконы Божией Матери: »", () => {
+  it("блок icons с 1 иконой получает префикс «Иконы Божией Матери: » и сохраняет знак", () => {
     const day = {
       ...calendarDay("20260101"),
-      saints_blocks: [{ type: "icons" as const, lines: ["«Казанской»"] }],
+      saints_blocks: [{ type: "icons" as const, lines: ["{+}«Казанской»"] }],
     };
-    expect(buildWeekSaintsHtml(day)).toBe("Иконы Божией Матери: «Казанской»");
+    expect(buildWeekSaintsLines(day)).toEqual([
+      { sign: "polyeleos", html: "Иконы Божией Матери: «Казанской»" },
+    ]);
   });
 
-  it("без святых - пустая строка", () => {
-    expect(buildWeekSaintsHtml(calendarDay("20260101"))).toBe("");
+  it("без святых - пустой массив", () => {
+    expect(buildWeekSaintsLines(calendarDay("20260101"))).toEqual([]);
   });
 });

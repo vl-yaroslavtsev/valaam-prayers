@@ -92,7 +92,7 @@
                 'day-saint-sign',
                 { 'is-red-sign': isMajorFeast && !isEaster && line.sign !== 'six' },
               ]"
-              :icon="SIGN_ICONS[line.sign]"
+              :icon="HOLIDAY_SIGN_ICONS[line.sign]"
               :size="26"
               :color="signColor(line.sign)"
             />
@@ -194,6 +194,7 @@ import type { CalendarDayApiElement } from "@/services/api/DaysApi";
 import { isOnline } from "@/services/download/network";
 import {
   FASTING_ICONS,
+  HOLIDAY_SIGN_ICONS,
   formatPhotoCaption,
   formatSaintsBlock,
   getDayHeader,
@@ -232,14 +233,6 @@ const tintedCardClasses = computed(() => [
   `is-${tint.value.background}`,
   tint.value.outline && `is-outline-${tint.value.outline}`,
 ]);
-
-const SIGN_ICONS = {
-  great: "holiday-great",
-  vigil: "holiday-vigil",
-  polyeleos: "holiday-polyeleos",
-  doxology: "holiday-doxology",
-  six: "holiday-six",
-} as const;
 
 const fastingIcon = computed(() => FASTING_ICONS[day.fasting.rules.monastic?.code ?? "none"]);
 
