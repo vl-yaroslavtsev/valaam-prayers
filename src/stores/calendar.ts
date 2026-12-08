@@ -11,8 +11,18 @@ export interface CalendarDay {
   description: string;
 }
 
+const isSaintsBlock = (block: unknown): boolean =>
+  typeof block === "object" &&
+  block !== null &&
+  !Array.isArray(block) &&
+  typeof (block as { type?: unknown }).type === "string" &&
+  Array.isArray((block as { lines?: unknown }).lines);
+
 const isCurrentCalendarDay = (day: CalendarDayApiElement): boolean =>
-  day.fasting != null && typeof day.instructions === "string";
+  day.fasting != null &&
+  typeof day.instructions === "string" &&
+  Array.isArray(day.saints_blocks) &&
+  day.saints_blocks.every(isSaintsBlock);
 
 export const useCalendarStore = defineStore("calendar", () => {
   // State
@@ -107,8 +117,8 @@ export const useCalendarStore = defineStore("calendar", () => {
    */
   const readCachedDay = async (code: string): Promise<CalendarDayApiElement | null> => {
     const cached = await calendarDaysStorage?.get(code);
-    // Дни, скачанные до смены формата API, не содержат fasting
-    // или хранят instructions объектом { html, footnotes } вместо строки — их читаем заново из сети
+    // Дни, скачанные до смены формата API, не содержат fasting,
+    // хранят instructions объектом { html, footnotes } или saints_blocks как string[][] — читаем заново из сети
     return cached && isCurrentCalendarDay(cached) ? cached : null;
   };
 

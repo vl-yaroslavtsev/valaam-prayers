@@ -76,17 +76,38 @@ describe("buildWeekTitleHtml", () => {
 });
 
 describe("buildWeekSaintsHtml", () => {
-  it("склеивает строки всех блоков и вырезает знаки праздников", () => {
+  it("склеивает строки всех блоков, вырезает знаки праздников и собирает icons с префиксом", () => {
     const day = {
       ...calendarDay("20260101"),
       saints_blocks: [
-        ["{(6}Сщмч. <a href=\"/saints/1\">Киприана</a> (304)", "Блж. Андрея (936)"],
-        ["{+}<strong>Мц. Александры</strong> (1938)"],
+        {
+          type: "saints" as const,
+          lines: ["{(6}Сщмч. <a href=\"/saints/1\">Киприана</a> (304)", "Блж. Андрея (936)"],
+        },
+        {
+          type: "new_martyrs" as const,
+          lines: ["{+}<strong>Мц. Александры</strong> (1938)"],
+        },
+        {
+          type: "icons" as const,
+          lines: [
+            '<a href="/saints/2">«Зна́мение» Курская-Коренная</a> (1295)',
+            '<a href="/saints/3">«Зна́мение» Абалакская</a> (1637)',
+          ],
+        },
       ],
     };
     expect(buildWeekSaintsHtml(day)).toBe(
-      'Сщмч. <a href="/saints/1">Киприана</a> (304) Блж. Андрея (936) <strong>Мц. Александры</strong> (1938)'
+      'Сщмч. <a href="/saints/1">Киприана</a> (304) Блж. Андрея (936) <strong>Мц. Александры</strong> (1938) Икон Божией Матери: <a href="/saints/2">«Зна́мение» Курская-Коренная</a> (1295), <a href="/saints/3">«Зна́мение» Абалакская</a> (1637)'
     );
+  });
+
+  it("блок icons с 1 иконой получает префикс «Иконы Божией Матери: »", () => {
+    const day = {
+      ...calendarDay("20260101"),
+      saints_blocks: [{ type: "icons" as const, lines: ["«Казанской»"] }],
+    };
+    expect(buildWeekSaintsHtml(day)).toBe("Иконы Божией Матери: «Казанской»");
   });
 
   it("без святых - пустая строка", () => {

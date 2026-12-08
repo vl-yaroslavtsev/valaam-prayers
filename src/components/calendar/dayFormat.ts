@@ -1,5 +1,5 @@
 import { formatDate } from "@/js/utils";
-import type { ReadingsSchedule, ReadingsSection } from "@/services/api/DaysApi";
+import type { ReadingsSchedule, ReadingsSection, SaintsBlock } from "@/services/api/DaysApi";
 import { getNativePlatform, hasNativeCapability } from "@/services/native/nativeRpc";
 
 /** Разница между новым и старым стилем (1900-2100 гг.) */
@@ -104,6 +104,28 @@ export function parseSaintLine(line: string): SaintLine {
   const match = SIGN_REGEXP.exec(line);
   if (!match) return { sign: null, html: line };
   return { sign: SIGN_TOKENS[match[1]], html: line.slice(match[0].length) };
+}
+
+export interface FormattedSaintsBlock {
+  /** Заголовок блока (для списка из нескольких икон), иначе null */
+  title: string | null;
+  lines: SaintLine[];
+}
+
+/** Преобразует блок святых для вывода: 1 икона — одной строкой с префиксом, несколько — с заголовком и списком */
+export function formatSaintsBlock(block: SaintsBlock): FormattedSaintsBlock {
+  if (block.lines.length === 0) return { title: null, lines: [] };
+  const parsed = block.lines.map(parseSaintLine);
+  if (block.type === "icons") {
+    if (parsed.length === 1) {
+      return {
+        title: null,
+        lines: [{ sign: parsed[0].sign, html: `Иконы Божией Матери: ${parsed[0].html}` }],
+      };
+    }
+    return { title: "Икон Божией Матери:", lines: parsed };
+  }
+  return { title: null, lines: parsed };
 }
 
 /** Текст из HTML для превью (DOMParser не загружает картинки и не выполняет скрипты) */

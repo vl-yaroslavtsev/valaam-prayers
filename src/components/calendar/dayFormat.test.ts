@@ -1,11 +1,13 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { getBridgeInfo } from "@/services/native/nativeRpc";
 import { FakeNativeBackend, type FakeNativeOptions } from "@/test/fakeNativeBackend";
+import type { SaintsBlock } from "@/services/api/DaysApi";
 import {
   buildSrcset,
   formatDayShortDate,
   formatMonthTitle,
   formatPhotoCaption,
+  formatSaintsBlock,
   getDayHeader,
   getDayPhotoUrls,
   getSectionTitle,
@@ -90,6 +92,91 @@ describe("parseSaintLine", () => {
 
   it("токен не в начале строки не вырезается", () => {
     expect(parseSaintLine("текст {+}")).toEqual({ sign: null, html: "текст {+}" });
+  });
+});
+
+describe("formatSaintsBlock", () => {
+  it("обычный блок saints и new_martyrs разбирает построчно без заголовка", () => {
+    expect(
+      formatSaintsBlock({
+        type: "saints",
+        lines: ["{(6}Вмч. Иакова", "Блж. Андрея"],
+      })
+    ).toEqual({
+      title: null,
+      lines: [
+        { sign: "six", html: "Вмч. Иакова" },
+        { sign: null, html: "Блж. Андрея" },
+      ],
+    });
+
+    expect(
+      formatSaintsBlock({
+        type: "new_martyrs",
+        lines: ["Сщмч. Николая (1937)"],
+      })
+    ).toEqual({
+      title: null,
+      lines: [{ sign: null, html: "Сщмч. Николая (1937)" }],
+    });
+  });
+
+  it("неизвестный тип блока показывает как saints", () => {
+    const unknownBlock = {
+      type: "other",
+      lines: ["{+}Прп. Сергия"],
+    } as unknown as SaintsBlock;
+
+    expect(formatSaintsBlock(unknownBlock)).toEqual({
+      title: null,
+      lines: [{ sign: "polyeleos", html: "Прп. Сергия" }],
+    });
+  });
+
+  it("блок icons с 1 иконой выводит одной строкой с префиксом «Иконы Божией Матери: »", () => {
+    expect(
+      formatSaintsBlock({
+        type: "icons",
+        lines: ['{+}«Зна́мение» Курская-Коренная (1295)'],
+      })
+    ).toEqual({
+      title: null,
+      lines: [
+        {
+          sign: "polyeleos",
+          html: "Иконы Божией Матери: «Зна́мение» Курская-Коренная (1295)",
+        },
+      ],
+    });
+  });
+
+  it("блок icons с несколькими иконами возвращает заголовок «Икон Божией Матери:» и список строк", () => {
+    expect(
+      formatSaintsBlock({
+        type: "icons",
+        lines: [
+          '{+}<a href="/saints/85405">«Зна́мение» Курская-Коренная</a> (1295)',
+          '<a href="/saints/82860">«Зна́мение» Абалакская</a> (1637)',
+        ],
+      })
+    ).toEqual({
+      title: "Икон Божией Матери:",
+      lines: [
+        {
+          sign: "polyeleos",
+          html: '<a href="/saints/85405">«Зна́мение» Курская-Коренная</a> (1295)',
+        },
+        {
+          sign: null,
+          html: '<a href="/saints/82860">«Зна́мение» Абалакская</a> (1637)',
+        },
+      ],
+    });
+  });
+
+  it("пустой блок возвращает пустой список без заголовка", () => {
+    expect(formatSaintsBlock({ type: "icons", lines: [] })).toEqual({ title: null, lines: [] });
+    expect(formatSaintsBlock({ type: "saints", lines: [] })).toEqual({ title: null, lines: [] });
   });
 });
 

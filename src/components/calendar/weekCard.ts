@@ -1,6 +1,6 @@
 import type { CalendarDayApiElement } from "@/services/api/DaysApi";
 import { parseMarkers, type DayBackground, type DayOutline } from "./calendarMarkers";
-import { parseSaintLine } from "./dayFormat";
+import { formatSaintsBlock } from "./dayFormat";
 
 /** Фон карточки дня в видах «неделя» и «день»: тот же набор цветов, что у раскраски месяца */
 export type WeekCardBackground = DayBackground | "none";
@@ -43,7 +43,12 @@ export function buildWeekTitleHtml(day: CalendarDayApiElement): string {
 /** Святые дня одним абзацем (HTML) без знаков праздников: обрезается по строкам стилем */
 export function buildWeekSaintsHtml(day: CalendarDayApiElement): string {
   return day.saints_blocks
-    .flat()
-    .map((line) => parseSaintLine(line).html)
+    .map(formatSaintsBlock)
+    .filter((block) => block.lines.length > 0)
+    .map((block) =>
+      block.title
+        ? `${block.title} ${block.lines.map((line) => line.html).join(", ")}`
+        : block.lines.map((line) => line.html).join(" ")
+    )
     .join(" ");
 }

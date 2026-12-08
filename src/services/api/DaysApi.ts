@@ -77,6 +77,12 @@ export interface DayReading {
   text: string;
 }
 
+export interface SaintsBlock {
+  /** saints — обычный блок; icons — иконы Божией Матери (подпись собирает клиент); new_martyrs — новомученики и исповедники Российские XX века. Неизвестный тип показывать как saints. */
+  type: 'saints' | 'icons' | 'new_martyrs';
+  lines: string[];
+}
+
 /**
  * День календаря: ответ /days/{code} и элемент ответа /days/list
  */
@@ -103,8 +109,8 @@ export interface CalendarDayApiElement {
   /** Глас 1..8 */
   tone: number | null;
   fasting: FastingInfo;
-  /** Блоки -> строки HTML. Строка может начинаться с токена знака праздника */
-  saints_blocks: string[][];
+  /** Блоки святых и икон. Строка может начинаться с токена знака праздника */
+  saints_blocks: SaintsBlock[];
   /** Богослужебные указания (HTML со встроенными сносками и якорями), '' если нет */
   instructions: string;
   date_ts: number;

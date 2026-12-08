@@ -84,7 +84,8 @@
         <!-- Разделитель блоков: тонкая линия, как в списках тропарей и чтений -->
         <hr v-if="blockIndex > 0" class="day-line" />
         <div class="day-saints-block">
-          <div v-for="(line, lineIndex) in block" :key="lineIndex" class="day-saint-line">
+          <p v-if="block.title" class="day-saint-line">{{ block.title }}</p>
+          <div v-for="(line, lineIndex) in block.lines" :key="lineIndex" class="day-saint-line">
             <SvgIcon
               v-if="line.sign"
               :class="[
@@ -194,13 +195,13 @@ import { isOnline } from "@/services/download/network";
 import {
   FASTING_ICONS,
   formatPhotoCaption,
+  formatSaintsBlock,
   getDayHeader,
   getDayPhotoUrls,
   getSectionTitle,
   getVisibleSections,
   htmlToText,
   parseDayCode,
-  parseSaintLine,
   resolveImageUrl,
   rewriteReadingLinks,
   type HolidaySign,
@@ -254,8 +255,8 @@ const fastingRule = computed(() => {
 
 const saintBlocks = computed(() =>
   day.saints_blocks
-    .map((block) => block.map(parseSaintLine))
-    .filter((block) => block.length > 0)
+    .map(formatSaintsBlock)
+    .filter((block) => block.lines.length > 0)
 );
 
 const parabelPreview = computed(() => htmlToText(day.parabel));

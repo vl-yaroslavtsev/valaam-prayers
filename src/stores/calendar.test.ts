@@ -142,6 +142,28 @@ describe("useCalendarStore", () => {
     expect(daysApi.getDaysPage).toHaveBeenCalledWith("20260106", "20260106", 1, 1);
   });
 
+  it("getDayByCode игнорирует saints_blocks в старом формате string[][] и читает день из сети", async () => {
+    const stale = {
+      ...calendarDay("20260107"),
+      saints_blocks: [["Сщмч. Киприана"]],
+    } as unknown as ReturnType<typeof calendarDay>;
+    const fromNetwork = {
+      ...calendarDay("20260107"),
+      saints_blocks: [{ type: "saints" as const, lines: ["Сщмч. Киприана"] }],
+    };
+    vi.mocked(calendarDaysStorage!.get).mockResolvedValue(stale);
+    vi.mocked(daysApi.getDaysPage).mockResolvedValue({
+      items: [fromNetwork],
+      nav: { page_count: 1, page_num: 1, page_size: 1, record_count: 1, nav_num: 1 },
+      byteSize: 1,
+    });
+
+    const result = await useCalendarStore().getDayByCode("20260107");
+
+    expect(result).toEqual(fromNetwork);
+    expect(daysApi.getDaysPage).toHaveBeenCalledWith("20260107", "20260107", 1, 1);
+  });
+
   it("getDayByCode игнорирует день из БД в старом формате и читает его из сети", async () => {
     const stale = { id: 1, code: "20260103" } as ReturnType<typeof calendarDay>;
     const fromNetwork = calendarDay("20260103");
