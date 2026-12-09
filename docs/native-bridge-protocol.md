@@ -181,7 +181,7 @@ API: база `https://app.valaam.ru/api`. Ответ имеет вид `{ statu
 Id события приложения хранится в самом событии. Таблицы привязок нет, отпечаток рядом с событием не пишется.
 
 - Android: `Events.SYNC_DATA1`. Запись и чтение идут как sync adapter календаря «Валаам», иначе провайдер колонку не отдаёт. Ссылка остаётся в `CUSTOM_APP_URI` и в тексте описания.
-- iOS: query-параметр `valaamId` в `event.url`. Фрагмент ссылки сохраняется (`https://app.valaam.ru/webview/?valaamId=...#calendar:/days/20270107`). В ответ `listEventIds` ссылка возвращается без этого параметра.
+- iOS: query-параметр `valaamId` в `event.url`. Фрагмент ссылки сохраняется (`https://app.valaam.ru/web/?valaamId=...#calendar:/days/20270107`). В ответ `listEventIds` ссылка возвращается без этого параметра.
 
 - `calendar.hasPermissions {}` -> `{ granted: boolean }`. Диалог не показывает.
 - `calendar.requestPermissions {}` -> `{ granted: boolean }`. Показывает системный запрос, если доступа ещё нет.
@@ -199,7 +199,7 @@ Id события приложения хранится в самом событ
 - iOS: схема `valaam-app`, страница `valaam-app://app/native/index.html`, `WKURLSchemeHandler`. `/native/**` отдаётся из ресурса `web/`, `/upload/**` из офлайн-кэша иконок с сетевым фолбэком, остальное 404. Origin меняется, поэтому localStorage один раз сбрасывается. Для работы обработчика `limitsNavigationsToAppBoundDomains` выключен.
 - API остаётся `https://app.valaam.ru/api` (сервер отражает `Origin` в `Access-Control-Allow-Origin`).
 - Service Worker в нативке не регистрируется. Веб при старте отписывает старые регистрации и удаляет все Cache Storage (на Android они остались от прежних версий).
-- Deep links `https://app.valaam.ru/webview/#calendar:/days/20261018` продолжают открывать приложение. Нативка берёт из ссылки только фрагмент и открывает локальную страницу с этим фрагментом: `https://app.valaam.ru/native/index.html#...` (Android) или `valaam-app://app/native/index.html#...` (iOS). Веб сам разбирает фрагмент (при загрузке и на `hashchange`).
+- Deep links `https://app.valaam.ru/web/#calendar:/days/20261018` продолжают открывать приложение. Нативка берёт из ссылки только фрагмент и открывает локальную страницу с этим фрагментом: `https://app.valaam.ru/native/index.html#...` (Android) или `valaam-app://app/native/index.html#...` (iOS). Веб сам разбирает фрагмент (при загрузке и на `hashchange`).
 
 ### Seed
 

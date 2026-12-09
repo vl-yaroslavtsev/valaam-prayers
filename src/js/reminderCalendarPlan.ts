@@ -14,9 +14,9 @@ import type {
 /** Id событий страницы напоминаний. Чужие id календаря синхронизация не трогает. */
 export const REMINDER_EVENT_PREFIX = "reminder:";
 
-const DAY_URL = "https://app.valaam.ru/webview/#calendar:/days/";
-const MORNING_URL = "https://app.valaam.ru/webview/#prayers:/prayers/text/47166";
-const EVENING_URL = "https://app.valaam.ru/webview/#prayers:/prayers/text/47167";
+const DAY_URL = "https://app.valaam.ru/web/#calendar:/days/";
+const MORNING_URL = "https://app.valaam.ru/web/#prayers:/prayers/text/47166";
+const EVENING_URL = "https://app.valaam.ru/web/#prayers:/prayers/text/47167";
 const MORNING_TITLE = "Утреннее правило";
 const EVENING_TITLE = "Вечернее правило";
 /** Раньше 15:00 — утреннее правило, с 15:00 — вечернее. */

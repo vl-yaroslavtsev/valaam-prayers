@@ -48,7 +48,7 @@ describe("planReminderEvents", () => {
         title: "Рождество Христово",
         date: "2027-01-07T00:00:00",
         allDay: true,
-        url: "https://app.valaam.ru/webview/#calendar:/days/20270107",
+        url: "https://app.valaam.ru/web/#calendar:/days/20270107",
         alarmDates: ["2027-01-06T09:00:00"],
       },
     });
@@ -75,7 +75,7 @@ describe("planReminderEvents", () => {
     );
 
     expect(planned.find((item) => item.id === "reminder:holidays:Y0107:2028")?.event.url).toBe(
-      "https://app.valaam.ru/webview/#calendar:/days/20280107"
+      "https://app.valaam.ru/web/#calendar:/days/20280107"
     );
   });
 
@@ -180,12 +180,12 @@ describe("planReminderEvents", () => {
     expect(planned.map((item) => item.event.title)).toEqual(["Утреннее правило", "Вечернее правило"]);
     expect(planned[0].event).toMatchObject({
       date: "2026-11-02T08:00:00",
-      url: "https://app.valaam.ru/webview/#prayers:/prayers/text/47166",
+      url: "https://app.valaam.ru/web/#prayers:/prayers/text/47166",
       recurrence: { frequency: "weekly", byDay: ["MO", "TU", "WE", "TH", "FR"] },
     });
     expect(planned[1].event).toMatchObject({
       date: "2026-10-30T15:00:00",
-      url: "https://app.valaam.ru/webview/#prayers:/prayers/text/47167",
+      url: "https://app.valaam.ru/web/#prayers:/prayers/text/47167",
     });
     expect(planned[0].event.allDay).toBeUndefined();
   });
