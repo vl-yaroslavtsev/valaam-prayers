@@ -155,14 +155,47 @@ const waitMs = (ms: number) =>
     setTimeout(resolve, ms);
   });
 
-const isTutorialItemInView = (el: HTMLElement) => {
+const TUTORIAL_VIEW_PADDING = 12;
+
+const getTutorialVisibleBounds = (pageContent: HTMLElement) => {
+  const box = pageContent.getBoundingClientRect();
+  const page = pageContent.closest(".page");
+  const navbarRect = page?.querySelector<HTMLElement>(".navbar")?.getBoundingClientRect();
+  const tabbarRect = document.querySelector<HTMLElement>(".views > .tabbar")?.getBoundingClientRect();
+
+  const top =
+    navbarRect && navbarRect.height > 0 ? Math.max(box.top, navbarRect.bottom) : box.top;
+  const bottom =
+    tabbarRect && tabbarRect.height > 0 ? Math.min(box.bottom, tabbarRect.top) : box.bottom;
+  return { top, bottom };
+};
+
+const scrollTutorialItemIntoView = (el: HTMLElement): boolean => {
   const pageContent = el.closest(".page-content") as HTMLElement | null;
+  if (!pageContent) return false;
+
   const elRect = el.getBoundingClientRect();
-  const box = pageContent?.getBoundingClientRect() ?? {
-    top: 0,
-    bottom: window.innerHeight,
-  };
-  return elRect.top >= box.top && elRect.bottom <= box.bottom;
+  const bounds = getTutorialVisibleBounds(pageContent);
+  const minTop = bounds.top + TUTORIAL_VIEW_PADDING;
+  const maxBottom = bounds.bottom - TUTORIAL_VIEW_PADDING;
+
+  if (elRect.top >= minTop && elRect.bottom <= maxBottom) {
+    return false;
+  }
+
+  let delta = 0;
+  if (elRect.top < minTop) {
+    delta = elRect.top - minTop;
+  } else if (elRect.bottom > maxBottom) {
+    delta = elRect.bottom - maxBottom;
+  }
+
+  const nextScrollTop = Math.max(0, pageContent.scrollTop + delta);
+  if (Math.abs(nextScrollTop - pageContent.scrollTop) < 1) {
+    return false;
+  }
+  pageContent.scrollTop = nextScrollTop;
+  return true;
 };
 
 const buildHomeTutorialTargets = (): SpotlightTarget[] => {
@@ -342,8 +375,7 @@ const tryStartHomeTutorial = async (kind: HomeTutorialKind = "favorites") => {
     return;
   }
 
-  if (!isTutorialItemInView(itemEl)) {
-    itemEl.scrollIntoView({ block: "nearest", behavior: "auto" });
+  if (scrollTutorialItemIntoView(itemEl)) {
     await new Promise<void>((resolve) => {
       requestAnimationFrame(() => requestAnimationFrame(() => resolve()));
     });
