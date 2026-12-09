@@ -15,6 +15,7 @@
     :favorite="config.favorite"
     :history="config.history"
     :offline-module="offlineModule"
+    :language-scope="config.languageScope"
     :f7router="f7router"
   />
 </template>

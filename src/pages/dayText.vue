@@ -7,6 +7,7 @@
     :favorite="config.favorite"
     :history="config.history"
     offline-module="calendar"
+    :language-scope="config.languageScope"
     :f7router="f7router"
   />
 </template>

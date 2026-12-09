@@ -96,11 +96,13 @@ describe("resolveDayTextReaderConfig", () => {
     expect(thought.itemId).toBe("day:20261013:thought");
     expect(thought.favorite).toEqual({ type: "thoughts", withMeta: true });
     expect(thought.history).toBeNull();
+    expect(thought.languageScope).toBe("default");
 
     const parable = resolveDayTextReaderConfig({ code: "20261013", kind: "parable" });
     expect(parable.itemId).toBe("day:20261013:parable");
     expect(parable.favorite).toEqual({ type: "parables", withMeta: true });
     expect(parable.history).toBeNull();
+    expect(parable.languageScope).toBe("default");
   });
 
   it("богослужебные указания сохраняются в избранное и запоминают историю с типом instructions", () => {
@@ -108,6 +110,7 @@ describe("resolveDayTextReaderConfig", () => {
     expect(instructions.itemId).toBe("day:20261013:instructions");
     expect(instructions.favorite).toEqual({ type: "instructions", withMeta: true });
     expect(instructions.history).toEqual({ type: "instructions", withMeta: true });
+    expect(instructions.languageScope).toBe("default");
   });
 
   it("чтения Писания сохраняются в избранное и запоминают прогресс с типом readings", () => {
@@ -117,6 +120,7 @@ describe("resolveDayTextReaderConfig", () => {
     expect(reading.itemUrl).toBe("/days/20261013/readings/104555");
     expect(reading.favorite).toEqual({ type: "readings", withMeta: true });
     expect(reading.history).toEqual({ type: "readings", withMeta: true });
+    expect(reading.languageScope).toBe("calendarReadings");
   });
 
   it("выбрасывает ошибку при некорректных параметрах маршрута", () => {

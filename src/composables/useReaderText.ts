@@ -1,5 +1,5 @@
 import { ref, shallowRef, computed } from "vue";
-import type { Language } from "@/types/common";
+import type { Language, LanguageScope } from "@/types/common";
 import { useSettingsStore } from "@/stores/settings";
 import { classifyLoadError, type LoadErrorKind } from "@/services/loadError";
 import { prepareReadingHtml } from "@/text-processing-v3/readingAnnotations";
@@ -58,13 +58,18 @@ export function buildReaderText(
 export interface UseReaderTextOptions {
   initialTitle: string;
   load: () => Promise<ReaderTextDocument>;
+  languageScope?: LanguageScope | (() => LanguageScope);
 }
 
 /**
  * Композабл загрузки документа читалки, выбора языка и подготовки HTML/сносок.
  */
-export function useReaderText({ initialTitle, load }: UseReaderTextOptions) {
+export function useReaderText({ initialTitle, load, languageScope }: UseReaderTextOptions) {
   const settingsStore = useSettingsStore();
+
+  const resolvedLanguageScope = computed<LanguageScope>(() =>
+    typeof languageScope === "function" ? languageScope() : (languageScope ?? "default")
+  );
 
   const data = shallowRef<ReaderTextDocument | null>(null);
   const isLoading = ref(true);
@@ -107,15 +112,15 @@ export function useReaderText({ initialTitle, load }: UseReaderTextOptions) {
     get: () => {
       if (selectedLanguage.value) return selectedLanguage.value;
       if (data.value) {
-        return settingsStore.getLanguageFromAvailable(data.value.lang);
+        return settingsStore.getLanguageFromAvailable(data.value.lang, resolvedLanguageScope.value);
       }
-      return settingsStore.currentLanguage;
+      return settingsStore.getLanguage(resolvedLanguageScope.value);
     },
     set: (language: Language | null) => {
       const previous = currentLanguage.value;
       selectedLanguage.value = language;
       if (language && language !== previous) {
-        settingsStore.setLanguage(language);
+        settingsStore.setLanguage(language, resolvedLanguageScope.value);
       }
     },
   });

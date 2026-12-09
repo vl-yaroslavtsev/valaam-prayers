@@ -1,6 +1,6 @@
 import type { CalendarDayApiElement } from "@/services/api/DaysApi";
 import type { PrayerText } from "@/stores/prayers";
-import type { Language } from "@/types/common";
+import type { Language, LanguageScope } from "@/types/common";
 import type { ReaderFavoriteConfig, ReaderHistoryConfig } from "@/components/textReader";
 import { getDayTextKey, getReadingKey } from "@/js/itemKey";
 import { formatDayTitleDate, resolveImageUrl } from "./dayFormat";
@@ -40,6 +40,7 @@ export interface DayTextReaderConfig {
   itemUrl: string;
   favorite: ReaderFavoriteConfig;
   history: ReaderHistoryConfig | null;
+  languageScope: LanguageScope;
 }
 
 const KIND_FAVORITE_TYPE: Record<DayTextKind, "thoughts" | "parables" | "instructions"> = {
@@ -105,6 +106,7 @@ export function resolveDayTextReaderConfig(params: {
       itemUrl: getDayTextUrl(code, kind),
       favorite,
       history,
+      languageScope: "default",
     };
   }
 
@@ -122,6 +124,7 @@ export function resolveDayTextReaderConfig(params: {
     itemUrl: getReadingUrl(code, parsedReadingId),
     favorite: { type: "readings", withMeta: true },
     history: { type: "readings", withMeta: true },
+    languageScope: "calendarReadings",
   };
 }
 

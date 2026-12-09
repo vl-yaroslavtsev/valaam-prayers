@@ -1,6 +1,6 @@
 import { defineStore } from "pinia";
 import { computed, ref, readonly } from "vue";
-import type { Language, TextTheme } from "@/types/common";
+import type { Language, LanguageScope, TextTheme } from "@/types/common";
 import { device } from "@/js/device";
 
 // Единый префикс для всех настроек
@@ -9,6 +9,8 @@ const SETTINGS_PREFIX = "valaam-prayers-";
 // Ключи настроек
 const SETTINGS_KEYS = {
   LANGUAGE: `${SETTINGS_PREFIX}language`,
+  LANGUAGE_BIBLE: `${SETTINGS_PREFIX}language-bible`,
+  LANGUAGE_CALENDAR_READINGS: `${SETTINGS_PREFIX}language-calendar-readings`,
   APP_THEME: `${SETTINGS_PREFIX}app-theme`,
   TEXT_THEME: `${SETTINGS_PREFIX}text-theme`,
   FONT_FAMILY: `${SETTINGS_PREFIX}font-family`,
@@ -47,8 +49,10 @@ type CalendarView = "month" | "week" | "day";
 
 // Интерфейс настроек приложения
 interface AppSettings {
-  // Язык
+  // Язык (null для отдельных областей означает наследование основного языка)
   language: Language;
+  languageBible: Language | null;
+  languageCalendarReadings: Language | null;
 
   // Темы
   appTheme: "light" | "dark" | "auto";
@@ -122,6 +126,8 @@ interface AppSettings {
 // Настройки по умолчанию
 const DEFAULT_SETTINGS: AppSettings = {
   language: "cs-cf",
+  languageBible: null,
+  languageCalendarReadings: null,
   appTheme: "auto",
   textTheme: "grey",
   fontFamily: "PT Sans",
@@ -188,6 +194,8 @@ export const useSettingsStore = defineStore("settings", () => {
   const getStorageKey = (key: keyof AppSettings): string => {
     const keyMap: Record<keyof AppSettings, string> = {
       language: SETTINGS_KEYS.LANGUAGE,
+      languageBible: SETTINGS_KEYS.LANGUAGE_BIBLE,
+      languageCalendarReadings: SETTINGS_KEYS.LANGUAGE_CALENDAR_READINGS,
       appTheme: SETTINGS_KEYS.APP_THEME,
       textTheme: SETTINGS_KEYS.TEXT_THEME,
       fontFamily: SETTINGS_KEYS.FONT_FAMILY,
@@ -285,15 +293,37 @@ export const useSettingsStore = defineStore("settings", () => {
   );
   const calendarView = computed(() => settings.value.calendarView);
 
+  const getLanguage = (scope: LanguageScope = "default"): Language => {
+    if (scope === "bible") {
+      return settings.value.languageBible ?? settings.value.language;
+    }
+    if (scope === "calendarReadings") {
+      return settings.value.languageCalendarReadings ?? settings.value.language;
+    }
+    return settings.value.language;
+  };
+
+  const setLanguage = (lang: Language, scope: LanguageScope = "default") => {
+    if (scope === "bible") {
+      setSetting("languageBible", lang);
+    } else if (scope === "calendarReadings") {
+      setSetting("languageCalendarReadings", lang);
+    } else {
+      setSetting("language", lang);
+    }
+  };
+
   // Получение языка с приоритетом из доступных языков
   const getLanguageFromAvailable = (
-    availableLanguages: Language[]
+    availableLanguages: Language[],
+    scope: LanguageScope = "default"
   ): Language | null => {
     const priority: Language[] = ["cs-cf", "cs", "ru"];
+    const preferred = getLanguage(scope);
 
-    // Проверяем, есть ли текущий язык в доступных
-    if (availableLanguages.includes(currentLanguage.value)) {
-      return currentLanguage.value;
+    // Проверяем, есть ли предпочтительный язык для области в доступных
+    if (availableLanguages.includes(preferred)) {
+      return preferred;
     }
 
     // Если нет, выбираем по приоритету
@@ -357,7 +387,8 @@ export const useSettingsStore = defineStore("settings", () => {
     setSetting,
 
     // Специфичные методы для удобства
-    setLanguage: (lang: Language) => setSetting("language", lang),
+    getLanguage,
+    setLanguage,
     setAppTheme: (theme: AppSettings["appTheme"]) =>
       setSetting("appTheme", theme),
     setTextTheme: (theme: AppSettings["textTheme"]) => {

@@ -1,5 +1,6 @@
 import type { ReaderFavoriteConfig, ReaderHistoryConfig } from "@/components/textReader";
 import { getPrayerItemKey } from "@/js/itemKey";
+import type { LanguageScope } from "@/types/common";
 
 export interface PrayerTextReaderConfig {
   rawId: number;
@@ -9,6 +10,7 @@ export interface PrayerTextReaderConfig {
   itemUrl: string;
   favorite: ReaderFavoriteConfig;
   history: ReaderHistoryConfig;
+  languageScope: LanguageScope;
 }
 
 export interface PrayerStoreLookup {
@@ -27,6 +29,7 @@ export function resolvePrayerTextReaderConfig(
   }
 
   const item = lookup.getItemById(rawId);
+  const favoriteType = lookup.getFavoriteType(rawId);
 
   return {
     rawId,
@@ -34,7 +37,8 @@ export function resolvePrayerTextReaderConfig(
     itemId: getPrayerItemKey(rawId),
     initialTitle: item?.name || "",
     itemUrl: item?.url || "",
-    favorite: { type: lookup.getFavoriteType(rawId) },
+    favorite: { type: favoriteType },
     history: { type: lookup.isBook(rawId) ? "books" : "prayers" },
+    languageScope: favoriteType === "bible" ? "bible" : "default",
   };
 }

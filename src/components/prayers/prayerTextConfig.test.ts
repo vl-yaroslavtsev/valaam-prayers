@@ -23,6 +23,7 @@ describe("resolvePrayerTextReaderConfig", () => {
       itemUrl: "/prayers/text/47166",
       favorite: { type: "prayers" },
       history: { type: "prayers" },
+      languageScope: "default",
     });
   });
 
@@ -40,6 +41,7 @@ describe("resolvePrayerTextReaderConfig", () => {
     expect(config.itemId).toBe("prayer:1641");
     expect(config.favorite).toEqual({ type: "bible" });
     expect(config.history).toEqual({ type: "books" });
+    expect(config.languageScope).toBe("bible");
   });
 
   it("строит конфиг для духовной книги: избранное books, история books", () => {
@@ -53,6 +55,7 @@ describe("resolvePrayerTextReaderConfig", () => {
 
     expect(config.favorite).toEqual({ type: "books" });
     expect(config.history).toEqual({ type: "books" });
+    expect(config.languageScope).toBe("default");
   });
 
   it("выбрасывает ошибку, если не передан ни elementId, ни sectionId", () => {

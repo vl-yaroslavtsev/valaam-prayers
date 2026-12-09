@@ -175,7 +175,7 @@ import { ref, computed, useTemplateRef, watch, nextTick } from "vue";
 import type { Router } from "framework7/types";
 
 import { useSettingsStore } from "@/stores/settings";
-import { isDarkTextTheme } from "@/types/common";
+import { isDarkTextTheme, type LanguageScope } from "@/types/common";
 import { useBookmarks, progressToPage } from "@/composables/useBookmarks";
 import { useReadingTutorial } from "@/composables/useReadingTutorial";
 import { useReadingHints } from "@/composables/useReadingHints";
@@ -223,6 +223,8 @@ const props = withDefaults(
     history?: ReaderHistoryConfig | null;
     /** Модуль офлайн-скачивания, к которому относится документ (для подсказки при отсутствии сети) */
     offlineModule?: DownloadModuleId | null;
+    /** Область запоминания языка чтения */
+    languageScope?: LanguageScope;
     f7router: Router.Router;
   }>(),
   {
@@ -232,6 +234,7 @@ const props = withDefaults(
     favorite: null,
     history: null,
     offlineModule: null,
+    languageScope: "default",
   }
 );
 
@@ -310,6 +313,7 @@ const {
 } = useReaderText({
   initialTitle: props.initialTitle,
   load: props.load,
+  languageScope: () => props.languageScope,
 });
 
 const resolvedBookPath = computed(() => data.value?.bookPath ?? props.bookPath);
