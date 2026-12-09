@@ -49,10 +49,10 @@ type CalendarView = "month" | "week" | "day";
 
 // Интерфейс настроек приложения
 interface AppSettings {
-  // Язык (null для отдельных областей означает наследование основного языка)
+  // Язык
   language: Language;
-  languageBible: Language | null;
-  languageCalendarReadings: Language | null;
+  languageBible: Language;
+  languageCalendarReadings: Language;
 
   // Темы
   appTheme: "light" | "dark" | "auto";
@@ -126,8 +126,8 @@ interface AppSettings {
 // Настройки по умолчанию
 const DEFAULT_SETTINGS: AppSettings = {
   language: "cs-cf",
-  languageBible: null,
-  languageCalendarReadings: null,
+  languageBible: "ru",
+  languageCalendarReadings: "ru",
   appTheme: "auto",
   textTheme: "grey",
   fontFamily: "PT Sans",
@@ -295,10 +295,10 @@ export const useSettingsStore = defineStore("settings", () => {
 
   const getLanguage = (scope: LanguageScope = "default"): Language => {
     if (scope === "bible") {
-      return settings.value.languageBible ?? settings.value.language;
+      return settings.value.languageBible;
     }
     if (scope === "calendarReadings") {
-      return settings.value.languageCalendarReadings ?? settings.value.language;
+      return settings.value.languageCalendarReadings;
     }
     return settings.value.language;
   };

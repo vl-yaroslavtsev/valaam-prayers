@@ -63,15 +63,16 @@ describe("useSettingsStore", () => {
     expect(reloaded.isBookmarkNavToolbarEnabled).toBe(false);
   });
 
-  it("язык по умолчанию — ЦС гражданский, а Библия и чтения дня наследуют основной язык до явного выбора", () => {
+  it("по умолчанию основной язык — ЦС гражданский, а для Библии и чтений дня — русский", () => {
     const store = useSettingsStore();
 
     expect(store.getLanguage("default")).toBe("cs-cf");
-    expect(store.getLanguage("bible")).toBe("cs-cf");
-    expect(store.getLanguage("calendarReadings")).toBe("cs-cf");
+    expect(store.getLanguage("bible")).toBe("ru");
+    expect(store.getLanguage("calendarReadings")).toBe("ru");
 
-    store.setLanguage("ru");
-    expect(store.getLanguage("default")).toBe("ru");
+    // Смена основного языка не меняет языки Библии и чтений дня
+    store.setLanguage("cs");
+    expect(store.getLanguage("default")).toBe("cs");
     expect(store.getLanguage("bible")).toBe("ru");
     expect(store.getLanguage("calendarReadings")).toBe("ru");
   });
@@ -79,13 +80,13 @@ describe("useSettingsStore", () => {
   it("языки Библии и чтений дня сохраняются отдельно от основного языка и восстанавливаются из localStorage", async () => {
     const store = useSettingsStore();
     store.setLanguage("cs");
-    store.setLanguage("ru", "bible");
-    store.setLanguage("cs-cf", "calendarReadings");
+    store.setLanguage("cs-cf", "bible");
+    store.setLanguage("cs", "calendarReadings");
 
     expect(localStorage.getItem(SETTINGS_KEYS.LANGUAGE)).toBe(JSON.stringify("cs"));
-    expect(localStorage.getItem(SETTINGS_KEYS.LANGUAGE_BIBLE)).toBe(JSON.stringify("ru"));
+    expect(localStorage.getItem(SETTINGS_KEYS.LANGUAGE_BIBLE)).toBe(JSON.stringify("cs-cf"));
     expect(localStorage.getItem(SETTINGS_KEYS.LANGUAGE_CALENDAR_READINGS)).toBe(
-      JSON.stringify("cs-cf")
+      JSON.stringify("cs")
     );
 
     setActivePinia(createPinia());
@@ -93,27 +94,25 @@ describe("useSettingsStore", () => {
     await reloaded.initStore();
 
     expect(reloaded.getLanguage("default")).toBe("cs");
-    expect(reloaded.getLanguage("bible")).toBe("ru");
-    expect(reloaded.getLanguage("calendarReadings")).toBe("cs-cf");
+    expect(reloaded.getLanguage("bible")).toBe("cs-cf");
+    expect(reloaded.getLanguage("calendarReadings")).toBe("cs");
 
-    // Смена основного языка не перезаписывает уже заданные отдельные языки
+    // Смена основного языка не перезаписывает отдельные языки
     reloaded.setLanguage("ru");
     expect(reloaded.getLanguage("default")).toBe("ru");
-    expect(reloaded.getLanguage("bible")).toBe("ru");
-    expect(reloaded.getLanguage("calendarReadings")).toBe("cs-cf");
+    expect(reloaded.getLanguage("bible")).toBe("cs-cf");
+    expect(reloaded.getLanguage("calendarReadings")).toBe("cs");
   });
 
   it("getLanguageFromAvailable выбирает запасной язык в порядке cs-cf → cs → ru, не меняя сохранённую настройку", () => {
     const store = useSettingsStore();
 
-    // По умолчанию cs-cf; если его нет, выбирается cs
-    expect(store.getLanguageFromAvailable(["ru", "cs"], "calendarReadings")).toBe("cs");
-    // Если нет ни cs-cf, ни cs — выбирается ru
-    expect(store.getLanguageFromAvailable(["ru"], "bible")).toBe("ru");
-
-    // Если выбран ru, но есть только cs и cs-cf — приоритет cs-cf
-    store.setLanguage("ru", "bible");
+    // Основной язык по умолчанию cs-cf; если его нет, выбирается cs
+    expect(store.getLanguageFromAvailable(["ru", "cs"], "default")).toBe("cs");
+    // Для Библии по умолчанию ru; если его нет, приоритет cs-cf → cs
     expect(store.getLanguageFromAvailable(["cs", "cs-cf"], "bible")).toBe("cs-cf");
+    expect(store.getLanguageFromAvailable(["cs"], "calendarReadings")).toBe("cs");
+
     // Если выбран cs, но есть только ru — выбирается ru
     store.setLanguage("cs", "calendarReadings");
     expect(store.getLanguageFromAvailable(["ru"], "calendarReadings")).toBe("ru");

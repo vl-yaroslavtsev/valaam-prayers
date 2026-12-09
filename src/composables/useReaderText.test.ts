@@ -115,7 +115,6 @@ describe("useReaderText", () => {
 
   it("раздельно запоминает язык для Библии и чтений календаря, не затрагивая основной язык", async () => {
     const settingsStore = useSettingsStore();
-    settingsStore.setLanguage("cs-cf");
 
     const bibleReader = useReaderText({
       initialTitle: "Евангелие от Матфея",
@@ -143,25 +142,25 @@ describe("useReaderText", () => {
     await new Promise((resolve) => setTimeout(resolve, 0));
     await nextTick();
 
-    // Изначально обе области наследуют cs-cf; в чтениях дня его нет → запасной cs, без записи настройки
-    expect(bibleReader.currentLanguage.value).toBe("cs-cf");
-    expect(calendarReader.currentLanguage.value).toBe("cs");
-    expect(settingsStore.settings.languageBible).toBeNull();
-    expect(settingsStore.settings.languageCalendarReadings).toBeNull();
-
-    // Переключаем Библию на русский — основной и чтения дня не меняются
-    bibleReader.currentLanguage.value = "ru";
-    await nextTick();
-    expect(settingsStore.getLanguage("bible")).toBe("ru");
+    // По умолчанию Библия и чтения дня открываются на русском, основной язык — cs-cf
+    expect(bibleReader.currentLanguage.value).toBe("ru");
+    expect(calendarReader.currentLanguage.value).toBe("ru");
     expect(settingsStore.getLanguage("default")).toBe("cs-cf");
-    expect(settingsStore.settings.languageCalendarReadings).toBeNull();
 
-    // Переключаем чтения дня на русский — основной остаётся cs-cf
-    calendarReader.currentLanguage.value = "ru";
+    // Переключаем Библию на ЦС гражданский — основной и чтения дня не меняются
+    bibleReader.currentLanguage.value = "cs-cf";
     await nextTick();
+    expect(settingsStore.getLanguage("bible")).toBe("cs-cf");
+    expect(settingsStore.getLanguage("default")).toBe("cs-cf");
     expect(settingsStore.getLanguage("calendarReadings")).toBe("ru");
+
+    // Переключаем чтения дня на ЦСЯ — основной и Библия не меняются
+    calendarReader.currentLanguage.value = "cs";
+    await nextTick();
+    expect(settingsStore.getLanguage("calendarReadings")).toBe("cs");
     expect(settingsStore.getLanguage("default")).toBe("cs-cf");
-    expect(calendarReader.text.value).toContain("<p>Русское чтение</p>");
+    expect(settingsStore.getLanguage("bible")).toBe("cs-cf");
+    expect(calendarReader.text.value).toContain("<p>ЦСЯ чтение</p>");
   });
 
   it("при ошибке загрузки очищает текст и сноски, классифицирует ошибку и поддерживает retry", async () => {
