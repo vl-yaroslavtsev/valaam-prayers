@@ -19,7 +19,7 @@ export const TOP_MENU_HINT_COPY: Record<NavbarIconKey, { title: string; text: st
   },
   language: {
     title: "Смена языка",
-    text: "Переключает язык текста молитвы.",
+    text: "Переключает язык и шрифт текста.",
   },
   favorite: {
     title: "Добавить в Избранное",
