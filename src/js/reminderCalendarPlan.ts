@@ -1,6 +1,6 @@
 import type { DeepReadonly } from "vue";
 import { addDays, differenceInCalendarDays, format, getDay, getYear, isBefore, parse, set, startOfDay } from "date-fns";
-import { calculateEaster, parseMemoTemplate, resolveMemoDate } from "@/components/saint/memoDays";
+import { parseDateTemplate, resolveDateRule } from "@/js/dateTemplate";
 import type { CalendarRpcEvent, CalendarStoredEvent, CalendarWeekday } from "@/services/native/protocol";
 import { REMINDER_OFFSET_ORDER } from "@/js/reminderDescription";
 import type {
@@ -136,16 +136,14 @@ const atTime = (date: Date, time: string) => {
 };
 
 /**
- * Дата шаблона в указанном году. `E` — Пасха без сдвига, остальное разбирает парсер дней памяти.
+ * Дата шаблона в указанном году.
  * @param template — `J1225`, `E-7`, `SU~J0125`, `SA<J1026` или `E`
  * @param year — гражданский год
  * @returns день по новому стилю или null, если шаблон неизвестен
  */
 function resolveTemplate(template: string, year: number): Date | null {
-  if (template === "E") return calculateEaster(year);
-  const rule = parseMemoTemplate(template);
-  if (!rule) return null;
-  return resolveMemoDate(rule, year);
+  const rule = parseDateTemplate(template);
+  return rule ? resolveDateRule(rule, year) : null;
 }
 
 /**

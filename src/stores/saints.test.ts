@@ -74,7 +74,7 @@ describe("useSaintsStore", () => {
       canon_id: [12, 13],
       minea_id: [14],
       hagiography_id: [15],
-      memo_days: [{ id: 1, date_template: "Y1015", description: "", is_relative: false }],
+      memo_days: [{ id: 1, date_template: "J1002", description: "", is_relative: false }],
     });
 
     const result = await useSaintsStore().getSaintDetails(5);
@@ -91,7 +91,7 @@ describe("useSaintsStore", () => {
       canonIds: [12, 13],
       mineaIds: [14],
       hagiographyIds: [15],
-      memoDays: [{ date_template: "Y1015", description: "", is_relative: false }],
+      memoDays: [{ date_template: "J1002", description: "", is_relative: false }],
     });
   });
 

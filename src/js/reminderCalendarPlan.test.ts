@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { calculateEaster } from "@/components/saint/memoDays";
+import { calculateEaster } from "@/js/oldStyle";
 import {
   diffReminderEvents,
   planReminderEvents,
