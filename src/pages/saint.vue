@@ -28,20 +28,23 @@
 
     <div v-else class="saint-content">
       <section v-if="pictureSrc || lifePreview" class="saint-card saint-life-card">
-        <div v-if="pictureSrc" class="saint-photo">
+        <div v-if="pictureSrc" class="saint-photo" :class="{ 'is-loaded': isPictureLoaded }">
           <img
+            v-if="!isPictureError"
+            ref="bgImgRef"
             class="saint-photo-bg"
             :src="pictureSrc"
             :srcset="pictureSrcset"
             sizes="100vw"
             alt=""
             aria-hidden="true"
+            @load="onPictureLoad"
+            @error="onPictureError"
           />
           <img
+            v-if="loadedPictureSrc"
             class="saint-photo-fg"
-            :src="pictureSrc"
-            :srcset="pictureSrcset"
-            sizes="100vw"
+            :src="loadedPictureSrc"
             :alt="details.name"
           />
         </div>
@@ -93,7 +96,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref, shallowRef } from "vue";
+import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from "vue";
 import { f7 } from "framework7-vue";
 import CollapsibleList from "@/components/CollapsibleList.vue";
 import LoadErrorState from "@/components/LoadErrorState.vue";
@@ -234,6 +237,43 @@ const pictureSrcset = computed(() =>
   )
 );
 
+const bgImgRef = ref<HTMLImageElement | null>(null);
+const pictureState = ref<"loading" | "loaded" | "error">("loading");
+const loadedPictureSrc = ref<string | null>(null);
+const isPictureLoaded = computed(() => pictureState.value === "loaded");
+const isPictureError = computed(() => pictureState.value === "error");
+
+const applyLoadedImage = (img: HTMLImageElement) => {
+  if (img.naturalWidth === 0) {
+    pictureState.value = "error";
+    loadedPictureSrc.value = null;
+    return;
+  }
+  loadedPictureSrc.value = img.currentSrc || pictureSrc.value;
+  pictureState.value = "loaded";
+};
+
+const onPictureLoad = (event: Event) => {
+  const img = event.target as HTMLImageElement | null;
+  if (img) applyLoadedImage(img);
+};
+
+const onPictureError = () => {
+  pictureState.value = "error";
+  loadedPictureSrc.value = null;
+};
+
+watch(pictureSrc, () => {
+  pictureState.value = "loading";
+  loadedPictureSrc.value = null;
+});
+
+watch(bgImgRef, (img) => {
+  if (img?.complete && img.naturalWidth > 0) {
+    applyLoadedImage(img);
+  }
+});
+
 const lifeUrl = getSaintLifeUrl(saintId);
 const lifePreview = computed(() => htmlToText(details.value?.life ?? ""));
 
@@ -300,6 +340,7 @@ const sections = computed<Section[]>(() => {
 <style scoped lang="less">
 .saint-page {
   --saint-card-bg: var(--content-color-white-100);
+  --saint-photo-bg: var(--content-color-black-5);
   --saint-section-bg: var(--content-color-black-5);
   --saint-title: var(--content-color-black-primary);
   --saint-text: var(--content-color-black-secondary);
@@ -322,6 +363,7 @@ const sections = computed<Section[]>(() => {
 
 .dark .saint-page {
   --saint-card-bg: var(--content-color-baige-10);
+  --saint-photo-bg: var(--content-color-baige-5);
   --saint-section-bg: var(--content-color-baige-5);
   --saint-title: var(--content-color-baige-90);
   --saint-text: var(--content-color-baige-90);
@@ -374,23 +416,28 @@ const sections = computed<Section[]>(() => {
   aspect-ratio: 327 / 465;
   overflow: hidden;
   border-radius: 16px;
+  background: var(--saint-photo-bg);
 
   img {
     position: absolute;
+    inset: 0;
     width: 100%;
+    height: 100%;
   }
 }
 
 .saint-photo-bg {
-  inset: 0;
-  height: 100%;
   object-fit: cover;
   filter: blur(38px);
+  opacity: 0;
+}
+
+.saint-photo.is-loaded .saint-photo-bg {
+  opacity: 1;
 }
 
 .saint-photo-fg {
-  height: 100%;
-  object-fit: cover; //contain;
+  object-fit: scale-down;
 }
 
 .saint-life {

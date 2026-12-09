@@ -20,11 +20,22 @@
           v-if="pictureSrc"
           type="button"
           class="day-image"
+          :class="{ 'is-loaded': isPictureLoaded }"
           :aria-label="pictureAlt || 'Открыть икону дня'"
+          :disabled="!isPictureLoaded"
           @click="openPicture"
         >
-          <img class="day-image-bg" :src="pictureSrc" alt="" aria-hidden="true" />
-          <img class="day-image-fg" :src="pictureSrc" :alt="pictureAlt" />
+          <img
+            v-if="!isPictureError"
+            ref="bgImgRef"
+            class="day-image-bg"
+            :src="pictureSrc"
+            alt=""
+            aria-hidden="true"
+            @load="onPictureLoad"
+            @error="onPictureError"
+          />
+          <img v-if="isPictureLoaded" class="day-image-fg" :src="pictureSrc" :alt="pictureAlt" />
         </button>
         <div class="day-date-text">
           <p class="day-old-style">{{ header.oldStyle }}</p>
@@ -185,7 +196,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onBeforeUnmount, ref } from "vue";
+import { computed, onBeforeUnmount, ref, watch } from "vue";
 import type { PhotoBrowser, Router } from "framework7/types";
 import { f7 } from "framework7-vue";
 import { useTheme } from "@/composables/useTheme";
@@ -240,6 +251,34 @@ const header = computed(() => getDayHeader(day.code));
 const pictureSrc = computed(() => resolveImageUrl(day.picture));
 const pictureAlt = computed(() => (day.picture_desc ? htmlToText(day.picture_desc) : ""));
 
+const bgImgRef = ref<HTMLImageElement | null>(null);
+const pictureState = ref<"loading" | "loaded" | "error">("loading");
+const isPictureLoaded = computed(() => pictureState.value === "loaded");
+const isPictureError = computed(() => pictureState.value === "error");
+
+const applyLoadedImage = (img: HTMLImageElement) => {
+  pictureState.value = img.naturalWidth > 0 ? "loaded" : "error";
+};
+
+const onPictureLoad = (event: Event) => {
+  const img = event.target as HTMLImageElement | null;
+  if (img) applyLoadedImage(img);
+};
+
+const onPictureError = () => {
+  pictureState.value = "error";
+};
+
+watch(pictureSrc, () => {
+  pictureState.value = "loading";
+});
+
+watch(bgImgRef, (img) => {
+  if (img?.complete && img.naturalWidth > 0) {
+    applyLoadedImage(img);
+  }
+});
+
 // Название правила совпадает с названием поста у дней без поста («Поста нет»), второй раз не повторяем
 const fastingRule = computed(() => {
   const title = day.fasting.rules.monastic?.title;
@@ -293,7 +332,7 @@ const cancelHiResPreload = () => {
 // Полноэкранный просмотр иконы дня: без сети показываем кэшированную версию как есть,
 // с сетью — сразу показываем превью и бесшовно подменяем его на 3x после загрузки
 const openPicture = () => {
-  if (activePhotoBrowser) return;
+  if (activePhotoBrowser || !isPictureLoaded.value) return;
 
   const { previewUrl, hiResUrl } = getDayPhotoUrls(
     day.picture,
@@ -632,8 +671,12 @@ const onContentClick = (event: MouseEvent) => {
   border: 0;
   overflow: hidden;
   border-radius: 10px;
-  background: none;
+  background: var(--day-badge-bg);
   cursor: pointer;
+
+  &:disabled {
+    cursor: default;
+  }
 
   img {
     position: absolute;
@@ -646,6 +689,11 @@ const onContentClick = (event: MouseEvent) => {
 .day-image-bg {
   object-fit: cover;
   filter: blur(12px);
+  opacity: 0;
+}
+
+.day-image.is-loaded .day-image-bg {
+  opacity: 1;
 }
 
 .day-image-fg {
