@@ -199,6 +199,7 @@ onBeforeUnmount(() => {
   font-size: 17px;
   line-height: 1.45;
   overflow-wrap: break-word;
+  hyphens: none;
 
   :deep(p) {
     margin: 0 0 14px 0;
@@ -304,7 +305,7 @@ onBeforeUnmount(() => {
     padding-right: 12px;
     line-height: 10px;
     vertical-align: middle;
-    color: var(--article-accent);
+    color: var(--article-text);
   }
 
   :deep(ol) {
