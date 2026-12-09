@@ -58,12 +58,34 @@ const toPickerValue = (time: string): string[] => {
 
 const toTime = (values: unknown[]): string => `${String(values[0]).padStart(2, "0")}:${values[1]}`;
 
+type PickerWithModal = Picker.Picker & {
+  modal?: {
+    type?: string;
+    params?: { swipeHandler?: string };
+  };
+};
+
+const renderPickerToolbar = (): string => `
+  <div class="toolbar toolbar-top no-outline reminder-time-picker__toolbar">
+    <div class="swipe-handler"></div>
+    <div class="toolbar-inner">
+      <span class="reminder-time-picker__title">Время напоминания</span>
+      <button type="button" class="button button-fill button-round button-small sheet-close popover-close reminder-time-picker__done">
+        Готово
+      </button>
+    </div>
+  </div>
+`;
+
 onMounted(() => {
   if (!inputRef.value) return;
   picker = f7.picker.create({
     inputEl: inputRef.value,
+    cssClass: "reminder-time-picker",
+    backdrop: true,
+    sheetSwipeToClose: true,
     rotateEffect: true,
-    toolbarCloseText: "Готово",
+    renderToolbar: renderPickerToolbar,
     value: toPickerValue(props.modelValue),
     formatValue: (values) => `${values[0]}:${values[1]}`,
     cols: [
@@ -72,6 +94,13 @@ onMounted(() => {
       { values: MINUTES, textAlign: "left" },
     ],
     on: {
+      open: (instance) => {
+        const modal = (instance as PickerWithModal).modal;
+        if (modal?.type === "sheet" && modal.params) {
+          // Свайп только за верхнюю область, чтобы не перехватывать прокрутку барабанов
+          modal.params.swipeHandler = ".swipe-handler, .reminder-time-picker__title";
+        }
+      },
       closed: (instance) => {
         const time = toTime(instance.value as unknown[]);
         if (time !== props.modelValue) emit("update:modelValue", time);
@@ -138,5 +167,65 @@ onBeforeUnmount(() => {
     background: var(--content-color-baige-10);
     color: var(--content-color-white-100);
   }
+}
+</style>
+
+<style lang="less">
+// Пикер рендерится Framework7 в корне приложения (лист или поповер), поэтому стили не scoped
+.reminder-time-picker {
+  --f7-toolbar-inner-padding-left: 16px;
+  --f7-toolbar-inner-padding-right: 16px;
+
+  &.picker-sheet {
+    --f7-toolbar-height: 60px;
+    --f7-picker-height: 278px;
+
+    .reminder-time-picker__toolbar .toolbar-inner {
+      padding-top: 24px;
+    }
+  }
+
+  &:not(.picker-sheet) {
+    --f7-toolbar-height: 52px;
+    --f7-picker-popover-height: 270px;
+
+    .swipe-handler {
+      display: none;
+    }
+  }
+
+  &__toolbar {
+    .toolbar-inner {
+      justify-content: space-between;
+      gap: 12px;
+    }
+  }
+
+  &__title {
+    flex: 1 1 auto;
+    min-width: 0;
+    font-family: var(--font-family);
+    font-size: 16px;
+    line-height: 20px;
+    font-weight: 700;
+    color: var(--content-color-black-primary);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  &__done.button {
+    flex: none;
+    width: auto;
+    margin: 0;
+  }
+}
+
+.picker-popover:has(.reminder-time-picker) {
+  --f7-picker-popover-width: 304px;
+}
+
+.dark .reminder-time-picker__title {
+  color: var(--content-color-white-100);
 }
 </style>
