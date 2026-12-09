@@ -49,26 +49,26 @@ const CATALOG: CatalogEntry[] = [
   { section: "holidays", template: "E-7", title: "Вход Господень в Иерусалим" },
   { section: "holidays", template: "E+39", title: "Вознесение Господне" },
   { section: "holidays", template: "E+49", title: "День Святой Троицы. Пятидесятница" },
-  { section: "holidays", template: "Y0119", title: "Крещение Господне. Богоявление" },
-  { section: "holidays", template: "Y0215", title: "Сретение Господне" },
-  { section: "holidays", template: "Y0407", title: "Благовещение Пресвятой Богородицы" },
-  { section: "holidays", template: "Y0819", title: "Преображение Господне" },
-  { section: "holidays", template: "Y0828", title: "Успение Пресвятой Богородицы" },
-  { section: "holidays", template: "Y0921", title: "Рождество Пресвятой Богородицы" },
-  { section: "holidays", template: "Y0927", title: "Воздвижение Креста Господня. День постный" },
-  { section: "holidays", template: "Y1204", title: "Введение во храм Пресвятой Богородицы" },
-  { section: "holidays", template: "Y0107", title: "Рождество Христово" },
-  { section: "holidays", template: "Y0114", title: "Обрезание Господне и память святителя Василия Великого" },
-  { section: "holidays", template: "Y0707", title: "Рождество Иоанна Предтечи" },
-  { section: "holidays", template: "Y0712", title: "Святых первоверховных апостолов Петра и Павла" },
-  { section: "holidays", template: "Y0911", title: "Усекновение главы Иоанна Предтечи. День постный" },
-  { section: "holidays", template: "Y1014", title: "Покров Пресвятой Богородицы" },
+  { section: "holidays", template: "J0106", title: "Крещение Господне. Богоявление" },
+  { section: "holidays", template: "J0202", title: "Сретение Господне" },
+  { section: "holidays", template: "J0325", title: "Благовещение Пресвятой Богородицы" },
+  { section: "holidays", template: "J0806", title: "Преображение Господне" },
+  { section: "holidays", template: "J0815", title: "Успение Пресвятой Богородицы" },
+  { section: "holidays", template: "J0908", title: "Рождество Пресвятой Богородицы" },
+  { section: "holidays", template: "J0914", title: "Воздвижение Креста Господня. День постный" },
+  { section: "holidays", template: "J1121", title: "Введение во храм Пресвятой Богородицы" },
+  { section: "holidays", template: "J1225", title: "Рождество Христово" },
+  { section: "holidays", template: "J0101", title: "Обрезание Господне и память святителя Василия Великого" },
+  { section: "holidays", template: "J0624", title: "Рождество Иоанна Предтечи" },
+  { section: "holidays", template: "J0629", title: "Святых первоверховных апостолов Петра и Павла" },
+  { section: "holidays", template: "J0829", title: "Усекновение главы Иоанна Предтечи. День постный" },
+  { section: "holidays", template: "J1001", title: "Покров Пресвятой Богородицы" },
   { section: "fasting", template: "E-48", title: "Начало Великого поста" },
   { section: "fasting", template: "E+57", title: "Начало Петрова поста" },
-  { section: "fasting", template: "Y0814", title: "Начало Успенского поста" },
-  { section: "fasting", template: "Y1128", title: "Начало Рождественского поста" },
-  { section: "fasting", template: "Y0118", title: "Крещенский сочельник (Навечерие Богоявления)" },
-  { section: "memorial", template: "SU~0207", title: "Поминовение пострадавших в годину гонений за веру Христову" },
+  { section: "fasting", template: "J0801", title: "Начало Успенского поста" },
+  { section: "fasting", template: "J1115", title: "Начало Рождественского поста" },
+  { section: "fasting", template: "J0105", title: "Крещенский сочельник (Навечерие Богоявления)" },
+  { section: "memorial", template: "SU~J0125", title: "Поминовение пострадавших в годину гонений за веру Христову" },
   { section: "memorial", template: "E-57", title: "Мясопустная вселенская родительская суббота" },
   { section: "memorial", template: "E-36", title: "Родительская суббота 2-й седмицы Великого Поста" },
   { section: "memorial", template: "E-29", title: "Родительская суббота 3-й седмицы Великого Поста" },
@@ -77,16 +77,16 @@ const CATALOG: CatalogEntry[] = [
   { section: "memorial", template: "E+48", title: "Троицкая вселенская родительская суббота" },
   {
     section: "memorial",
-    template: "Y0509",
+    template: "J0426",
     title: "День поминовения всех погибших в период Великой Отечественной войны",
   },
   {
     section: "memorial",
-    template: "Y1030",
+    template: "J1017",
     title:
       "Поминовение всех православных христиан, безвинно богоборцами убиенных или безвинно пребывавших в заключении",
   },
-  { section: "memorial", template: "SA<1108", title: "Димитриевская родительская суббота" },
+  { section: "memorial", template: "SA<J1026", title: "Димитриевская родительская суббота" },
 ];
 
 export interface PlannedReminder {
@@ -137,7 +137,7 @@ const atTime = (date: Date, time: string) => {
 
 /**
  * Дата шаблона в указанном году. `E` — Пасха без сдвига, остальное разбирает парсер дней памяти.
- * @param template — `Y0107`, `E-7`, `SU~0207`, `SA<1108` или `E`
+ * @param template — `J1225`, `E-7`, `SU~J0125`, `SA<J1026` или `E`
  * @param year — гражданский год
  * @returns день по новому стилю или null, если шаблон неизвестен
  */

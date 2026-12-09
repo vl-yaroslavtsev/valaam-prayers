@@ -81,7 +81,7 @@ describe("синхронизация напоминаний", () => {
     backend.on("calendar.listEventIds", () => ({
       events: [
         {
-          id: "reminder:holidays:Y0107:2027",
+          id: "reminder:holidays:J1225:2027",
           title: "Рождество Христово",
           date: "2027-01-07T00:00:00",
           allDay: true,
@@ -97,7 +97,7 @@ describe("синхронизация напоминаний", () => {
     scheduleReminderSync("startup", () => reminders(false));
     await flush();
 
-    expect(backend.callsOf("calendar.deleteEvents")).toEqual([{ ids: ["reminder:holidays:Y0107:2027"] }]);
+    expect(backend.callsOf("calendar.deleteEvents")).toEqual([{ ids: ["reminder:holidays:J1225:2027"] }]);
     expect(backend.callsOf("calendar.addEvents")).toEqual([]);
   });
 
@@ -107,7 +107,7 @@ describe("синхронизация напоминаний", () => {
     backend.on("calendar.listEventIds", () => ({
       events: [
         {
-          id: "reminder:holidays:Y0107:2027",
+          id: "reminder:holidays:J1225:2027",
           title: "Рождество Христово",
           date: "2027-01-07T00:00:00",
           allDay: true,
@@ -155,7 +155,7 @@ describe("синхронизация напоминаний", () => {
     const updated = backend.callsOf("calendar.updateEvents");
     expect(updated).toHaveLength(1);
     const christmas = updated[0].events.find((event: { id: string }) =>
-      event.id.startsWith("reminder:holidays:Y0107:")
+      event.id.startsWith("reminder:holidays:J1225:")
     );
     expect(christmas.allDay).toBe(true);
     expect(christmas.url).toContain("/days/");

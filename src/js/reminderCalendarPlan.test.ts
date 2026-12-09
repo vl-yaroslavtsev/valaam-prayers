@@ -40,7 +40,7 @@ describe("planReminderEvents", () => {
       state({ holidays: { enabled: true, offsets: offsets(), time: "09:00" } }),
       october
     );
-    const christmas = planned.find((item) => item.id === "reminder:holidays:Y0107:2027");
+    const christmas = planned.find((item) => item.id === "reminder:holidays:J1225:2027");
 
     expect(christmas).toMatchObject({
       revision: "09:00|Рождество Христово|day1|20270107",
@@ -62,7 +62,7 @@ describe("planReminderEvents", () => {
       }),
       october
     );
-    const christmas = planned.find((item) => item.id === "reminder:holidays:Y0107:2027");
+    const christmas = planned.find((item) => item.id === "reminder:holidays:J1225:2027");
 
     expect(christmas?.event.alarmDates).toEqual(["2027-01-07T09:00:00", "2027-01-05T09:00:00"]);
     expect(christmas?.revision).toBe("09:00|Рождество Христово|day0,day2|20270107");
@@ -74,7 +74,7 @@ describe("planReminderEvents", () => {
       new Date(2027, 0, 8, 9, 0, 0)
     );
 
-    expect(planned.find((item) => item.id === "reminder:holidays:Y0107:2028")?.event.url).toBe(
+    expect(planned.find((item) => item.id === "reminder:holidays:J1225:2028")?.event.url).toBe(
       "https://app.valaam.ru/web/#calendar:/days/20280107"
     );
   });
@@ -85,10 +85,10 @@ describe("planReminderEvents", () => {
       new Date(2027, 0, 7, 18, 0, 0)
     );
 
-    expect(planned.find((item) => item.id === "reminder:holidays:Y0107:2027")?.event.date).toBe(
+    expect(planned.find((item) => item.id === "reminder:holidays:J1225:2027")?.event.date).toBe(
       "2027-01-07T00:00:00"
     );
-    expect(planned.some((item) => item.id === "reminder:holidays:Y0107:2028")).toBe(true);
+    expect(planned.some((item) => item.id === "reminder:holidays:J1225:2028")).toBe(true);
   });
 
   it("прошедшая Пасха этого года не создаётся, следующая — одно событие без повторения", () => {
@@ -129,11 +129,11 @@ describe("planReminderEvents", () => {
       state({ holidays: { enabled: true, offsets: offsets(), time: "09:00" } }),
       new Date(2027, 0, 1, 12, 0, 0)
     );
-    const christmas = planned.filter((item) => item.id.startsWith("reminder:holidays:Y0107:"));
+    const christmas = planned.filter((item) => item.id.startsWith("reminder:holidays:J1225:"));
 
     expect(christmas.map((item) => item.id)).toEqual([
-      "reminder:holidays:Y0107:2027",
-      "reminder:holidays:Y0107:2028",
+      "reminder:holidays:J1225:2027",
+      "reminder:holidays:J1225:2028",
     ]);
     expect(christmas.every((item) => item.event.recurrence === undefined)).toBe(true);
   });
@@ -189,6 +189,40 @@ describe("planReminderEvents", () => {
     });
     expect(planned[0].event.allDay).toBeUndefined();
   });
+
+  it("все шаблоны каталога по старому стилю вычисляются в ожидаемые даты нового стиля", () => {
+    const planned = planReminderEvents(
+      state({
+        holidays: { enabled: true, offsets: offsets(), time: "09:00" },
+        fasting: { enabled: true, offsets: offsets(), time: "09:00" },
+        memorial: { enabled: true, offsets: offsets(), time: "09:00" },
+      }),
+      new Date(2026, 0, 1, 0, 0, 0)
+    );
+    const dateOf = (id: string) => planned.find((item) => item.id === id)?.event.date.slice(0, 10);
+
+    expect(dateOf("reminder:holidays:J0106:2026")).toBe("2026-01-19");
+    expect(dateOf("reminder:holidays:J0202:2026")).toBe("2026-02-15");
+    expect(dateOf("reminder:holidays:J0325:2026")).toBe("2026-04-07");
+    expect(dateOf("reminder:holidays:J0806:2026")).toBe("2026-08-19");
+    expect(dateOf("reminder:holidays:J0815:2026")).toBe("2026-08-28");
+    expect(dateOf("reminder:holidays:J0908:2026")).toBe("2026-09-21");
+    expect(dateOf("reminder:holidays:J0914:2026")).toBe("2026-09-27");
+    expect(dateOf("reminder:holidays:J1121:2026")).toBe("2026-12-04");
+    expect(dateOf("reminder:holidays:J1225:2026")).toBe("2026-01-07");
+    expect(dateOf("reminder:holidays:J0101:2026")).toBe("2026-01-14");
+    expect(dateOf("reminder:holidays:J0624:2026")).toBe("2026-07-07");
+    expect(dateOf("reminder:holidays:J0629:2026")).toBe("2026-07-12");
+    expect(dateOf("reminder:holidays:J0829:2026")).toBe("2026-09-11");
+    expect(dateOf("reminder:holidays:J1001:2026")).toBe("2026-10-14");
+    expect(dateOf("reminder:fasting:J0801:2026")).toBe("2026-08-14");
+    expect(dateOf("reminder:fasting:J1115:2026")).toBe("2026-11-28");
+    expect(dateOf("reminder:fasting:J0105:2026")).toBe("2026-01-18");
+    expect(dateOf("reminder:memorial:SU~J0125:2026")).toBe("2026-02-08");
+    expect(dateOf("reminder:memorial:J0426:2026")).toBe("2026-05-09");
+    expect(dateOf("reminder:memorial:J1017:2026")).toBe("2026-10-30");
+    expect(dateOf("reminder:memorial:SA<J1026:2026")).toBe("2026-11-07");
+  });
 });
 
 describe("diffReminderEvents", () => {
@@ -196,7 +230,7 @@ describe("diffReminderEvents", () => {
     state({ holidays: { enabled: true, offsets: offsets(), time: "09:00" } }),
     new Date(2026, 9, 30, 12, 0, 0)
   );
-  const christmas = desired.find((item) => item.id === "reminder:holidays:Y0107:2027")!;
+  const christmas = desired.find((item) => item.id === "reminder:holidays:J1225:2027")!;
 
   it("совпавший revision не пишется заново, даже если нативка id уже не помнит", () => {
     const stored: StoredReminderEvent[] = [{ id: christmas.id, revision: christmas.revision }];
