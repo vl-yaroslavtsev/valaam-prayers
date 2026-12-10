@@ -8,6 +8,7 @@ import type { Language } from '@/types/common';
 export interface PrayerApiElement {
   id: number;
   name: string;
+  code?: string | null;
   parent: number | null;
   parents: number[];
   lang: Language[];
@@ -17,6 +18,7 @@ export interface PrayerApiElement {
 export interface PrayerApiSection {
   id: number;
   name: string;
+  code?: string | null;
   description?: string | null;
   parent: number | null;
   sort: number;

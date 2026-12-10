@@ -86,9 +86,13 @@
             v-for="row in section.rows"
             :key="row.id"
             :link="row.url"
-            :title="row.title"
+            :title="section.key === 'services' ? undefined : row.title"
             :header="row.header ?? undefined"
-          />
+          >
+            <template v-if="section.key === 'services'" #title>
+              <span class="saint-service-title">{{ row.title }}</span>
+            </template>
+          </f7-list-item>
         </f7-list>
       </section>
     </div>
@@ -285,12 +289,12 @@ const toRows = (ids: number[], getHeader?: (id: number) => string | null): LinkR
     return [{ id: prayerId, title: item.name, url: item.url, header: getHeader?.(prayerId) }];
   });
 
-// Минея разложена по месяцам и дням: «Октябрь» -> «Во 2-й день» -> служба
-const getServiceHeader = (serviceId: number): string | null => {
+// Шаблон даты службы (J0223, E+23 и т.д.) хранится на самом элементе или на его родительском разделе
+const getServiceHeader = (serviceId: number, today: Date): string | null => {
   const service = prayersStore.getItemById(serviceId);
-  const day = service?.parent != null ? prayersStore.getItemById(service.parent) : undefined;
-  const month = day?.parent != null ? prayersStore.getItemById(day.parent) : undefined;
-  return getServiceDateLabel(day?.name, month?.name);
+  if (!service) return null;
+  const parent = service.parent != null ? prayersStore.getItemById(service.parent) : undefined;
+  return getServiceDateLabel(service.code || parent?.code, today);
 };
 
 const sections = computed<Section[]>(() => {
@@ -327,7 +331,7 @@ const sections = computed<Section[]>(() => {
       kind: "links",
       key: "services",
       title: "Службы",
-      rows: toRows(saint.mineaIds, getServiceHeader),
+      rows: toRows(saint.mineaIds, (id) => getServiceHeader(id, today)),
     },
   ];
 
@@ -515,6 +519,14 @@ const sections = computed<Section[]>(() => {
   :deep(.item-footer) {
     white-space: normal;
   }
+}
+
+.saint-service-title {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
+  overflow: hidden;
 }
 
 .saint-memo-tag {

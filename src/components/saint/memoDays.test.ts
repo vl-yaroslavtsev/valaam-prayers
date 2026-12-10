@@ -52,17 +52,40 @@ describe("formatMemoDate / buildMemoDay", () => {
 });
 
 describe("getServiceDateLabel", () => {
-  it("строит подпись по разделам Минеи", () => {
-    expect(getServiceDateLabel("Во 2-й день", "Октябрь")).toBe("2 октября / 15 октября");
-    expect(getServiceDateLabel("Во 25-й день", "Январь")).toBe("25 января / 7 февраля");
-    expect(getServiceDateLabel("Во 19-й день", "Декабрь")).toBe("19 декабря / 1 января");
-    expect(getServiceDateLabel("Во 29-й день", "Февраль")).toBe("29 февраля / 13 марта");
-    expect(getServiceDateLabel("Во 1-й день", "Март")).toBe("1 марта / 14 марта");
+  const jan2026 = new Date(2026, 0, 1);
+  const jan2028 = new Date(2028, 0, 1);
+
+  it("внутри одного месяца опускает месяц у старого стиля", () => {
+    expect(getServiceDateLabel("J0102", jan2026)).toBe("2 / 15 января");
+    expect(getServiceDateLabel("J0118", jan2026)).toBe("18 / 31 января");
+    expect(getServiceDateLabel("J1002", jan2026)).toBe("2 / 15 октября");
+    expect(getServiceDateLabel("J0301", jan2026)).toBe("1 / 14 марта");
   });
 
-  it("возвращает null, если разделы не распознаны", () => {
-    expect(getServiceDateLabel("Общие службы", "Октябрь")).toBeNull();
-    expect(getServiceDateLabel("Во 2-й день", undefined)).toBeNull();
-    expect(getServiceDateLabel("Во 30-й день", "Февраль")).toBeNull();
+  it("на границе месяцев выводит оба месяца", () => {
+    expect(getServiceDateLabel("J0127", jan2026)).toBe("27 января / 9 февраля");
+    expect(getServiceDateLabel("J0223", jan2026)).toBe("23 февраля / 8 марта");
+    expect(getServiceDateLabel("J0223", jan2028)).toBe("23 февраля / 7 марта");
+    expect(getServiceDateLabel("J1219", jan2026)).toBe("19 декабря / 1 января");
+    expect(getServiceDateLabel("J0229", jan2026)).toBe("28 февраля / 13 марта");
+    expect(getServiceDateLabel("J0229", jan2028)).toBe("29 февраля / 13 марта");
+  });
+
+  it("рассчитывает переходящие службы от Пасхи и дня недели", () => {
+    // Пасха 2026 — 12 апреля
+    expect(getServiceDateLabel("E+0", jan2026)).toBe("30 марта / 12 апреля");
+    expect(getServiceDateLabel("E+5", jan2026)).toBe("4 / 17 апреля");
+    expect(getServiceDateLabel("E+23", jan2026)).toBe("22 апреля / 5 мая");
+    // После 5 мая 2026 берётся Пасха 2027 (2 мая): +23 дня — 25 мая (12 мая ст. ст.)
+    expect(getServiceDateLabel("E+23", new Date(2026, 5, 1))).toBe("12 / 25 мая");
+    expect(getServiceDateLabel("E-70", jan2026)).toBe("19 января / 1 февраля");
+    expect(getServiceDateLabel("SU~J0125", jan2026)).toBe("26 января / 8 февраля");
+  });
+
+  it("возвращает null для пустого или неизвестного шаблона", () => {
+    expect(getServiceDateLabel("", jan2026)).toBeNull();
+    expect(getServiceDateLabel(null, jan2026)).toBeNull();
+    expect(getServiceDateLabel(undefined, jan2026)).toBeNull();
+    expect(getServiceDateLabel("unknown", jan2026)).toBeNull();
   });
 });

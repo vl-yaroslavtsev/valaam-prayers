@@ -17,6 +17,7 @@ interface ValaamDB extends DBSchema {
     value: {
       id: number;
       name: string;
+      code?: string | null;
       parent: number | null;
       parents: number[];
       lang: Language[];
@@ -31,6 +32,7 @@ interface ValaamDB extends DBSchema {
     value: {
       id: number;
       name: string;
+      code?: string | null;
       description?: string | null;
       parent: number | null;
       sort: number;

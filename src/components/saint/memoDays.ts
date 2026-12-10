@@ -1,5 +1,5 @@
 import { formatDate } from "@/js/utils";
-import { oldStyleDate, toOldStyleMonthDay } from "@/js/oldStyle";
+import { toOldStyleMonthDay } from "@/js/oldStyle";
 import { parseDateTemplate, resolveDateRule, type DateRule } from "@/js/dateTemplate";
 
 /** Ближайшее предстоящее (или сегодняшнее) вхождение дня памяти */
@@ -42,32 +42,24 @@ export function buildMemoDay(
   };
 }
 
-const MONTHS = [
-  "январь",
-  "февраль",
-  "март",
-  "апрель",
-  "май",
-  "июнь",
-  "июль",
-  "август",
-  "сентябрь",
-  "октябрь",
-  "ноябрь",
-  "декабрь",
-];
+/** «2 / 15 января» (один месяц) или «27 января / 9 февраля» (разные месяцы): старый стиль / новый стиль */
+export function formatServiceDate(date: Date): string {
+  const old = toOldStyleMonthDay(date);
+  const newFormatted = formatDate(date, "d MMMM");
+  if (old.month === date.getMonth() + 1) {
+    return `${old.day} / ${newFormatted}`;
+  }
+  // 2000 - високосный год: подходит любая дата старого стиля, включая 29 февраля
+  return `${formatDate(new Date(2000, old.month - 1, old.day), "d MMMM")} / ${newFormatted}`;
+}
 
 /**
- * Подпись службы по разделам Минеи: «Октябрь» -> «Во 2-й день» даёт «2 октября / 15 октября».
- * Разделы Минеи названы по старому стилю. Если названия не распознаны - null.
+ * Подпись даты службы по шаблону (`J0223`, `E+23`, `SU~J0125` и т.д.).
+ * Если шаблон пустой или не распознан - null.
  */
-export function getServiceDateLabel(dayName?: string, monthName?: string): string | null {
-  const day = /^Во (\d+)-й день/.exec(dayName ?? "")?.[1];
-  const month = MONTHS.indexOf((monthName ?? "").trim().toLowerCase());
-  if (!day || month < 0) return null;
-
-  // 2000 - високосный и по старому стилю: проверка отсекает несуществующие даты, 29 февраля допустимо
-  const old = new Date(2000, month, Number(day));
-  if (old.getMonth() !== month) return null;
-  return formatMemoDate(oldStyleDate(2000, month + 1, Number(day)));
+export function getServiceDateLabel(code?: string | null, today = new Date()): string | null {
+  if (!code) return null;
+  const rule = parseDateTemplate(code);
+  if (!rule) return null;
+  return formatServiceDate(nextMemoDate(rule, today));
 }
