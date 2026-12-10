@@ -3,7 +3,7 @@ import type { Language, LanguageScope } from "@/types/common";
 import { useSettingsStore } from "@/stores/settings";
 import { classifyLoadError, type LoadErrorKind } from "@/services/loadError";
 import { prepareReadingHtml } from "@/text-processing-v3/readingAnnotations";
-import { formatPsalterHtml } from "@/text-processing-v3/verseDropcap";
+import { formatBibleHtml, formatPsalterHtml } from "@/text-processing-v3/verseDropcap";
 import type { ReaderTextDocument } from "@/components/textReader";
 
 const LANGUAGE_TEXT_FIELD: Record<Language, "text_cs_cf" | "text_cs" | "text_ru"> = {
@@ -50,6 +50,8 @@ export function buildReaderText(
 
   if (doc.formatMode === "psalter") {
     html = formatPsalterHtml(html);
+  } else if (doc.formatMode === "bible") {
+    html = formatBibleHtml(html);
   }
 
   const subtitle = renderBookPathSubtitle(doc.bookPath);

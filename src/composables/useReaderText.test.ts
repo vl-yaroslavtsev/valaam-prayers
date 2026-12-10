@@ -51,6 +51,27 @@ describe("buildReaderText", () => {
         "<h1>На велицей вечерни</h1>\n\n<p>Текст</p>"
     );
   });
+
+  it("при formatMode='bible' оформляет стихи и буквицу во всех трёх языках (cs, cs-cf, ru)", () => {
+    const doc = {
+      lang: ["cs", "cs-cf", "ru"] as ("cs" | "cs-cf" | "ru")[],
+      text_cs: "<p><strong>а҃</strong> Въ нача́лѣ сотворѝ бг҃ъ не́бо.</p>",
+      text_cs_cf: "<p>1 В начале сотворил Бог небо.</p>",
+      text_ru: "<p>1 В начале сотворил Бог небо и землю.</p>",
+      formatMode: "bible" as const,
+    };
+
+    const cs = buildReaderText(doc, "cs", "Глава 1").html;
+    const cf = buildReaderText(doc, "cs-cf", "Глава 1").html;
+    const ru = buildReaderText(doc, "ru", "Глава 1").html;
+
+    expect(cs).toContain('<span class="verse-num">а҃</span>');
+    expect(cs).toContain('<span class="dropcap">В</span>');
+    expect(cf).toContain('<span class="verse-num">1</span>');
+    expect(cf).toContain('<span class="dropcap">В</span>');
+    expect(ru).toContain('<span class="verse-num">1</span>');
+    expect(ru).toContain('<span class="dropcap">В</span>');
+  });
 });
 
 describe("useReaderText", () => {

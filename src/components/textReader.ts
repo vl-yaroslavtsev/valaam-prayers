@@ -15,8 +15,8 @@ export interface ReaderTextDocument {
   text_ru?: string;
   lang: Language[];
   modified_ts?: number;
-  /** Дополнительное типографическое форматирование текста (буквицы/стихи для Псалтири) */
-  formatMode?: "psalter";
+  /** Дополнительное типографическое форматирование текста (буквицы/стихи для Псалтири и Библии) */
+  formatMode?: "psalter" | "bible";
 }
 
 export interface ReaderFavoriteConfig {

@@ -1,6 +1,10 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from "vitest";
-import { formatCalendarReadingVerses, formatPsalterHtml } from "./verseDropcap";
+import {
+  formatBibleHtml,
+  formatCalendarReadingVerses,
+  formatPsalterHtml,
+} from "./verseDropcap";
 
 describe("formatCalendarReadingVerses", () => {
   it("выносит номер стиха и 2-строчную пилюлю зачала на поле, ставит буквицу на 1-й стих", () => {
@@ -324,5 +328,106 @@ describe("formatPsalterHtml", () => {
     root.innerHTML = formatPsalterHtml(input);
     expect(root.querySelector(".dropcap")).toBeNull();
     expect(root.querySelector(".verse")).toBeNull();
+  });
+});
+
+describe("formatBibleHtml", () => {
+  it("выносит номера стихов и зачала в ЦСЯ-главах и ставит буквицу на первый стих каждой главы составной книги", () => {
+    const input = [
+      "<h1>Евангелие</h1>",
+      "<h2>Евангелие от Матфея (Мф.)</h2>",
+      "<h3>Глава 1</h3>",
+      "<p><strong>а҃</strong> (Заⷱ҇̾а҃.) Кни́га родст­ва̀ і҆и҃са хрⷭ҇та̀.</p>",
+      "<p><strong>в҃</strong> А҆враа́мъ родѝ і҆саа́ка. (Заⷱ҇̾в҃.) І҆саа́къ же родѝ і҆а́кова.</p>",
+      "<h3>Глава 2</h3>",
+      "<p><strong>а҃</strong> І҆и҃сꙋ же ро́ждшꙋсѧ въ виѳлее́мѣ.</p>",
+      "<p><strong>в҃</strong> глаго́люще: гдѣ̀ є҆́сть рожде́йсѧ цр҃ь і҆ꙋде́йскїй;</p>",
+      "<h3>Глава 10</h3>",
+      "<p><strong>а҃</strong> (Заⷱ҇.) И҆ приз­ва̀ ѻ҆бана́де­сѧть ᲂу҆чн҃кѝ своѧ̑.</p>",
+    ].join("\n");
+
+    const root = document.createElement("div");
+    root.innerHTML = formatBibleHtml(input);
+
+    // Буквица в начале каждой из 3 глав
+    const dropcaps = Array.from(root.querySelectorAll(".dropcap")).map((el) => el.textContent);
+    expect(dropcaps).toEqual(["К", "І", "И"]);
+
+    const verses = Array.from(root.querySelectorAll("p.verse"));
+    expect(verses).toHaveLength(5);
+    expect(verses.map((v) => v.querySelector(".verse-num")?.textContent)).toEqual([
+      "а҃",
+      "в҃",
+      "а҃",
+      "в҃",
+      "а҃",
+    ]);
+
+    // Глава 1: ведущее зачало вынесено 2-строчной пилюлей на поле, оба стиха главы имеют .verse-has-zachalo
+    expect(verses[0].classList.contains("verse-first")).toBe(true);
+    expect(verses[0].classList.contains("verse-has-zachalo")).toBe(true);
+    expect(verses[0].querySelector(".verse-zachalo-stack")?.textContent).toBe("Заⷱ҇ а҃");
+    expect(verses[1].classList.contains("verse-has-zachalo")).toBe(true);
+    expect(verses[1].querySelector(".verse-zachalo-pill")?.textContent).toBe("Заⷱ҇ в҃");
+
+    // Глава 2: без ведущего зачала — .verse-has-zachalo не ставится
+    expect(verses[2].classList.contains("verse-first")).toBe(true);
+    expect(verses[2].classList.contains("verse-has-zachalo")).toBe(false);
+    expect(verses[3].classList.contains("verse-has-zachalo")).toBe(false);
+
+    // Глава 10: зачало без номера `(Заⷱ҇.)`
+    expect(verses[4].classList.contains("verse-first")).toBe(true);
+    expect(verses[4].classList.contains("verse-has-zachalo")).toBe(true);
+    expect(verses[4].querySelector(".verse-zachalo-stack")?.textContent).toBe("Заⷱ҇");
+  });
+
+  it("корректно разбирает слитые теги <strong> с номером, зачалом и первой буквой (Рим. 5)", () => {
+    const input = [
+      "<h1>Глава 5</h1>",
+      "<p><strong>а҃ (Заⷱ҇ п҃и.) Ѡ҆</strong>правди́вшесѧ ᲂу҆̀бо вѣ́рою.</p>",
+      "<p><strong>ѕ҃ (Заⷱ҇.) Е҆</strong>ще́ бо хрⷭ҇то́съ сꙋ́щымъ на́мъ немощны̑мъ.</p>",
+    ].join("\n");
+
+    const root = document.createElement("div");
+    root.innerHTML = formatBibleHtml(input);
+    const verses = Array.from(root.querySelectorAll("p.verse"));
+
+    expect(verses).toHaveLength(2);
+    expect(verses[0].querySelector(".verse-num")?.textContent).toBe("а҃");
+    expect(verses[0].querySelector(".verse-zachalo-stack")?.textContent).toBe("Заⷱ҇ п҃и");
+    expect(verses[0].querySelector(".dropcap")?.textContent).toBe("Ѡ");
+    expect(verses[0].querySelector("strong")).toBeNull();
+
+    expect(verses[1].querySelector(".verse-num")?.textContent).toBe("ѕ҃");
+    expect(verses[1].querySelector(".verse-zachalo-pill")?.textContent).toBe("Заⷱ҇");
+    expect(verses[1].querySelector(".dropcap")).toBeNull();
+  });
+
+  it("в гражданском и русском тексте пропускает ненумерованное надписание псалма и ставит буквицу на 1-й стих", () => {
+    const input = [
+      "<h1>Псалом 1</h1>",
+      "<p>Псалом Давида.</p>",
+      "<p>1 Блажен муж, который не ходит на совет нечестивых.</p>",
+      "<p><strong>10</strong> Итак вразумитесь, цари.</p>",
+    ].join("\n");
+
+    const root = document.createElement("div");
+    root.innerHTML = formatBibleHtml(input);
+    const paragraphs = Array.from(root.querySelectorAll("p"));
+
+    expect(paragraphs).toHaveLength(3);
+    // Надписание без номера выровнено по .verse-margin, но без буквицы и без .verse
+    expect(paragraphs[0].classList.contains("verse")).toBe(false);
+    expect(paragraphs[0].classList.contains("verse-margin")).toBe(true);
+    expect(paragraphs[0].querySelector(".dropcap")).toBeNull();
+
+    // Первый пронумерованный стих получил буквицу и номер на поле
+    expect(paragraphs[1].classList.contains("verse-first")).toBe(true);
+    expect(paragraphs[1].querySelector(".verse-num")?.textContent).toBe("1");
+    expect(paragraphs[1].querySelector(".dropcap")?.textContent).toBe("Б");
+
+    // Стих 10 в теге <strong>
+    expect(paragraphs[2].querySelector(".verse-num")?.textContent).toBe("10");
+    expect(paragraphs[2].querySelector("strong")).toBeNull();
   });
 });

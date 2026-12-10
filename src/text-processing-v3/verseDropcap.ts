@@ -11,6 +11,11 @@ const COMBINING_MARKS_RE = /\p{Mn}/gu;
 
 const LEADING_ZACHALO_RE = /^\s*\[((?:Зач\.|Заⷱ[\p{Mn}]*\.?))\s*([^\]]+)\]\s*/iu;
 const INLINE_ZACHALO_RE = /\[((?:Зач\.|Заⷱ[\p{Mn}]*\.?))\s*([^\]]+)\]/giu;
+// Зачало в текстах Библии: `(Заⷱ҇̾а҃.)`, `(Заⷱ҇ п҃и.)`, `(Заⷱ҇.)`, `[Зач. 43]`, `(Зач. 43)`.
+const BIBLE_LEADING_ZACHALO_RE =
+  /^\s*[\[(]((?:Зач\.|Заⷱ[\p{Mn}]*))(?:\s*([^\]()]*?))?\.?[\])][\s\u00A0]*/iu;
+const BIBLE_INLINE_ZACHALO_RE =
+  /[\[(]((?:Зач\.|Заⷱ[\p{Mn}]*))(?:\s*([^\]()]*?))?\.?[\])]/giu;
 // Арабские номера стихов («1», «10», «12а») и церковнославянские буквенные числа 1–199 («а҃», «а҃і», «к҃а», «рѻ҃ѕ»).
 // Используется именно ЦСЯ «є» (5) и сотня «р» (100), чтобы титлованные слова (Дв҃дꙋ, Мл҃тва, Сн҃е, Ѻ҆́ч҃е) не совпадали.
 const CS_UNITS = "[авгдєѕзиѳ]";
@@ -508,6 +513,170 @@ export function formatPsalterHtml(html: string): string {
       }
     }
   }
+
+  return root.innerHTML;
+}
+
+const normalizeBibleZachalo = (
+  rawLabel: string,
+  rawNum: string | undefined
+): { label: string; num: string } => {
+  // В ЦСЯ Библии после «Заⷱ҇» часто стоит вертикальная тильда U+033E («̾») прямо перед числом: `(Заⷱ҇̾а҃.)`.
+  const label = rawLabel.replace(/\u033E+$/, "").trim();
+  const num = (rawNum || "").replace(/\.+$/, "").trim();
+  return { label, num };
+};
+
+const extractLeadingBibleZachalo = (
+  block: Element,
+  afterNode: Node | null
+): { label: string; num: string } | null => {
+  const textNode = afterNode
+    ? findNextNonEmptyTextNode(block, afterNode)
+    : findFirstNonEmptyTextNode(block);
+  if (!textNode) return null;
+
+  const match = BIBLE_LEADING_ZACHALO_RE.exec(textNode.data);
+  if (!match) return null;
+
+  textNode.data = textNode.data.slice(match[0].length);
+  if (!textNode.data) {
+    const parent = textNode.parentElement;
+    if (parent && parent !== block && (parent.tagName === "STRONG" || parent.tagName === "B") && !parent.textContent) {
+      parent.remove();
+    }
+  }
+  return normalizeBibleZachalo(match[1], match[2]);
+};
+
+const appendZachaloStack = (gutter: HTMLElement, zachalo: { label: string; num: string }): void => {
+  const stack = document.createElement("span");
+  stack.className = "verse-zachalo-stack";
+
+  const labelEl = document.createElement("span");
+  labelEl.textContent = zachalo.num ? `${zachalo.label} ` : zachalo.label;
+  stack.appendChild(labelEl);
+
+  if (zachalo.num) {
+    const numEl = document.createElement("span");
+    numEl.textContent = zachalo.num;
+    stack.appendChild(numEl);
+  }
+
+  gutter.appendChild(stack);
+};
+
+const replaceInlineBibleZachalos = (block: Element, gutter: Node | null): void => {
+  const textNodes: Text[] = [];
+  const walker = document.createTreeWalker(block, NodeFilter.SHOW_TEXT);
+  let node = walker.nextNode() as Text | null;
+  while (node) {
+    if (!gutter || (!gutter.contains(node) && node !== gutter)) {
+      if (BIBLE_INLINE_ZACHALO_RE.test(node.data)) {
+        textNodes.push(node);
+      }
+      BIBLE_INLINE_ZACHALO_RE.lastIndex = 0;
+    }
+    node = walker.nextNode() as Text | null;
+  }
+
+  for (const textNode of textNodes) {
+    const data = textNode.data;
+    const frag = document.createDocumentFragment();
+    let lastIndex = 0;
+    BIBLE_INLINE_ZACHALO_RE.lastIndex = 0;
+    let match = BIBLE_INLINE_ZACHALO_RE.exec(data);
+
+    while (match) {
+      if (match.index > lastIndex) {
+        frag.appendChild(document.createTextNode(data.slice(lastIndex, match.index)));
+      }
+      const { label, num } = normalizeBibleZachalo(match[1], match[2]);
+      const pill = document.createElement("span");
+      pill.className = "verse-zachalo-pill";
+      pill.textContent = num ? `${label} ${num}` : label;
+      frag.appendChild(pill);
+      lastIndex = match.index + match[0].length;
+      match = BIBLE_INLINE_ZACHALO_RE.exec(data);
+    }
+
+    if (lastIndex < data.length) {
+      frag.appendChild(document.createTextNode(data.slice(lastIndex)));
+    }
+    textNode.parentNode?.replaceChild(frag, textNode);
+  }
+};
+
+/**
+ * Форматирует HTML текстов Библии (раздел 1078) на всех трёх языках (ЦСЯ, гражданский, русский)
+ * как для отдельной главы, так и для составного раздела из нескольких книг/глав:
+ * - выносит номера стихов (арабские и церковнославянские) на левое поле (.verse-gutter / .verse-num);
+ * - ставит буквицу (.dropcap) на первый пронумерованный стих каждой главы;
+ * - ведущее зачало в начале главы выносит 2-строчной пилюлей на поле (.verse-zachalo-stack),
+ *   а остальные зачала оформляет инлайн-пилюлей (.verse-zachalo-pill);
+ * - выравнивает все абзацы главы по одной левой оси (.verse-margin / .verse-has-zachalo).
+ */
+export function formatBibleHtml(html: string): string {
+  if (!html || typeof document === "undefined") return html;
+
+  const root = document.createElement("div");
+  root.innerHTML = html;
+
+  let waitingFirstVerse = true;
+  let chapterParagraphs: Element[] = [];
+  let chapterHasNumberedVerses = false;
+  let chapterHasLeadingZachalo = false;
+
+  const flushChapter = () => {
+    if (chapterHasNumberedVerses) {
+      for (const p of chapterParagraphs) {
+        p.classList.add("verse-margin");
+        if (chapterHasLeadingZachalo) {
+          p.classList.add("verse-has-zachalo");
+        }
+      }
+    }
+    chapterParagraphs = [];
+    chapterHasNumberedVerses = false;
+    chapterHasLeadingZachalo = false;
+  };
+
+  for (const child of Array.from(root.children)) {
+    if (HEADING_TAG_RE.test(child.tagName)) {
+      flushChapter();
+      waitingFirstVerse = true;
+      continue;
+    }
+
+    if (child.tagName !== "P") continue;
+    chapterParagraphs.push(child);
+
+    const verseNum = extractLeadingVerse(child, true);
+    if (verseNum === null) {
+      replaceInlineBibleZachalos(child, null);
+      continue;
+    }
+
+    chapterHasNumberedVerses = true;
+    const gutter = attachVerseGutter(child, verseNum);
+
+    if (waitingFirstVerse) {
+      const leadingZachalo = extractLeadingBibleZachalo(child, gutter);
+      if (leadingZachalo) {
+        appendZachaloStack(gutter, leadingZachalo);
+        chapterHasLeadingZachalo = true;
+      }
+      replaceInlineBibleZachalos(child, gutter);
+      if (insertDropcapInParagraph(child, gutter)) {
+        child.classList.add("verse-first");
+      }
+      waitingFirstVerse = false;
+    } else {
+      replaceInlineBibleZachalos(child, gutter);
+    }
+  }
+
+  flushChapter();
 
   return root.innerHTML;
 }
