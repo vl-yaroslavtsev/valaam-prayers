@@ -3,6 +3,10 @@ import type { PrayerText } from "@/stores/prayers";
 import type { Language, LanguageScope } from "@/types/common";
 import type { ReaderFavoriteConfig, ReaderHistoryConfig } from "@/components/textReader";
 import { getDayTextKey, getReadingKey } from "@/js/itemKey";
+import {
+  formatCalendarReadingVerses,
+  type CalendarVerseInput,
+} from "@/text-processing-v3/verseDropcap";
 import { formatDayTitleDate, resolveImageUrl } from "./dayFormat";
 
 /**
@@ -128,9 +132,6 @@ export function resolveDayTextReaderConfig(params: {
   };
 }
 
-const escapeHtml = (value: string): string =>
-  value.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
-
 export const createPrayerText = (
   id: number,
   name: string,
@@ -186,24 +187,27 @@ export function buildDayText(day: CalendarDayApiElement, kind: DayTextKind): Day
   };
 }
 
-const VERSE_REGEXP = /^#([rc])#\d+:(\d+)\s*(.*)$/;
+const VERSE_REGEXP = /^#([rc])#(\d+):(\d+)\s*(.*)$/;
 
 /**
  * Текст чтения: строки `#r#10:9 ...` - русский, `#c#10:9 ...` - церковнославянский.
- * Номер стиха - надстрочный, `_слово_` - курсив (слова, которых нет в оригинале).
+ * Номера стихов выносятся на поле, первый стих получает буквицу, зачало оформляется пилюлей,
+ * `_слово_` - курсив (слова, которых нет в оригинале).
  */
 export function parseReadingText(raw: string): { ru: string; cs: string } {
-  const lines: Record<"r" | "c", string[]> = { r: [], c: [] };
+  const verses: Record<"r" | "c", CalendarVerseInput[]> = { r: [], c: [] };
 
   for (const line of raw.split("\n")) {
     const match = VERSE_REGEXP.exec(line);
     if (!match) continue;
-    const [, language, verse, verseText] = match;
-    const html = escapeHtml(verseText).replace(/_([^_]+)_/g, "<em>$1</em>");
-    lines[language as "r" | "c"].push(`<p><sup>${verse}</sup> ${html}</p>`);
+    const [, language, chapter, verse, rawText] = match;
+    verses[language as "r" | "c"].push({ chapter, verse, rawText });
   }
 
-  return { ru: lines.r.join("\n"), cs: lines.c.join("\n") };
+  return {
+    ru: formatCalendarReadingVerses(verses.r),
+    cs: formatCalendarReadingVerses(verses.c),
+  };
 }
 
 export function buildReadingText(day: CalendarDayApiElement, readingId: number): DayText | null {

@@ -29,6 +29,7 @@ export interface PrayerText extends PrayerTextApiResponse {
 }
 
 export const BIBLE_SECTION_ID = 1078;
+export const PSALTER_SECTION_ID = 914;
 const MOLITVOSLOV_SECTION_ID = 842;
 export const BOOKS_SECTION_ID = 1983;
 export const VALAAM_SECTION_ID = 1736;
@@ -567,6 +568,10 @@ export const usePrayersStore = defineStore("prayers", () => {
     return isItemInSection(itemId, BIBLE_SECTION_ID);
   };
 
+  const isPsalter = (itemId: number) => {
+    return isItemInSection(itemId, PSALTER_SECTION_ID);
+  };
+
   const isBook = (itemId: number) => {
     return isItemInSection(itemId, BOOKS_SECTION_ID) || isBible(itemId);
   };
@@ -666,6 +671,7 @@ export const usePrayersStore = defineStore("prayers", () => {
     isItemInSection,
     isValaamArticle,
     isBible,
+    isPsalter,
     isBook,
     getFavoriteType,
     // Actions

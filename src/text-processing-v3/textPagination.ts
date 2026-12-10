@@ -233,6 +233,21 @@ const createColumnContainer = (
     stride,
     columnAt: (range, node, offset) => {
       if (offset < 0 || offset >= node.data.length) return null;
+      // Номер стиха вынесен в левое поле страницы (right: calc(100% + ...)):
+      // у начала колонки его rect попадает в предыдущую колонку.
+      // Берём колонку первого непустого текста того же блока после .verse-gutter.
+      const gutter = node.parentElement?.closest(".verse-gutter");
+      if (gutter) {
+        const block =
+          closestElement(gutter, SPLITTABLE_TAGS) ??
+          closestElement(gutter, UNSPLITTABLE_TAGS);
+        if (block) {
+          const anchorText = firstVisibleTextNodeAfter(block, gutter);
+          if (anchorText) {
+            return glyphColumn(anchorText, 0, range, metrics);
+          }
+        }
+      }
       // Буква сразу после мягкого переноса: Range этой буквы часто попадает
       // в дефис на предыдущей строке. Если следующая буква уже в другой
       // колонке, разрыв был на мягком переносе, и эта буква уходит с ней.
@@ -293,6 +308,24 @@ const firstTextNodeAfter = (root: Node, boundary: Node): Text | null => {
       (boundary.compareDocumentPosition(node) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0;
     if (following && !boundary.contains(node) && node.data.length > 0) {
       return node;
+    }
+    node = walker.nextNode() as Text | null;
+  }
+  return null;
+};
+
+const firstVisibleTextNodeAfter = (root: Node, boundary: Node): Text | null => {
+  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+  let node = walker.nextNode() as Text | null;
+  while (node) {
+    const following =
+      (boundary.compareDocumentPosition(node) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0;
+    if (following && !boundary.contains(node)) {
+      for (let i = 0; i < node.data.length; i += 1) {
+        if (!isSpace(node.data[i]) && node.data[i] !== SOFT_HYPHEN) {
+          return node;
+        }
+      }
     }
     node = walker.nextNode() as Text | null;
   }
@@ -736,6 +769,20 @@ const resolveBreak = (
       return { end: beforeHeading, hyphenTag: null };
     }
     return { end: { kind: "after", node: heading }, hyphenTag: null };
+  }
+
+  // Номер стиха на левом поле не отрывается от своего абзаца.
+  const gutter = (node.parentElement?.closest(".verse-gutter") ?? null) as HTMLElement | null;
+  if (gutter) {
+    const verseBlock =
+      closestElement(gutter, SPLITTABLE_TAGS) ??
+      closestElement(gutter, UNSPLITTABLE_TAGS) ??
+      gutter;
+    const beforeVerse: BreakPoint = { kind: "before", node: verseBlock };
+    if (!isRangeEmpty(start, beforeVerse, container)) {
+      return { end: beforeVerse, hyphenTag: null };
+    }
+    return { end: { kind: "after", node: gutter }, hyphenTag: null };
   }
 
   // Слово со сноской не рвётся: бейдж остаётся на том же слове и на той же странице.

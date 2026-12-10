@@ -63,6 +63,7 @@ const load = async (): Promise<ReaderTextDocument> => {
     ...prayerText,
     title: prayerText.name || initialTitle,
     bookPath: bookPath.value,
+    formatMode: prayersStore.isPsalter(rawId) ? "psalter" : undefined,
   };
 };
 </script>

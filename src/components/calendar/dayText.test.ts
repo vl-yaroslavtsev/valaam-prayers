@@ -142,12 +142,16 @@ describe("parseReadingText", () => {
     const { ru, cs } = parseReadingText(raw);
     expect(ru.split("\n")).toHaveLength(2);
     expect(cs.split("\n")).toHaveLength(2);
-    expect(cs).toContain("<sup>10</sup> Та́ть не прихо́дитъ.");
+    expect(cs).toContain('<span class="verse-num">10</span></span> Та́ть не прихо́дитъ.');
+    expect(cs).toContain('<span class="dropcap">А</span>зъ є҆́смь две́рь:');
   });
 
-  it("номер стиха надстрочный, _слово_ - курсив, HTML экранируется", () => {
+  it("выносит номер стиха и зачало на поле, ставит буквицу, _слово_ - курсив, HTML экранируется", () => {
     expect(parseReadingText(raw).ru.split("\n")[0]).toBe(
-      "<p><sup>9</sup> [Зач. 36] Я есмь дверь: <em>так</em> &amp; &lt;b&gt;</p>"
+      '<p class="verse verse-first verse-has-zachalo">' +
+        '<span class="verse-gutter"><span class="verse-num">9</span>' +
+        '<span class="verse-zachalo-stack"><span>Зач. </span><span>36</span></span></span> ' +
+        '<span class="dropcap">Я</span> есмь дверь: <em>так</em> &amp; &lt;b&gt;</p>'
     );
   });
 

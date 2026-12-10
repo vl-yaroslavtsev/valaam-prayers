@@ -3,6 +3,7 @@ import type { Language, LanguageScope } from "@/types/common";
 import { useSettingsStore } from "@/stores/settings";
 import { classifyLoadError, type LoadErrorKind } from "@/services/loadError";
 import { prepareReadingHtml } from "@/text-processing-v3/readingAnnotations";
+import { formatPsalterHtml } from "@/text-processing-v3/verseDropcap";
 import type { ReaderTextDocument } from "@/components/textReader";
 
 const LANGUAGE_TEXT_FIELD: Record<Language, "text_cs_cf" | "text_cs" | "text_ru"> = {
@@ -45,6 +46,10 @@ export function buildReaderText(
     html = html.replace(/^(\s*)<h2([^>]*)>/i, "$1<h1$2>").replace(/<\/h2>/i, "</h1>");
   } else {
     html = `<h1>${escapeHtml(title)}</h1>\n\n${html}`;
+  }
+
+  if (doc.formatMode === "psalter") {
+    html = formatPsalterHtml(html);
   }
 
   const subtitle = renderBookPathSubtitle(doc.bookPath);
