@@ -122,4 +122,42 @@ describe("useSettingsStore", () => {
     expect(store.getLanguage("bible")).toBe("ru");
     expect(store.getLanguage("calendarReadings")).toBe("cs");
   });
+
+  it("системная яркость по умолчанию включена, свайп по краю выключен; ручная яркость молча сбрасывает системную", async () => {
+    const store = useSettingsStore();
+
+    expect(store.useSystemBrightness).toBe(true);
+    expect(store.isEdgeBrightnessSwipeEnabled).toBe(false);
+
+    store.setReadingBrightness(42);
+    expect(store.useSystemBrightness).toBe(false);
+    expect(store.readingBrightness).toBe(42);
+    expect(localStorage.getItem(SETTINGS_KEYS.USE_SYSTEM_BRIGHTNESS)).toBe("false");
+
+    // Возврат к системной яркости сохраняет последнее ручное значение
+    store.setUseSystemBrightness(true);
+    expect(store.useSystemBrightness).toBe(true);
+    expect(store.readingBrightness).toBe(42);
+
+    store.setIsEdgeBrightnessSwipeEnabled(true);
+    expect(localStorage.getItem(SETTINGS_KEYS.EDGE_BRIGHTNESS_SWIPE)).toBe("true");
+
+    setActivePinia(createPinia());
+    const reloaded = useSettingsStore();
+    await reloaded.initStore();
+
+    expect(reloaded.useSystemBrightness).toBe(true);
+    expect(reloaded.readingBrightness).toBe(42);
+    expect(reloaded.isEdgeBrightnessSwipeEnabled).toBe(true);
+  });
+
+  it("миграция: при сохранённой ранее ручной яркости без флага useSystemBrightness оставляет ручной режим", async () => {
+    localStorage.setItem(SETTINGS_KEYS.READING_BRIGHTNESS, JSON.stringify(65));
+
+    const store = useSettingsStore();
+    await store.initStore();
+
+    expect(store.readingBrightness).toBe(65);
+    expect(store.useSystemBrightness).toBe(false);
+  });
 });

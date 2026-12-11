@@ -1,9 +1,10 @@
-import { createApp, defineComponent, h, type Component } from "vue";
+import { createApp, defineComponent, h, nextTick, type Component } from "vue";
 import { createPinia, setActivePinia } from "pinia";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import Framework7 from "framework7/lite";
 import Framework7Vue, { f7ListItem } from "framework7-vue";
 import TextSettingsSelector from "@/components/TextSettingsSelector.vue";
+import { useSettingsStore } from "@/stores/settings";
 
 Framework7.use(Framework7Vue);
 
@@ -34,7 +35,7 @@ const PassThroughStub = (tag = "div") =>
     },
   });
 
-function mountTextSettingsSelector() {
+function mountTextSettingsSelector(pinia = createPinia()) {
   const host = document.createElement("div");
   document.body.appendChild(host);
 
@@ -49,17 +50,19 @@ function mountTextSettingsSelector() {
   });
 
   const app = createApp(Root);
-  app.use(createPinia());
+  app.use(pinia);
   app.component("f7-sheet", PassThroughStub("div"));
   app.component("f7-page-content", PassThroughStub("div"));
   app.component("f7-list", PassThroughStub("ul"));
   app.component("f7-list-item", f7ListItem);
   app.component("f7-stepper", PassThroughStub("div"));
   app.component("f7-toggle", PassThroughStub("div"));
+  app.component("f7-range", PassThroughStub("div"));
   app.mount(host);
 
   return {
     host,
+    pinia,
     unmount: () => {
       app.unmount();
       host.remove();
@@ -98,5 +101,46 @@ describe("TextSettingsSelector", () => {
     link?.addEventListener("click", (event) => event.preventDefault());
     link?.click();
     expect(sheetCloseMock).toHaveBeenCalledWith(sheetEl, false);
+  });
+
+  it("скрывает ползунок яркости при включённой системной яркости и показывает при выключенной", async () => {
+    const pinia = createPinia();
+    setActivePinia(pinia);
+    const settingsStore = useSettingsStore();
+
+    const mounted = mountTextSettingsSelector(pinia);
+    unmounts.push(mounted.unmount);
+
+    expect(mounted.host.querySelector(".brightness-slider-item")).toBeNull();
+
+    settingsStore.setUseSystemBrightness(false);
+    await nextTick();
+    expect(mounted.host.querySelector(".brightness-slider-item")).not.toBeNull();
+
+    settingsStore.setUseSystemBrightness(true);
+    await nextTick();
+    expect(mounted.host.querySelector(".brightness-slider-item")).toBeNull();
+  });
+
+  it("содержит только основные настройки шторки в нужном порядке", () => {
+    const pinia = createPinia();
+    setActivePinia(pinia);
+
+    const mounted = mountTextSettingsSelector(pinia);
+    unmounts.push(mounted.unmount);
+
+    const titles = Array.from(mounted.host.querySelectorAll(".item-title")).map((el) =>
+      el.textContent?.trim()
+    );
+    expect(titles).toEqual([
+      "Яркость как в системе",
+      "Тема",
+      "Размер шрифта",
+      "Шрифт",
+      "Высота строки",
+      "Жирный",
+      "Листать стр.",
+      "Дополнительные настройки",
+    ]);
   });
 });

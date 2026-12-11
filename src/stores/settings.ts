@@ -24,6 +24,8 @@ const SETTINGS_KEYS = {
   TEXT_PAGE_PADDING: `${SETTINGS_PREFIX}text-page-padding`,
   TEXT_BOLD: `${SETTINGS_PREFIX}text-bold`,
   READING_BRIGHTNESS: `${SETTINGS_PREFIX}reading-brightness`,
+  USE_SYSTEM_BRIGHTNESS: `${SETTINGS_PREFIX}use-system-brightness`,
+  EDGE_BRIGHTNESS_SWIPE: `${SETTINGS_PREFIX}edge-brightness-swipe`,
   KEEP_SCREEN_ON: `${SETTINGS_PREFIX}keep-screen-on`,
   IS_STATUS_BAR_VISIBLE: `${SETTINGS_PREFIX}is-status-bar-visible`, // устаревший, только для миграции
   READING_SYSTEM_BARS: `${SETTINGS_PREFIX}reading-system-bars`,
@@ -93,6 +95,8 @@ interface AppSettings {
 
   // Режим чтения
   readingBrightness: number;
+  useSystemBrightness: boolean;
+  isEdgeBrightnessSwipeEnabled: boolean;
   keepScreenOn: boolean;
   pageMode: "horizontal" | "vertical";
 
@@ -141,6 +145,8 @@ const DEFAULT_SETTINGS: AppSettings = {
   isTextPagePadding: true,
   isTextBold: false,
   readingBrightness: -1,
+  useSystemBrightness: true,
+  isEdgeBrightnessSwipeEnabled: false,
   keepScreenOn: false,
   pageMode: "horizontal",
   readingSystemBars: "hide-status-bar",
@@ -188,6 +194,15 @@ export const useSettingsStore = defineStore("settings", () => {
         settings.value.readingSystemBars = legacy === "true" ? "normal" : "fullscreen";
       }
     }
+
+    // Миграция: если пользователь ранее выставлял ручную яркость (readingBrightness !== -1),
+    // сохраняем ручной режим вместо системной яркости по умолчанию.
+    if (
+      localStorage.getItem(SETTINGS_KEYS.USE_SYSTEM_BRIGHTNESS) === null &&
+      settings.value.readingBrightness !== -1
+    ) {
+      settings.value.useSystemBrightness = false;
+    }
   };
 
   // Получение ключа для localStorage
@@ -209,6 +224,8 @@ export const useSettingsStore = defineStore("settings", () => {
       isTextPagePadding: SETTINGS_KEYS.TEXT_PAGE_PADDING,
       isTextBold: SETTINGS_KEYS.TEXT_BOLD,
       readingBrightness: SETTINGS_KEYS.READING_BRIGHTNESS,
+      useSystemBrightness: SETTINGS_KEYS.USE_SYSTEM_BRIGHTNESS,
+      isEdgeBrightnessSwipeEnabled: SETTINGS_KEYS.EDGE_BRIGHTNESS_SWIPE,
       keepScreenOn: SETTINGS_KEYS.KEEP_SCREEN_ON,
       pageMode: SETTINGS_KEYS.PAGE_MODE,
       readingSystemBars: SETTINGS_KEYS.READING_SYSTEM_BARS,
@@ -254,6 +271,10 @@ export const useSettingsStore = defineStore("settings", () => {
   const isTextPagePadding = computed(() => settings.value.isTextPagePadding);
   const isTextBold = computed(() => settings.value.isTextBold);
   const readingBrightness = computed(() => settings.value.readingBrightness);
+  const useSystemBrightness = computed(() => settings.value.useSystemBrightness);
+  const isEdgeBrightnessSwipeEnabled = computed(
+    () => settings.value.isEdgeBrightnessSwipeEnabled
+  );
   const pageMode = computed(() => settings.value.pageMode);
   const readingSystemBars = computed(() => settings.value.readingSystemBars);
   const keepScreenOn = computed(() => settings.value.keepScreenOn);
@@ -366,6 +387,8 @@ export const useSettingsStore = defineStore("settings", () => {
     isTextPagePadding,
     isTextBold,
     readingBrightness,
+    useSystemBrightness,
+    isEdgeBrightnessSwipeEnabled,
     pageMode,
     readingSystemBars,
     keepScreenOn,
@@ -407,8 +430,22 @@ export const useSettingsStore = defineStore("settings", () => {
     setIsTextPagePadding: (pagePadding: boolean) => setSetting("isTextPagePadding", pagePadding),
     setIsTextBold: (bold: boolean) => setSetting("isTextBold", bold),
     setReadingBrightness: (brightness: number) => {
+      if (settings.value.useSystemBrightness) {
+        setSetting("useSystemBrightness", false);
+      }
       setSetting("readingBrightness", brightness);
       device.setBrightness(brightness);
+    },
+    setUseSystemBrightness: (useSystem: boolean) => {
+      setSetting("useSystemBrightness", useSystem);
+      if (useSystem) {
+        device.resetBrightness();
+      } else if (settings.value.readingBrightness !== -1) {
+        device.setBrightness(settings.value.readingBrightness);
+      }
+    },
+    setIsEdgeBrightnessSwipeEnabled: (enabled: boolean) => {
+      setSetting("isEdgeBrightnessSwipeEnabled", enabled);
     },
     setKeepScreenOn: (keepOn: boolean) => {
       setSetting("keepScreenOn", keepOn);

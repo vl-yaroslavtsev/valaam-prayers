@@ -9,30 +9,44 @@
     swipe-handler=".swipe-handler"
   >
     <f7-page-content>
-      <!-- <f7-block-title>Настройки текста</f7-block-title> -->
       <f7-list dividers>
-        <f7-list-item 
-          title="Листать стр."
-          class="page-mode-select"
+        <f7-list-item
+          v-if="!useSystemBrightness"
+          class="brightness-slider-item"
           :disabled="disabled"
-          smart-select
-          :smart-select-params="{
-            openIn: 'popover',
-            closeOnSelect: true,
-            cssClass: 'simple-select',
-          }">
-          <template #default>
-            <select name="textPageMode" 
-                    v-model="currentTextPageMode"
-                    :disabled="disabled">
-              <option 
-                v-for="(label, mode) in textPageModeLabels" 
-                :value="mode"
-                :key="mode">{{ label }}</option>
-            </select>
+        >
+          <div class="brightness-slider-row">
+            <SvgIcon icon="sun" :color="iconColor" class="flex-shrink-0" :size="20" />
+            <f7-range
+              :min="0"
+              :max="100"
+              :step="1"
+              :value="currentBrightness"
+              @range:change="onBrightnessChange"
+              @pointerdown.passive="onBrightnessTouchStart"
+              @pointerup.passive="onBrightnessTouchEnd"
+              @pointercancel.passive="onBrightnessTouchEnd"
+              @touchstart.passive="onBrightnessTouchStart"
+              @touchend.passive="onBrightnessTouchEnd"
+              @touchcancel.passive="onBrightnessTouchEnd"
+            />
+            <div class="brightness-slider-value">
+              {{ currentBrightness }}
+            </div>
+          </div>
+        </f7-list-item>
+        <f7-list-item
+          title="Яркость как в системе"
+          :disabled="disabled"
+        >
+          <template #after>
+            <f7-toggle
+              small
+              v-model:checked="useSystemBrightness"
+            />
           </template>
           <template #media>
-            <SvgIcon icon="arrow-right-left" :color="iconColor" :size="24" />
+            <SvgIcon icon="sun" :color="iconColor" :size="24" />
           </template>
         </f7-list-item>
         <f7-list-item 
@@ -147,48 +161,6 @@
           </template>
         </f7-list-item>
         <f7-list-item 
-          title="Выравнивание по ширине"
-          :disabled="disabled"
-        >
-          <template #after>
-            <f7-toggle 
-              small
-              v-model:checked="isTextAlignJustified"
-            />
-          </template>
-          <template #media>
-            <SvgIcon icon="align-center" :color="iconColor" :size="24" />
-          </template>
-        </f7-list-item>
-        <f7-list-item 
-          title="Переносы слов"
-          :disabled="disabled"
-        >
-          <template #after>
-            <f7-toggle 
-              small
-              v-model:checked="isTextWordsBreak"
-            />
-          </template>
-          <template #media>
-            <SvgIcon icon="wrap-text" :color="iconColor" :size="24" />
-          </template>
-        </f7-list-item>
-        <f7-list-item 
-          title="Поля страницы"
-          :disabled="disabled"
-        >
-          <template #after>
-            <f7-toggle 
-              small
-              v-model:checked="isTextPagePadding"
-            />
-          </template>
-          <template #media>
-              <SvgIcon icon="double-arrow" :color="iconColor" :size="24" />
-          </template>
-        </f7-list-item>
-        <f7-list-item 
           v-if="language != 'cs'"
           title="Жирный"
           :disabled="disabled"
@@ -204,8 +176,8 @@
           </template>
         </f7-list-item>
         <f7-list-item 
-          title="Системные панели"
-          class="system-bars-select"
+          title="Листать стр."
+          class="page-mode-select"
           :disabled="disabled"
           smart-select
           :smart-select-params="{
@@ -214,17 +186,17 @@
             cssClass: 'simple-select',
           }">
           <template #default>
-            <select name="readingSystemBars" 
-                    v-model="currentReadingSystemBars"
+            <select name="textPageMode" 
+                    v-model="currentTextPageMode"
                     :disabled="disabled">
               <option 
-                v-for="(label, mode) in readingSystemBarsLabels" 
+                v-for="(label, mode) in textPageModeLabels" 
                 :value="mode"
                 :key="mode">{{ label }}</option>
             </select>
           </template>
           <template #media>
-            <SvgIcon icon="fullscreen" :color="iconColor" :size="24" />
+            <SvgIcon icon="arrow-right-left" :color="iconColor" :size="24" />
           </template>
         </f7-list-item>
         <f7-list-item
@@ -238,7 +210,6 @@
           </template>
         </f7-list-item>
       </f7-list> 
-
     </f7-page-content>
     <div class="swipe-handler"></div>
   </f7-sheet>
@@ -250,8 +221,10 @@ import { f7 } from 'framework7-vue';
 import { useSettingsStore, type AppSettings } from '@/stores/settings';
 import SvgIcon from '@/components/SvgIcon.vue';
 import { useTheme } from '@/composables/useTheme';
+import { device } from '@/js/device';
 import { Language } from '@/types/common';
 import type { SmartSelect } from 'framework7/types';
+
 const isOpened = defineModel<boolean>('isOpened');
 
 const { disabled = false, language } = defineProps<{
@@ -261,6 +234,58 @@ const { disabled = false, language } = defineProps<{
 
 const settingsStore = useSettingsStore();
 const { isDarkMode } = useTheme();
+
+const useSystemBrightness = computed({
+  get: () => settingsStore.useSystemBrightness,
+  set: (value: boolean) => settingsStore.setUseSystemBrightness(value),
+});
+
+const currentBrightness = ref(
+  settingsStore.readingBrightness !== -1 ? settingsStore.readingBrightness : 50
+);
+const isBrightnessTouching = ref(false);
+
+const syncCurrentBrightness = async () => {
+  if (settingsStore.readingBrightness !== -1) {
+    currentBrightness.value = settingsStore.readingBrightness;
+    return;
+  }
+  const brightness = await device.getBrightness();
+  if (!isBrightnessTouching.value && settingsStore.readingBrightness === -1) {
+    currentBrightness.value = Math.round(brightness);
+  }
+};
+
+watch(
+  [isOpened, () => settingsStore.useSystemBrightness, () => settingsStore.readingBrightness],
+  ([opened, isSystem]) => {
+    if (!opened) {
+      isBrightnessTouching.value = false;
+      return;
+    }
+    if (!isSystem && !isBrightnessTouching.value) {
+      void syncCurrentBrightness();
+    }
+  },
+  { immediate: true }
+);
+
+const onBrightnessChange = (value: number) => {
+  if (!isBrightnessTouching.value) {
+    return;
+  }
+  const rounded = Math.round(value);
+  currentBrightness.value = rounded;
+  settingsStore.setReadingBrightness(rounded);
+};
+
+const onBrightnessTouchStart = () => {
+  isBrightnessTouching.value = true;
+};
+
+const onBrightnessTouchEnd = () => {
+  isBrightnessTouching.value = false;
+};
 
 const textThemeLabels: Record<AppSettings['textTheme'], string> = {
   'grey': 'Серая',
@@ -289,7 +314,6 @@ const currentTextTheme = computed({
   set: (value: AppSettings['textTheme']) => settingsStore.setTextTheme(value)
 });
 
-
 const fontSize = computed({
   get: () => language == 'cs' ? settingsStore.fontSizeCs : settingsStore.fontSize,
   set: (value: number) => language == 'cs' ? settingsStore.setFontSizeCs(value) : settingsStore.setFontSize(value)
@@ -302,22 +326,10 @@ watch(() => language, () => {
 });
 
 const onLineHeightChange = (value: number) => {
-  console.log(value);
   language == 'cs' ? 
     settingsStore.setLineHeightCs(Number(value.toFixed(2))) :
     settingsStore.setLineHeight(Number(value.toFixed(2)));
 };
-
-const readingSystemBarsLabels: Record<AppSettings['readingSystemBars'], string> = {
-  'normal': 'Показаны',
-  'hide-status-bar': 'Скрыть статус-бар',
-  'fullscreen': 'Полный экран',
-};
-
-const currentReadingSystemBars = computed({
-  get: () => settingsStore.readingSystemBars,
-  set: (value: AppSettings['readingSystemBars']) => settingsStore.setReadingSystemBars(value)
-});
 
 const currentFontFamily = computed({
   get: () => settingsStore.fontFamily,
@@ -335,7 +347,6 @@ const fontFamilyLabels: AppSettings['fontFamily'][] = [
   'Системный'
 ];
 
-
 const currentFontFamilyCs = computed({
   get: () => settingsStore.fontFamilyCs,
   set: (value: AppSettings['fontFamilyCs']) => settingsStore.setFontFamilyCs(value)
@@ -350,21 +361,6 @@ const fontFamilyCsLabels: AppSettings['fontFamilyCs'][] = [
   "Pochaevsk",
   "Vilnius"
 ];
-
-const isTextAlignJustified = computed({
-  get: () => settingsStore.isTextAlignJustified,
-  set: (value: boolean) => settingsStore.setIsTextAlignJustified(value)
-});
-
-const isTextWordsBreak = computed({
-  get: () => settingsStore.isTextWordsBreak,
-  set: (value: boolean) => settingsStore.setIsTextWordsBreak(value)
-});
-
-const isTextPagePadding = computed({
-  get: () => settingsStore.isTextPagePadding,
-  set: (value: boolean) => settingsStore.setIsTextPagePadding(value)
-});
 
 const isTextBold = computed({
   get: () => settingsStore.isTextBold,
@@ -383,7 +379,6 @@ const closeSheetForReadingSettings = (event: Event) => {
 };
 
 const onTextThemeSmartSelectOpen = (e: Event) => {
-  // console.log(e);
   const smartSelectEl = e.target as HTMLElement & { 
     f7SmartSelect: SmartSelect.SmartSelect & { 
       $containerEl: ArrayLike<HTMLElement>;
@@ -393,24 +388,69 @@ const onTextThemeSmartSelectOpen = (e: Event) => {
   const popoverEl = smartSelect.$containerEl[0];
  
   popoverEl.querySelectorAll('.list .item-inner').forEach((item: Element) => {
-    
     const input = item.parentElement?.querySelector('input[type="radio"]') as HTMLInputElement;
     if (input && input.value) {
       item.classList.add('theme-' + input.value);
     }
-    
   });
 };
-
 </script>
 
 <style scoped lang="less">
 .text-settings-sheet {
-  --f7-sheet-height: 45%;
-  // --f7-block-margin-vertical: 30px;
+  --f7-sheet-height: auto;
   --f7-block-title-margin-bottom: 5px;
-  --f7-list-item-padding-vertical: 12px;
-  --f7-list-item-min-height: 64px;
+  --f7-list-item-padding-vertical: 8px;
+  --f7-list-item-min-height: 50px;
+  --f7-range-knob-height: 24px;
+
+  &.sheet-modal {
+    max-height: 60%;
+  }
+
+  :deep(.sheet-modal-inner) {
+    display: flex;
+    flex-direction: column;
+    height: auto;
+    max-height: inherit;
+    min-height: 0;
+  }
+
+  :deep(.page-content) {
+    flex: 0 1 auto;
+    height: auto;
+    min-height: 0;
+    overflow-y: auto;
+    padding-top: 24px;
+    padding-bottom: var(--f7-safe-area-bottom);
+  }
+
+  :deep(.list) {
+    margin-top: 0;
+    margin-bottom: 0;
+  }
+
+  .brightness-slider-item {
+    :deep(.item-inner) {
+      padding-top: 6px;
+      padding-bottom: 6px;
+    }
+  }
+
+  .brightness-slider-row {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    width: 100%;
+  }
+
+  .brightness-slider-value {
+    width: 26px;
+    text-align: right;
+    flex-shrink: 0;
+    font-size: 14px;
+    color: var(--f7-list-item-after-text-color);
+  }
 
   .disabled {
     opacity: 1 !important;
@@ -425,4 +465,4 @@ const onTextThemeSmartSelectOpen = (e: Event) => {
     border: 3px solid var(--brand-color-primary-accent-50);
   }
 }
-</style> 
+</style>

@@ -26,7 +26,7 @@
       @open-search="openSearch"
       @start-tutorial="onStartTutorial"
     />
-    <f7-page-content :class="`theme-${settingsStore.textTheme}`">
+    <f7-page-content ref="pageContent" :class="`theme-${settingsStore.textTheme}`">
       <div v-if="errorKind && !isLoading" class="reader-error-state">
         <LoadErrorState
           :kind="errorKind"
@@ -61,6 +61,23 @@
         <div v-if="showBookmarkCorner" class="bookmark-corner-indicator">
           <SvgIcon icon="bookmark-filled" color="primary-accent-50" :size="24" />
         </div>
+        <transition name="brightness-hud-fade">
+          <div
+            v-if="isBrightnessHudVisible"
+            class="brightness-swipe-hud reading-bar"
+            :class="`reading-bar-theme-${textTheme}`"
+            aria-live="polite"
+          >
+            <SvgIcon icon="sun" :color="brightnessHudIconColor" :size="20" class="flex-shrink-0" />
+            <div class="brightness-swipe-hud__bar">
+              <div
+                class="brightness-swipe-hud__fill"
+                :style="{ width: `${edgeBrightnessValue}%` }"
+              ></div>
+            </div>
+            <span class="brightness-swipe-hud__value">{{ edgeBrightnessValue }}%</span>
+          </div>
+        </transition>
       </template>
     </f7-page-content>
     <TextSettingsSelector
@@ -72,7 +89,6 @@
     <!-- Всплывающие тулбары навигации -->
     <SearchNavigationToolbar
       v-if="isSearchModeActive"
-      v-show="!isBrightnessTouching"
       :current-index="activeMatchIndex"
       :total="searchMatches.length"
       :text-theme="textTheme"
@@ -85,7 +101,6 @@
     <BookmarkNavigationToolbar
       v-if="isBookmarkNavActive && settingsStore.isBookmarkNavToolbarEnabled"
       ref="bookmarkNavToolbar"
-      v-show="!isBrightnessTouching"
       :current-index="activeBookmarkIndex"
       :total="bookmarksForItem.length"
       :text-theme="textTheme"
@@ -98,7 +113,6 @@
     <ChapterNavigationToolbar
       v-if="isChapterNavActive && settingsStore.isChapterNavToolbarEnabled"
       ref="chapterNavToolbar"
-      v-show="!isBrightnessTouching"
       :current-index="activeChapterPageIndex"
       :total="chapterPageIndices.length"
       :text-theme="textTheme"
@@ -111,7 +125,6 @@
     <PageNavigationToolbar
       v-if="!errorKind"
       ref="pageNavToolbar"
-      v-show="!isBrightnessTouching"
       :current-page="currentPage"
       :total-pages="totalPages"
       :text-theme="textTheme"
@@ -172,11 +185,12 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, useTemplateRef, watch, nextTick } from "vue";
+import { ref, computed, useTemplateRef, watch, nextTick, type ComponentPublicInstance } from "vue";
 import type { Router } from "framework7/types";
 
 import { useSettingsStore } from "@/stores/settings";
 import { isDarkTextTheme, type LanguageScope } from "@/types/common";
+import { device } from "@/js/device";
 import { useBookmarks, progressToPage } from "@/composables/useBookmarks";
 import { useReadingTutorial } from "@/composables/useReadingTutorial";
 import { useReadingHints } from "@/composables/useReadingHints";
@@ -184,6 +198,7 @@ import { useChapterNavigation } from "@/composables/useChapterNavigation";
 import { useReadingProgress } from "@/composables/useReadingProgress";
 import { useReadingChrome } from "@/composables/useReadingChrome";
 import { useReadingDevice } from "@/composables/useReadingDevice";
+import { useEdgeBrightnessSwipe } from "@/composables/useEdgeBrightnessSwipe";
 import { useReaderText } from "@/composables/useReaderText";
 import { useReaderSearch } from "@/composables/useReaderSearch";
 
@@ -239,6 +254,7 @@ const props = withDefaults(
   }
 );
 
+const pageContentRef = useTemplateRef<ComponentPublicInstance>("pageContent");
 const navbarRef = useTemplateRef<InstanceType<typeof PrayersTextNavbar>>("navbar");
 const pageNavToolbarRef = useTemplateRef<InstanceType<typeof PageNavigationToolbar>>("pageNavToolbar");
 const chapterNavToolbarRef = useTemplateRef<InstanceType<typeof ChapterNavigationToolbar>>("chapterNavToolbar");
@@ -467,8 +483,48 @@ const { activeHintTargets, closeActiveHint } = useReadingHints({
   },
 });
 
+const readingContentEl = computed<HTMLElement | null>(
+  () => (pageContentRef.value?.$el as HTMLElement | undefined) ?? null
+);
+
+const {
+  isHudVisible: isBrightnessHudVisible,
+  brightness: edgeBrightnessValue,
+  consumeEdgeSwipe,
+  hideHudInstant: hideBrightnessHudInstant,
+} = useEdgeBrightnessSwipe({
+  target: readingContentEl,
+  isEnabled: () =>
+    settingsStore.isEdgeBrightnessSwipeEnabled &&
+    isNavbarHidden.value &&
+    isPageNavHidden.value &&
+    !errorKind.value &&
+    !isLoading.value &&
+    !isTextCalculating.value &&
+    !isTextSettingsSheetOpened.value &&
+    !isContentPopupOpened.value &&
+    !isSearchPageOpened.value &&
+    !isFootnoteSheetOpened.value &&
+    !tutorial.isBasicsTutorialActive.value &&
+    !activeHintTargets.value,
+  getPageMode: () => settingsStore.pageMode,
+  getInitialBrightness: () =>
+    !settingsStore.useSystemBrightness && settingsStore.readingBrightness !== -1
+      ? settingsStore.readingBrightness
+      : device.getBrightness(),
+  onBrightnessChange: (value) => {
+    settingsStore.setReadingBrightness(value);
+  },
+});
+
+const brightnessHudIconColor = computed(() => {
+  if (textTheme.value === "night") return "baige-60";
+  return isDarkTextTheme(textTheme.value) ? "baige-90" : "black-primary";
+});
+
 // Жизненный цикл страницы Framework7
 const onPageBeforeOut = () => {
+  hideBrightnessHudInstant();
   navbarRef.value?.closeMorePopup();
   // Sheet живёт с внешним backdrop вне страницы. destroy() его не закрывает,
   // и прозрачный backdrop остаётся поверх главной и съедает тапы.
@@ -503,9 +559,9 @@ const onTextAction = (action: TextAction) => {
 };
 
 const onTextPaginatorTap = (payload: TextTapPayload) => {
-  // Касание, которое закрыло меню, только закрывает их: ни открыть снова,
-  // ни пролистать страницу. click приходит уже после touchend.
-  if (consumeMenusClosedByTouch()) {
+  // Касание, которое закрыло меню или регулировало яркость, не должно листать страницу.
+  // click приходит уже после touchend.
+  if (consumeEdgeSwipe() || consumeMenusClosedByTouch()) {
     return;
   }
 
@@ -590,8 +646,6 @@ const onStartTutorial = () => {
     tutorial.startBasicsTutorial();
   });
 };
-
-const isBrightnessTouching = computed(() => navbarRef.value?.isBrightnessTouching || false);
 </script>
 
 <style scoped lang="less">
@@ -609,6 +663,56 @@ const isBrightnessTouching = computed(() => navbarRef.value?.isBrightnessTouchin
   right: 0px;
   pointer-events: none;
   z-index: 6;
+}
+
+.brightness-swipe-hud {
+  position: absolute;
+  top: calc(var(--f7-safe-area-top) + 48px);
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 20;
+  pointer-events: none;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 14px;
+  border-radius: 999px;
+  background-color: var(--reading-bar-bg-color);
+  border: 1px solid var(--reading-bar-border-color);
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.18);
+  color: var(--reading-bar-subtitle-color);
+}
+
+.brightness-swipe-hud__bar {
+  width: 96px;
+  height: 4px;
+  border-radius: 2px;
+  background-color: var(--reading-bar-range-bg-color);
+  overflow: hidden;
+}
+
+.brightness-swipe-hud__fill {
+  height: 100%;
+  border-radius: 2px;
+  background-color: var(--brand-color-primary-accent-50);
+}
+
+.brightness-swipe-hud__value {
+  min-width: 34px;
+  text-align: right;
+  font-size: 13px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+
+.brightness-hud-fade-enter-active,
+.brightness-hud-fade-leave-active {
+  transition: opacity 0.2s ease;
+}
+
+.brightness-hud-fade-enter-from,
+.brightness-hud-fade-leave-to {
+  opacity: 0;
 }
 
 .reader-error-state {

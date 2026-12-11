@@ -40,6 +40,7 @@ function mountSettingsReading(query: Record<string, string> = {}) {
   app.use(createPinia());
   app.component("f7-page", f7Page);
   app.component("f7-navbar", PassThroughStub("div"));
+  app.component("f7-block-title", PassThroughStub("div"));
   app.component("f7-list", PassThroughStub("ul"));
   app.component("f7-list-item", PassThroughStub("li"));
   app.component("f7-toggle", PassThroughStub("div"));
@@ -82,5 +83,31 @@ describe("settingsReading page", () => {
 
     const pageEl = mounted.host.querySelector<HTMLElement>('.page[data-name="settings-reading"]');
     expect(pageEl?.classList.contains("no-toolbar")).toBe(false);
+  });
+
+  it("разбивает настройки чтения на секции Экран, Листание и Оформление текста", () => {
+    const mounted = mountSettingsReading();
+    unmounts.push(mounted.unmount);
+
+    const groupTitles = Array.from(
+      mounted.host.querySelectorAll<HTMLElement>(".settings-group-title")
+    ).map((el) => el.textContent?.trim());
+    expect(groupTitles).toEqual(["Экран", "Листание", "Оформление текста"]);
+
+    const itemTitles = Array.from(mounted.host.querySelectorAll<HTMLElement>("li")).map((el) =>
+      el.getAttribute("title")
+    );
+    expect(itemTitles).toEqual([
+      "Яркость свайпом по краю",
+      "Не гасить экран",
+      "Системные панели",
+      "Анимация листания",
+      "Кнопки громкости",
+      "Листание по главам",
+      "Листание по закладкам",
+      "Выравнивание по ширине",
+      "Переносы слов",
+      "Поля страницы",
+    ]);
   });
 });

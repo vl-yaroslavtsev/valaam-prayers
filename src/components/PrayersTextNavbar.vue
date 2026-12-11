@@ -66,25 +66,6 @@
         </div>
       </div>
     </f7-nav-title-large>
-    <div class="navbar-footer" :class="{ 'is-dark': isDarkPaper }">
-      <SvgIcon
-        icon="sun" 
-        :color="isDarkPaper ? 'baige-30' : 'black-40'" 
-        class="flex-shrink-0" 
-        :size="24" />
-      <f7-range
-        :min="0"
-        :max="100"
-        :step="1"
-        @range:change="onBrightnessChange"
-        @touchstart.passive="onBrightnessTouchStart"
-        @touchend.passive="onBrightnessTouchEnd"
-        :value="currentBrightness"          
-      />
-      <div class="navbar-footer-text">
-        {{ currentBrightness }}
-      </div>
-    </div>
   </f7-navbar>
   <PrayersTextMorePopup
     v-model:isOpened="isMorePopupOpened"
@@ -97,15 +78,13 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, watch, useTemplateRef, watchEffect, onBeforeUnmount, ComponentPublicInstance, readonly } from "vue";
+import { ref, computed, watch, useTemplateRef, onBeforeUnmount, ComponentPublicInstance } from "vue";
 import { f7 } from "framework7-vue";
 import type { Router } from "framework7/types";
 import { isDarkTextTheme, type Language } from "@/types/common";
 
-import { useSettingsStore } from "@/stores/settings";
 import { useFavoritesStore, type FavoriteType } from "@/stores/favorites";
 import { useInfoToast } from "@/composables/useInfoToast";
-import { device } from "@/js/device";
 
 import SvgIcon from "@/components/SvgIcon.vue";
 import LanguageSelector from "@/components/LanguageSelector.vue";
@@ -164,7 +143,6 @@ const navIconColor = computed(() => {
   return isDarkPaper.value ? "baige-90" : "black-primary";
 });
 
-const settingsStore = useSettingsStore();
 const { addFavorite, deleteFavorite, isFavorite } = useFavoritesStore();
 
 const currentLanguage = defineModel<Language | null>('current-language');
@@ -214,54 +192,6 @@ const toggleFavorite = async () => {
   }
 };
 
-// Управление яркостью
-const currentBrightness = ref(
-  settingsStore.readingBrightness !== -1 
-    ? settingsStore.readingBrightness 
-    : 0
-);
-
-watchEffect(async () => {
-  if (settingsStore.readingBrightness !== -1) {
-    return;
-  }
-
-  const brightness = await device.getBrightness();
-  currentBrightness.value = brightness;
-});
-
-const isBrightnessTouching = ref(false);
-
-const onBrightnessChange = (value: number) => {
-  if (!isBrightnessTouching.value) {
-    return;
-  }
-
-  settingsStore.setReadingBrightness(value);
-  currentBrightness.value = value;
-};
-
-const onBrightnessTouchStart = () => {
-  isBrightnessTouching.value = true;
-};
-
-const onBrightnessTouchEnd = () => {
-  isBrightnessTouching.value = false;
-};
-
-// Управление классами при касании яркости
-watch(isBrightnessTouching, (isTouching) => {
-  const navbarEl = navbarRef.value?.$el;
-
-  if (!navbarEl) return;
-
-  if (isTouching) {
-    navbarEl.classList.add("navbar-hidden-with-brightness");
-  } else {
-    navbarEl.classList.remove("navbar-hidden-with-brightness");
-  }
-});
-
 // Ключи иконок верхнего меню в порядке их отображения в navbar
 export type NavbarIconKey =
   | "menu"
@@ -281,7 +211,6 @@ const getIconTargets = (): { key: NavbarIconKey; el: HTMLElement | null }[] => [
 
 // Экспортируем ref для внешнего доступа
 defineExpose({
-  isBrightnessTouching: readonly(isBrightnessTouching),
   getIconTargets,
   closeMorePopup: () => {
     isMorePopupOpened.value = false;
@@ -293,7 +222,6 @@ defineExpose({
 .prayers-text-navbar {
   --f7-navbar-large-title-height: 80px;
   --f7-navbar-border-color: transparent;
-  --f7-range-knob-height: 24px;
 
   &.reading-bar {
     --f7-navbar-border-color: transparent;
@@ -333,17 +261,6 @@ defineExpose({
   vertical-align: middle;
 }
 
-.navbar-hidden-with-brightness {
-  :deep(.navbar-bg), 
-  :deep(.navbar-inner > *) {
-    opacity: 0;
-  }
-
-  .navbar-footer {
-    opacity: 1;
-  }
-}
-
 .subtitle-large {
   display: flex;
 
@@ -378,65 +295,6 @@ defineExpose({
 
   &:last-child:after {
     background-color: transparent;
-  }
-}
-
-.navbar-footer {
-  --f7-range-bar-bg-color: var(--content-color-black-20);
-  --f7-range-bar-active-bg-color: var(--brand-color-primary-accent-70);
-  --f7-range-knob-color: var(--brand-color-primary-accent-70);
-
-  position: absolute;
-  top: calc(100% + var(--f7-navbar-large-title-height));
-  left: 0;
-  right: 0;
-  height: 30px;
-  background-color: var(--reading-bar-bg-color);
-  color: var(--reading-bar-muted-color);
-  display: flex;
-  align-items: center;
-  gap: 16px;
-  padding: 0 16px;
-  font-size: 14px;
-  // transition-duration: var(--f7-page-swipeback-transition-duration) !important;
-  transform: translate3d(
-    0px,
-    calc(-1 * var(--f7-navbar-large-collapse-progress) * var(--f7-navbar-large-title-height)),
-    0
-  );  
-
-  &::after {
-    content: "";
-    position: absolute;
-    left: 0;
-    bottom: 0;
-    right: auto;
-    top: auto;
-    height: 1px;
-    width: 100%;
-    background-color: var(--reading-bar-border-color);
-    display: block;
-    z-index: 15;
-    transform-origin: 50% 100%;
-    transform: scaleY(calc(1 / var(--f7-device-pixel-ratio)));
-  }
-
-  .navbar-footer-text {
-    width: 24px;
-    text-align: right;
-    flex-shrink: 0;
-  }
-
-  &.is-dark {
-    --f7-range-bar-bg-color: var(--content-color-baige-10);
-    --f7-range-bar-active-bg-color: var(--brand-color-primary-accent-30);
-    --f7-range-knob-color: var(--brand-color-primary-accent-30);
-  }
-}
-
-.navbar-transitioning {
-  .navbar-footer {
-    transition-duration: var(--f7-navbar-hide-show-transition-duration);
   }
 }
 </style>

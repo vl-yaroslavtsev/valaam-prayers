@@ -284,4 +284,20 @@ describe("useReadingDevice", () => {
 
     h.app.unmount();
   });
+
+  it("при включённой системной яркости enter не перезаписывает яркость сохранённым ручным значением", () => {
+    const pinia = createPinia();
+    setActivePinia(pinia);
+    const settingsStore = useSettingsStore();
+    settingsStore.setReadingBrightness(30);
+    settingsStore.setUseSystemBrightness(true);
+    deviceMock.setBrightness.mockReset();
+
+    const h = mountReadingDevice(pinia);
+    h.api.enter();
+
+    expect(deviceMock.setBrightness).not.toHaveBeenCalled();
+
+    h.app.unmount();
+  });
 });

@@ -114,7 +114,7 @@ export function useReadingDevice({
     isActive.value = true;
     getComponent("bottomTabBar")?.hide(true);
 
-    if (settingsStore.readingBrightness !== -1) {
+    if (!settingsStore.useSystemBrightness && settingsStore.readingBrightness !== -1) {
       device.setBrightness(settingsStore.readingBrightness);
     }
 
