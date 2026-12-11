@@ -229,7 +229,8 @@
         </f7-list-item>
         <f7-list-item
           title="Дополнительные настройки"
-          link="/settings/reading/"
+          link="/settings/reading/?from=reader"
+          view="current"
           @click="closeSheetForReadingSettings"
         >
           <template #media>

@@ -1,5 +1,5 @@
 <template>
-  <f7-page name="settings-reading">
+  <f7-page name="settings-reading" :no-toolbar="fromReader">
     <f7-navbar large transparent title="Настройки чтения" back-link></f7-navbar>
 
     <f7-list dividers class="settings-list">
@@ -68,9 +68,16 @@
 
 <script setup lang="ts">
 import { computed } from "vue";
+import type { Router } from "framework7/types";
 import SvgIcon from "@/components/SvgIcon.vue";
 import { useTheme } from "@/composables/useTheme";
 import { useSettingsStore } from "@/stores/settings";
+
+const props = defineProps<{
+  f7route?: Router.Route;
+}>();
+
+const fromReader = computed(() => props.f7route?.query?.from === "reader");
 
 const { isDarkMode } = useTheme();
 const settingsStore = useSettingsStore();

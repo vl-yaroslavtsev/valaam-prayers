@@ -255,4 +255,33 @@ describe("useReadingDevice", () => {
     expect(deviceMock.offVolumeKey).not.toHaveBeenCalled();
     expect(screenTimeoutMock.stopReadingScreenTimeout).not.toHaveBeenCalled();
   });
+
+  it("leave с keepTabBarHidden не показывает bottomTabBar, но откатывает остальные настройки устройства", () => {
+    const pinia = createPinia();
+    setActivePinia(pinia);
+    const settingsStore = useSettingsStore();
+    settingsStore.setKeepScreenOn(true);
+    settingsStore.setIsVolumeButtonsScrollEnabled(true);
+    settingsStore.setReadingSystemBars("fullscreen");
+
+    const tabBar = { hide: vi.fn(), show: vi.fn() };
+    const componentsStore = useComponentsStore();
+    componentsStore.registerComponent(
+      "bottomTabBar",
+      tabBar as unknown as Parameters<typeof componentsStore.registerComponent<"bottomTabBar">>[1]
+    );
+
+    const h = mountReadingDevice(pinia);
+    h.api.enter();
+    h.api.leave({ keepTabBarHidden: true });
+
+    expect(tabBar.show).not.toHaveBeenCalled();
+    expect(deviceMock.resetBrightness).toHaveBeenCalledTimes(1);
+    expect(deviceMock.setFullScreen).toHaveBeenLastCalledWith(false);
+    expect(deviceMock.showStatusBar).toHaveBeenLastCalledWith(true);
+    expect(screenTimeoutMock.stopReadingScreenTimeout).toHaveBeenCalledTimes(1);
+    expect(deviceMock.offVolumeKey).toHaveBeenCalledTimes(1);
+
+    h.app.unmount();
+  });
 });

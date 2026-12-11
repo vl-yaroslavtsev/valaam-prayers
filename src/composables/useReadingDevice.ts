@@ -18,6 +18,11 @@ export interface UseReadingDeviceOptions {
   onVolumeNext: () => void;
 }
 
+export interface LeaveReadingDeviceOptions {
+  /** Не показывать нижнее меню приложения (например, при переходе из читалки в настройки чтения) */
+  keepTabBarHidden?: boolean;
+}
+
 interface SystemBarsSnapshot {
   fullScreen: boolean;
   statusBarVisible: boolean;
@@ -140,12 +145,14 @@ export function useReadingDevice({
     }
   };
 
-  const leave = () => {
+  const leave = ({ keepTabBarHidden = false }: LeaveReadingDeviceOptions = {}) => {
     if (!isActive.value) return;
     isActive.value = false;
     lastBarsSnapshot = null;
 
-    getComponent("bottomTabBar")?.show(true);
+    if (!keepTabBarHidden) {
+      getComponent("bottomTabBar")?.show(true);
+    }
     device.resetBrightness();
     device.setFullScreen(false);
     device.showStatusBar(true);
@@ -169,7 +176,7 @@ export function useReadingDevice({
     }
   );
 
-  onUnmounted(leave);
+  onUnmounted(() => leave());
 
   return {
     enter,

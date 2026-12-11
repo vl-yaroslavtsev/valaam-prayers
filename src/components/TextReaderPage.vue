@@ -1,6 +1,7 @@
 <template>
   <f7-page
     class="reading-page"
+    no-toolbar
     :page-content="false"
     @page:beforein="enterReadingDevice"
     @page:beforeout="onPageBeforeOut"
@@ -479,7 +480,8 @@ const onPageBeforeOut = () => {
 
 const onPageAfterOut = () => {
   flushProgress();
-  leaveReadingDevice();
+  const keepTabBarHidden = props.f7router.currentRoute?.query?.from === "reader";
+  leaveReadingDevice({ keepTabBarHidden });
 };
 
 // Действия на странице чтения
