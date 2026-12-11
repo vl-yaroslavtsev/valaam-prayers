@@ -36,9 +36,13 @@ const ios: Device = {
   },
 
   /**
-   * Сбрасывает яркость устройства
+   * Сбрасывает яркость устройства к исходной системной
    */
-  resetBrightness(): void {},
+  resetBrightness(): void {
+    iosHandler?.brightnessHandler.postMessage({
+      action: "reset",
+    });
+  },
 
   /**
    * Получает текущую яркость устройства
