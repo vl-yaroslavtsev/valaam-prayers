@@ -85,6 +85,7 @@
         :selected-day-code="selectedDayCode"
         @select-day="openDay"
         @month-change="onMonthChange"
+        @open-legend="openLegend"
       />
     </f7-page-content>
     <CalendarWeek
@@ -108,7 +109,7 @@ import { formatDayShortDate } from "@/components/calendar/dayFormat";
 import { useCalendarStore } from "@/stores/calendar";
 import { useSettingsStore } from "@/stores/settings";
 
-defineProps({
+const props = defineProps({
   f7router: Object,
 });
 
@@ -199,6 +200,10 @@ onBeforeUnmount(() => {
 const openDay = (code) => {
   selectedDayCode.value = code;
   calendarView.value = "day";
+};
+
+const openLegend = (url) => {
+  props.f7router?.navigate(url);
 };
 
 const goToToday = () => {

@@ -50,10 +50,19 @@
     </div>
 
     <div class="calendar-month-card calendar-month-legend">
-      <div v-for="item in LEGEND" :key="item.title" class="calendar-month-legend-item">
+      <component
+        :is="item.href ? 'a' : 'div'"
+        v-for="item in legendItems"
+        :key="item.title"
+        class="calendar-month-legend-item"
+        :class="{ 'is-clickable': Boolean(item.href) }"
+        :href="item.href"
+        @click.prevent.stop="item.href && emit('open-legend', item.href)"
+      >
         <span :class="['calendar-month-legend-mark', item.markClass]"></span>
-        <span>{{ item.title }}</span>
-      </div>
+        <span class="calendar-month-legend-title">{{ item.title }}</span>
+        <SvgIcon v-if="item.href" icon="arrow-small" :size="24" :color="arrowColor" />
+      </component>
     </div>
   </div>
 </template>
@@ -67,6 +76,14 @@ import type { Calendar } from "framework7/types";
 import chevronLeft from "@/assets/icons/chevron-left.svg?raw";
 import chevronRight from "@/assets/icons/chevron-right.svg?raw";
 import LoadErrorState from "@/components/LoadErrorState.vue";
+import SvgIcon from "@/components/SvgIcon.vue";
+import { useTheme } from "@/composables/useTheme";
+import {
+  EASTER_ENTRY,
+  HOLIDAY_CATEGORIES,
+  resolveEasterItem,
+  type HolidayCategoryId,
+} from "@/js/churchCalendarCatalog";
 import { useCalendarStore } from "@/stores/calendar";
 import {
   DAY_CLASSES,
@@ -86,6 +103,7 @@ const { selectedDayCode = null } = defineProps<{
 const emit = defineEmits<{
   "select-day": [code: string];
   "month-change": [year: number, month: number];
+  "open-legend": [url: string];
 }>();
 
 const MONTH_NAMES = [
@@ -105,15 +123,24 @@ const MONTH_NAMES = [
 // Индекс = Date.getDay(), неделя начинается с воскресенья
 const DAY_NAMES_SHORT = ["Вс", "Пн", "Вт", "Ср", "Чт", "Пт", "Сб"];
 
-const LEGEND = [
-  { title: "Пасха. Воскресение Христово", markClass: "is-easter" },
-  { title: "Двунадесятые праздники", markClass: "is-holiday" },
-  { title: "Великие праздники", markClass: "is-great" },
-  { title: "Праздники Валаамской обители", markClass: "is-valaam" },
-  { title: "Посты", markClass: "is-fast" },
-  { title: "Сплошные седмицы", markClass: "is-week" },
-  { title: "Особые дни поминовения усопших", markClass: "is-memorial" },
+interface LegendItem {
+  title: string;
+  markClass: string;
+  category?: HolidayCategoryId;
+  isEaster?: boolean;
+}
+
+const LEGEND: readonly LegendItem[] = [
+  { title: EASTER_ENTRY.title, markClass: "is-easter", isEaster: true },
+  ...HOLIDAY_CATEGORIES.map((cat) => ({
+    title: cat.title,
+    markClass: cat.markClass,
+    category: cat.id,
+  })),
 ];
+
+const { isDarkMode } = useTheme();
+const arrowColor = computed(() => (isDarkMode.value ? "baige-40" : "black-40"));
 
 const calendarStore = useCalendarStore();
 const { markers, markersError, markersErrorKind } = storeToRefs(calendarStore);
@@ -125,6 +152,27 @@ const range = computed(() => (markers.value ? getDaysRange(markers.value.days) :
 const calendarEl = ref<HTMLElement | null>(null);
 const viewYear = ref(0);
 const viewMonth = ref(0);
+
+const activeYear = computed(() => viewYear.value || new Date().getFullYear());
+
+const legendItems = computed(() => {
+  const year = activeYear.value;
+  const easterCode = resolveEasterItem(year).code;
+  const isEasterAvailable = !styles.value || styles.value.has(easterCode);
+
+  return LEGEND.map((item) => {
+    if (item.isEaster) {
+      return {
+        ...item,
+        href: isEasterAvailable ? `/days/${easterCode}` : undefined,
+      };
+    }
+    return {
+      ...item,
+      href: item.category ? `/calendar/holidays/${year}/${item.category}` : undefined,
+    };
+  });
+});
 const pickerMode = ref<"month" | "year" | null>(null);
 const toolbarHeight = ref(65);
 let calendar: Calendar.Calendar | null = null;
@@ -436,8 +484,7 @@ onBeforeUnmount(destroyCalendar);
 .calendar-month-legend {
   display: flex;
   flex-direction: column;
-  gap: 24px;
-  padding: 20px 24px 30px;
+  padding: 6px 0;
   font-size: var(--mobile-main-text-regular-b3);
   line-height: var(--mobile-main-text-regular-b3-line-height);
 }
@@ -445,7 +492,19 @@ onBeforeUnmount(destroyCalendar);
 .calendar-month-legend-item {
   display: flex;
   align-items: center;
-  gap: 16px;
+  gap: 14px;
+  padding: 13px 16px 13px 20px;
+  color: inherit;
+  text-decoration: none;
+
+  &.is-clickable {
+    cursor: pointer;
+  }
+}
+
+.calendar-month-legend-title {
+  flex: 1;
+  min-width: 0;
 }
 
 .calendar-month-legend-mark {

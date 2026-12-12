@@ -7,6 +7,7 @@ import PrayersTextPage from "../pages/prayersText.vue";
 import DayTextPage from "../pages/dayText.vue";
 import SaintLifePage from "../pages/saintLife.vue";
 import CalendarPage from "../pages/calendar.vue";
+import CalendarHolidaysPage from "../pages/calendarHolidays.vue";
 import DayPage from "../pages/day.vue";
 import SaintPage from "../pages/saint.vue";
 import SearchPage from "../pages/search.vue";
@@ -51,6 +52,20 @@ const routes: Router.RouteParameters[] = [
   {
     path: "/calendar/",
     component: CalendarPage,
+    options: {
+      transition: "fade-slide",
+    },
+  },
+  {
+    path: "/calendar/holidays/",
+    component: CalendarHolidaysPage,
+    options: {
+      transition: "fade-slide",
+    },
+  },
+  {
+    path: "/calendar/holidays/:year/:category",
+    component: CalendarHolidaysPage,
     options: {
       transition: "fade-slide",
     },

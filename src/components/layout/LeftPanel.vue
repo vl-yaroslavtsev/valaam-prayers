@@ -18,6 +18,11 @@
               <SvgIcon icon="notes" :color="iconColor" />
             </template>
           </f7-list-item>
+          <f7-list-item title="ПРАЗДНИКИ И ПОСТЫ" link="/calendar/holidays/" view="current" panel-close>
+            <template #media>
+              <SvgIcon icon="holiday-great" :color="iconColor" />
+            </template>
+          </f7-list-item>
           <f7-list-item title="НАПОМИНАНИЯ" link="/reminders/" view="current" panel-close>
             <template #media>
               <SvgIcon icon="alarm" :color="iconColor" />

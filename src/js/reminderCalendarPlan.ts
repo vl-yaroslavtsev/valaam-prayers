@@ -1,5 +1,15 @@
 import type { DeepReadonly } from "vue";
 import { addDays, differenceInCalendarDays, format, getDay, getYear, isBefore, parse, set, startOfDay } from "date-fns";
+import {
+  EASTER_ENTRY,
+  GRAND_FEASTS,
+  MEMORIAL_DAYS,
+  MULTI_DAY_FASTS,
+  ONE_DAY_FASTS,
+  TWELVE_FIXED_FEASTS,
+  TWELVE_MOVABLE_FEASTS,
+  type HolidayTemplateEntry,
+} from "@/js/churchCalendarCatalog";
 import { parseDateTemplate, resolveDateRule } from "@/js/dateTemplate";
 import type { CalendarRpcEvent, CalendarStoredEvent, CalendarWeekday } from "@/services/native/protocol";
 import { REMINDER_OFFSET_ORDER } from "@/js/reminderDescription";
@@ -44,49 +54,40 @@ interface CatalogEntry {
   title: string;
 }
 
+const toCatalogEntry = (section: EventReminderSectionId, entry: HolidayTemplateEntry): CatalogEntry => ({
+  section,
+  template: entry.template,
+  title: entry.reminderTitle ?? entry.title,
+});
+
+/**
+ * Дополнительные праздники только для напоминаний (например, бденные — ап. Иоанн Богослов, равноап. кн. Владимир).
+ * Они хранятся отдельно, чтобы не попадать в категории «Двунадесятые» и «Великие» на странице праздников.
+ */
+const EXTRA_REMINDER_HOLIDAYS: readonly CatalogEntry[] = [];
+
+const HOLIDAY_TEMPLATES = new Set(
+  [EASTER_ENTRY, ...TWELVE_MOVABLE_FEASTS, ...TWELVE_FIXED_FEASTS, ...GRAND_FEASTS].map(
+    (entry) => entry.template
+  )
+);
+
 const CATALOG: CatalogEntry[] = [
-  { section: "holidays", template: "E", title: "Пасха. Светлое Христово Воскресение" },
-  { section: "holidays", template: "E-7", title: "Вход Господень в Иерусалим" },
-  { section: "holidays", template: "E+39", title: "Вознесение Господне" },
-  { section: "holidays", template: "E+49", title: "День Святой Троицы. Пятидесятница" },
-  { section: "holidays", template: "J0106", title: "Крещение Господне. Богоявление" },
-  { section: "holidays", template: "J0202", title: "Сретение Господне" },
-  { section: "holidays", template: "J0325", title: "Благовещение Пресвятой Богородицы" },
-  { section: "holidays", template: "J0806", title: "Преображение Господне" },
-  { section: "holidays", template: "J0815", title: "Успение Пресвятой Богородицы" },
-  { section: "holidays", template: "J0908", title: "Рождество Пресвятой Богородицы" },
-  { section: "holidays", template: "J0914", title: "Воздвижение Креста Господня. День постный" },
-  { section: "holidays", template: "J1121", title: "Введение во храм Пресвятой Богородицы" },
-  { section: "holidays", template: "J1225", title: "Рождество Христово" },
-  { section: "holidays", template: "J0101", title: "Обрезание Господне и память святителя Василия Великого" },
-  { section: "holidays", template: "J0624", title: "Рождество Иоанна Предтечи" },
-  { section: "holidays", template: "J0629", title: "Святых первоверховных апостолов Петра и Павла" },
-  { section: "holidays", template: "J0829", title: "Усекновение главы Иоанна Предтечи. День постный" },
-  { section: "holidays", template: "J1001", title: "Покров Пресвятой Богородицы" },
-  { section: "fasting", template: "E-48", title: "Начало Великого поста" },
-  { section: "fasting", template: "E+57", title: "Начало Петрова поста" },
-  { section: "fasting", template: "J0801", title: "Начало Успенского поста" },
-  { section: "fasting", template: "J1115", title: "Начало Рождественского поста" },
-  { section: "fasting", template: "J0105", title: "Крещенский сочельник (Навечерие Богоявления)" },
-  { section: "memorial", template: "SU~J0125", title: "Поминовение пострадавших в годину гонений за веру Христову" },
-  { section: "memorial", template: "E-57", title: "Мясопустная вселенская родительская суббота" },
-  { section: "memorial", template: "E-36", title: "Родительская суббота 2-й седмицы Великого Поста" },
-  { section: "memorial", template: "E-29", title: "Родительская суббота 3-й седмицы Великого Поста" },
-  { section: "memorial", template: "E-22", title: "Родительская суббота 4-й седмицы Великого Поста" },
-  { section: "memorial", template: "E+9", title: "Радоница (во вторник второй седмицы после Пасхи)" },
-  { section: "memorial", template: "E+48", title: "Троицкая вселенская родительская суббота" },
-  {
-    section: "memorial",
-    template: "J0426",
-    title: "День поминовения всех погибших в период Великой Отечественной войны",
-  },
-  {
-    section: "memorial",
-    template: "J1017",
-    title:
-      "Поминовение всех православных христиан, безвинно богоборцами убиенных или безвинно пребывавших в заключении",
-  },
-  { section: "memorial", template: "SA<J1026", title: "Димитриевская родительская суббота" },
+  toCatalogEntry("holidays", EASTER_ENTRY),
+  ...TWELVE_MOVABLE_FEASTS.map((entry) => toCatalogEntry("holidays", entry)),
+  ...TWELVE_FIXED_FEASTS.map((entry) => toCatalogEntry("holidays", entry)),
+  ...GRAND_FEASTS.map((entry) => toCatalogEntry("holidays", entry)),
+  ...EXTRA_REMINDER_HOLIDAYS,
+  ...MULTI_DAY_FASTS.map((entry) => ({
+    section: "fasting" as const,
+    template: entry.startTemplate,
+    title: entry.reminderStartTitle ?? entry.title,
+  })),
+  // Однодневные посты, которые уже не вошли в раздел «Праздники» (Усекновение и Воздвижение отмечены там)
+  ...ONE_DAY_FASTS.filter((entry) => !HOLIDAY_TEMPLATES.has(entry.template)).map((entry) =>
+    toCatalogEntry("fasting", entry)
+  ),
+  ...MEMORIAL_DAYS.map((entry) => toCatalogEntry("memorial", entry)),
 ];
 
 export interface PlannedReminder {

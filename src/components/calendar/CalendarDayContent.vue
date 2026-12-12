@@ -9,10 +9,16 @@
       ]"
     >
       <div v-if="legendBadge" class="day-legend-badges">
-        <span class="day-legend-badge">
+        <component
+          :is="legendBadgeHref ? 'a' : 'span'"
+          class="day-legend-badge"
+          :class="{ 'is-link': Boolean(legendBadgeHref) }"
+          :href="legendBadgeHref"
+        >
           <span :class="['day-legend-dot', `is-${legendBadge.kind}`]" aria-hidden="true"></span>
-          {{ legendBadge.label }}
-        </span>
+          <span>{{ legendBadge.label }}</span>
+          <SvgIcon v-if="legendBadgeHref" icon="arrow-small" :size="16" :color="arrowColor" />
+        </component>
       </div>
 
       <div class="day-date">
@@ -218,7 +224,8 @@ import {
   rewriteReadingLinks,
   type HolidaySign,
 } from "./dayFormat";
-import { getDayLegendBadge } from "./calendarMarkers";
+import { getDayLegendBadge, type DayLegendBadgeKind } from "./calendarMarkers";
+import type { HolidayCategoryId } from "@/js/churchCalendarCatalog";
 import { getDayTextUrl, getReadingUrl } from "./dayText";
 import { getWeekCardStyle, isMajorFeastStyle } from "./weekCard";
 
@@ -239,7 +246,20 @@ const isSunday = computed(() => parseDayCode(day.code).getDay() === 0);
 const isEaster = computed(() => tint.value.background === "easter");
 const isMajorFeast = computed(() => isMajorFeastStyle(tint.value));
 const isFestiveDate = computed(() => isSunday.value || isMajorFeast.value);
+const BADGE_CATEGORY_MAP: Partial<Record<DayLegendBadgeKind, HolidayCategoryId>> = {
+  holiday: "twelve",
+  great: "grand",
+  valaam: "valaam",
+  memorial: "commemoration",
+  fast: "fasting",
+  week: "solid",
+};
+
 const legendBadge = computed(() => getDayLegendBadge(rawMarkers));
+const legendBadgeHref = computed(() => {
+  const category = legendBadge.value ? BADGE_CATEGORY_MAP[legendBadge.value.kind] : undefined;
+  return category ? `/calendar/holidays/${day.code.slice(0, 4)}/${category}` : undefined;
+});
 const tintedCardClasses = computed(() => [
   `is-${tint.value.background}`,
   tint.value.outline && `is-outline-${tint.value.outline}`,
@@ -582,7 +602,7 @@ const onContentClick = (event: MouseEvent) => {
   gap: 6px;
 }
 
-.day-legend-badge {
+.day-legend-badges .day-legend-badge {
   display: inline-flex;
   align-items: center;
   gap: 6px;
@@ -593,6 +613,11 @@ const onContentClick = (event: MouseEvent) => {
   font-size: 13px;
   font-weight: 700;
   line-height: 18px;
+
+  &.is-link {
+    padding-right: 6px;
+    cursor: pointer;
+  }
 }
 
 .day-legend-dot {
