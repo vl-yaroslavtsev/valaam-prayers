@@ -181,6 +181,21 @@
     color: var(--calendar-text);
   }
 
+  // Сегодняшний день: подчёркивание под цифрой в её цвете — не конфликтует
+  // с плашками, кругами, контурами и остаётся контрастным даже на Пасхе
+  .calendar-day-today .calendar-day-number::after {
+    content: "";
+    position: absolute;
+    left: 50%;
+    bottom: 5px;//6px;
+    width: 20px;//16px;
+    height: 3px;
+    border-radius: 1.5px;
+    transform: translateX(-50%);
+    background-color: currentColor;
+    pointer-events: none;
+  }
+
   // Правила ниже идут по возрастанию приоритета: следующее перекрывает предыдущее.
   // Плашки: седмица (::before), поверх неё пост (::after). Края скруглены, один день — круг.
   .cal-band-week::before,
@@ -263,6 +278,10 @@
       background-image: none;
       box-shadow: none;
       color: var(--calendar-text-muted);
+
+      &::after {
+        display: none;
+      }
     }
   }
 

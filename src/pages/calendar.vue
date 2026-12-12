@@ -49,17 +49,24 @@
               xmlns="http://www.w3.org/2000/svg"
               aria-hidden="true"
             >
-              <g transform="translate(3.75 3.75)">
-                <path
-                  fill-rule="evenodd"
-                  clip-rule="evenodd"
-                  d="M4.00098 4.25V3.5H2.25C1.83579 3.5 1.5 3.83579 1.5 4.25V14.25C1.5 14.6642 1.83579 15 2.25 15H14.25C14.6642 15 15 14.6642 15 14.25V4.25C15 3.83579 14.6642 3.5 14.25 3.5H12.501V4.25C12.501 4.66421 12.1652 5 11.751 5C11.3368 5 11.001 4.66421 11.001 4.25V3.5H5.50098V4.25C5.50098 4.66421 5.16519 5 4.75098 5C4.33676 5 4.00098 4.66421 4.00098 4.25ZM11.001 2H5.50098V0.75C5.50098 0.335786 5.16519 0 4.75098 0C4.33676 0 4.00098 0.335786 4.00098 0.75V2H2.25C1.00736 2 0 3.00736 0 4.25V14.25C0 15.4926 1.00736 16.5 2.25 16.5H14.25C15.4926 16.5 16.5 15.4926 16.5 14.25V4.25C16.5 3.00736 15.4926 2 14.25 2H12.501V0.75C12.501 0.335786 12.1652 0 11.751 0C11.3368 0 11.001 0.335786 11.001 0.75V2Z"
-                  fill="currentColor"
-                />
-              </g>
+              <rect
+                x="4.25"
+                y="6.25"
+                width="15.5"
+                height="13.5"
+                rx="2"
+                stroke="currentColor"
+                stroke-width="1"
+              />
+              <path
+                d="M8.5 4.25V7.25M15.5 4.25V7.25"
+                stroke="currentColor"
+                stroke-width="1"
+                stroke-linecap="round"
+              />
               <text
                 x="12"
-                y="16.8"
+                y="16.6"
                 text-anchor="middle"
                 fill="currentColor"
                 class="calendar-today-day"
@@ -276,8 +283,8 @@ const goToToday = () => {
 
 .calendar-today-day {
   font-family: var(--font-family);
-  font-size: 9px;
-  font-weight: 700;
+  font-size: 9.5px;
+  font-weight: 400;
 }
 
 .calendar-today-enter-active,
