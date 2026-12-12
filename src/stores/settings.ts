@@ -147,7 +147,7 @@ const DEFAULT_SETTINGS: AppSettings = {
   readingBrightness: -1,
   useSystemBrightness: true,
   isEdgeBrightnessSwipeEnabled: false,
-  keepScreenOn: false,
+  keepScreenOn: true,
   pageMode: "horizontal",
   readingSystemBars: "hide-status-bar",
   isVolumeButtonsScrollEnabled: false,

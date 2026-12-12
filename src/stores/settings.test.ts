@@ -151,6 +151,20 @@ describe("useSettingsStore", () => {
     expect(reloaded.isEdgeBrightnessSwipeEnabled).toBe(true);
   });
 
+  it("не гасить экран включено по умолчанию и выключение сохраняется", async () => {
+    const store = useSettingsStore();
+    expect(store.keepScreenOn).toBe(true);
+
+    store.setKeepScreenOn(false);
+    expect(localStorage.getItem(SETTINGS_KEYS.KEEP_SCREEN_ON)).toBe("false");
+
+    setActivePinia(createPinia());
+    const reloaded = useSettingsStore();
+    await reloaded.initStore();
+
+    expect(reloaded.keepScreenOn).toBe(false);
+  });
+
   it("миграция: при сохранённой ранее ручной яркости без флага useSystemBrightness оставляет ручной режим", async () => {
     localStorage.setItem(SETTINGS_KEYS.READING_BRIGHTNESS, JSON.stringify(65));
 

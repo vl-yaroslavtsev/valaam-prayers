@@ -107,7 +107,7 @@
           :smart-select-params="{
             openIn: 'popover',
             closeOnSelect: true,
-            cssClass: 'simple-select',        
+            cssClass: 'simple-select font-family-smart-select',
           }">
           <template #default>
             <select name="fontFamily" 
@@ -131,7 +131,7 @@
           :smart-select-params="{
             openIn: 'popover',
             closeOnSelect: true,
-            cssClass: 'simple-select',        
+            cssClass: 'simple-select font-family-smart-select',
           }">
           <template #default>
             <select name="fontFamily" 
@@ -444,7 +444,7 @@ const onTextThemeSmartSelectOpen = (e: Event) => {
     --f7-list-item-border-color: transparent;
 
     :deep(.item-inner) {
-      padding-top: 6px;
+      padding-top: 0; //6px;
       padding-bottom: 0;
     }
 
