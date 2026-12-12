@@ -15,8 +15,10 @@
           class="brightness-slider-item"
           :disabled="disabled"
         >
+          <template #media>
+            <SvgIcon icon="sun" :color="iconColor" :size="24" />
+          </template>
           <div class="brightness-slider-row">
-            <SvgIcon icon="sun" :color="iconColor" class="flex-shrink-0" :size="20" />
             <f7-range
               :min="0"
               :max="100"
@@ -37,6 +39,8 @@
         </f7-list-item>
         <f7-list-item
           title="Яркость как в системе"
+          class="brightness-system-item"
+          :class="{ 'is-compact': !useSystemBrightness }"
           :disabled="disabled"
         >
           <template #after>
@@ -46,7 +50,8 @@
             />
           </template>
           <template #media>
-            <SvgIcon icon="sun" :color="iconColor" :size="24" />
+            <SvgIcon v-if="useSystemBrightness" icon="sun" :color="iconColor" :size="24" />
+            <div v-else class="brightness-media-spacer" aria-hidden="true" />
           </template>
         </f7-list-item>
         <f7-list-item 
@@ -405,14 +410,16 @@ const onTextThemeSmartSelectOpen = (e: Event) => {
   --f7-range-knob-height: 24px;
 
   &.sheet-modal {
-    max-height: 60%;
+    max-height: 48vh;
+    max-height: 48dvh;
   }
 
   :deep(.sheet-modal-inner) {
     display: flex;
     flex-direction: column;
     height: auto;
-    max-height: inherit;
+    max-height: 48vh;
+    max-height: 48dvh;
     min-height: 0;
   }
 
@@ -421,6 +428,7 @@ const onTextThemeSmartSelectOpen = (e: Event) => {
     height: auto;
     min-height: 0;
     overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
     padding-top: 24px;
     padding-bottom: var(--f7-safe-area-bottom);
   }
@@ -431,16 +439,43 @@ const onTextThemeSmartSelectOpen = (e: Event) => {
   }
 
   .brightness-slider-item {
+    --f7-list-item-min-height: 36px;
+    --f7-list-item-padding-vertical: 4px;
+    --f7-list-item-border-color: transparent;
+
     :deep(.item-inner) {
       padding-top: 6px;
-      padding-bottom: 6px;
+      padding-bottom: 0;
     }
+
+    :deep(.item-inner::after) {
+      display: none;
+    }
+  }
+
+  .brightness-system-item.is-compact {
+    --f7-list-item-min-height: 38px;
+
+    :deep(.item-media) {
+      padding-top: 2px;
+      padding-bottom: 8px;
+    }
+
+    :deep(.item-inner) {
+      padding-top: 2px;
+      padding-bottom: 8px;
+    }
+  }
+
+  .brightness-media-spacer {
+    width: 24px;
+    height: 24px;
   }
 
   .brightness-slider-row {
     display: flex;
     align-items: center;
-    gap: 14px;
+    gap: 12px;
     width: 100%;
   }
 

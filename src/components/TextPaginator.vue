@@ -36,7 +36,7 @@
       {{ progressLabel }}
     </button>
   </div>
-  <div v-if="isShowLoading" :class="`text-paginator-loading-overlay theme-${theme}`">
+  <div v-if="isShowLoading" :class="['text-paginator-loading-overlay', `theme-${theme}`, { 'is-sheet-open': isSettingsOpen }]">
     <div class="text-paginator-loading">
       <p>Загрузка данных...</p>
       <p>
@@ -44,7 +44,7 @@
       </p>    
     </div>
   </div>  
-  <div v-if="isShowCalculating" :class="`text-paginator-loading-overlay theme-${theme}`">
+  <div v-if="isShowCalculating" :class="['text-paginator-loading-overlay', `theme-${theme}`, { 'is-sheet-open': isSettingsOpen }]">
     <div class="text-paginator-loading">
       <p>Обработка текста...</p>
       <p>
@@ -81,6 +81,7 @@ const {
   highlightTransform,
   bookmarkedPages = [],
   showBookmarkTabs = false,
+  isSettingsOpen = false,
 } = defineProps<{
   text: string;
   initialProgress?: number;
@@ -94,6 +95,7 @@ const {
   highlightTransform?: (html: string, pageIndex: number) => string;
   bookmarkedPages?: number[];
   showBookmarkTabs?: boolean;
+  isSettingsOpen?: boolean;
 }>();
 
 const settingsStore = useSettingsStore();
@@ -508,6 +510,7 @@ defineExpose({
   left: 0;
   right: 0;
   bottom: 0;
+  box-sizing: border-box;
   text-align: center;
   z-index: 1;
   padding: 16px 16px 0 16px;
@@ -517,6 +520,12 @@ defineExpose({
   align-items: center;
 
   pointer-events: none !important;
+
+  &.is-sheet-open {
+    padding-top: calc(var(--f7-safe-area-top) + 16px);
+    padding-bottom: 48vh;
+    padding-bottom: 48dvh;
+  }
 }
 
 .text-paginator-loading {

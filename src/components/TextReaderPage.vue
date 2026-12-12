@@ -47,6 +47,7 @@
           :highlight-transform="isSearchModeActive ? getHighlightedPageHtml : undefined"
           :bookmarked-pages="bookmarkedPages"
           :show-bookmark-tabs="isNavbarHidden"
+          :is-settings-open="isTextSettingsSheetOpened"
           @tap="onTextPaginatorTap"
           @action="onTextAction"
           @touchstart="onTextTouchStart($event.event)"
