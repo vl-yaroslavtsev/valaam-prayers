@@ -37,6 +37,7 @@
         <Transition name="calendar-today">
           <f7-link
             v-if="showTodayButton"
+            class="calendar-today-link"
             icon-only
             aria-label="Сегодня"
             @click="goToToday"
@@ -259,11 +260,17 @@ const goToToday = () => {
 .calendar-navbar-right {
   min-width: 48px;
   margin-left: 4px;
+
+  :deep(a.link.calendar-today-link) {
+    padding: 0;
+    justify-content: center;
+  }
 }
 
 .calendar-today-icon {
-  width: 24px;
-  height: 24px;
+  width: 28px;
+  height: 28px;
+  flex-shrink: 0;
   display: block;
 }
 
