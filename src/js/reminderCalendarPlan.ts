@@ -61,10 +61,48 @@ const toCatalogEntry = (section: EventReminderSectionId, entry: HolidayTemplateE
 });
 
 /**
- * Дополнительные праздники только для напоминаний (например, бденные — ап. Иоанн Богослов, равноап. кн. Владимир).
+ * Дополнительные праздники только для напоминаний (бденные памяти и иконы).
  * Они хранятся отдельно, чтобы не попадать в категории «Двунадесятые» и «Великие» на странице праздников.
+ * Даты — по старому стилю.
  */
-const EXTRA_REMINDER_HOLIDAYS: readonly CatalogEntry[] = [];
+const EXTRA_REMINDER_HOLIDAYS: readonly CatalogEntry[] = [
+  {
+    section: "holidays",
+    template: "J0130",
+    title: "Собор вселенских учителей и святителей Василия Великого, Григория Богослова и Иоанна Златоуста",
+  },
+  { section: "holidays", template: "J0423", title: "Великомученика Георгия Победоносца" },
+  { section: "holidays", template: "J0508", title: "Апостола и евангелиста Иоанна Богослова" },
+  {
+    section: "holidays",
+    template: "J0509",
+    title: "Перенесение мощей святителя и чудотворца Николая из Мир Ликийских в Бар",
+  },
+  {
+    section: "holidays",
+    template: "J0511",
+    title: "Равноапостольных Мефодия и Кирилла, учителей Словенских",
+  },
+  { section: "holidays", template: "J0521", title: "Владимирской иконы Божией Матери" },
+  { section: "holidays", template: "J0626", title: "Тихвинской иконы Божией Матери" },
+  // 8 июля ст. ст. — 21 июля н. ст. Код J0721 был бы 21 июля ст. ст. (3 августа н. ст.).
+  { section: "holidays", template: "J0708", title: "Казанской иконы Божией Матери" },
+  { section: "holidays", template: "J0715", title: "Равноапостольного великого князя Владимира" },
+  { section: "holidays", template: "J0728", title: "Смоленской иконы Божией Матери" },
+  { section: "holidays", template: "J0826", title: "Владимирской иконы Божией Матери" },
+  { section: "holidays", template: "J0926", title: "Преставление апостола и евангелиста Иоанна Богослова" },
+  { section: "holidays", template: "J1022", title: "Казанской иконы Божией Матери" },
+  {
+    section: "holidays",
+    template: "J1113",
+    title: "Святителя Иоанна Златоуста, архиепископа Константинопольского",
+  },
+  {
+    section: "holidays",
+    template: "J1206",
+    title: "Святителя Николая, архиепископа Мир Ликийских, Чудотворца",
+  },
+];
 
 const HOLIDAY_TEMPLATES = new Set(
   [EASTER_ENTRY, ...TWELVE_MOVABLE_FEASTS, ...TWELVE_FIXED_FEASTS, ...GRAND_FEASTS].map(
