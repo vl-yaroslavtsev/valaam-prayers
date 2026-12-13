@@ -25,6 +25,8 @@ export function usePaginationCache() {
       isTextWordsBreak: settingsStore.isTextWordsBreak,
       isTextPagePadding: settingsStore.isTextPagePadding,
       isTextBold: settingsStore.isTextBold,
+      pageWidth: window.innerWidth,
+      pageHeight: window.innerHeight,
     };
   };
 

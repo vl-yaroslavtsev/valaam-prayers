@@ -62,6 +62,8 @@ export const paginationSettings: PaginationHashSettings = {
   isTextWordsBreak: true,
   isTextPagePadding: true,
   isTextBold: false,
+  pageWidth: 393,
+  pageHeight: 852,
 };
 
 export function saintDetail(id: number, name = `Saint ${id}`): SaintDetailApiElement {

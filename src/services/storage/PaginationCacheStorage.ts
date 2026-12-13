@@ -34,10 +34,13 @@ export interface PaginationHashSettings {
   isTextWordsBreak: boolean;
   isTextPagePadding: boolean;
   isTextBold: boolean;
+  /** Размер страницы: при другой ширине/высоте экрана разбивка на страницы другая. */
+  pageWidth: number;
+  pageHeight: number;
 }
 
 /** Меняется вместе с алгоритмом нарезки, чтобы не показывать страницы из старого кэша. */
-const PAGINATION_ALGO = "columns-v3-dropcap-verses-v12";
+const PAGINATION_ALGO = "columns-v3-dropcap-verses-v14";
 
 export type PaginationCacheMode = "horizontal" | "vertical";
 
@@ -80,6 +83,8 @@ export class PaginationCacheStorage extends BaseStorage<"pagination-cache"> {
         isTextAlignJustified: settings.isTextAlignJustified,
         isTextWordsBreak: settings.isTextWordsBreak,
         isTextPagePadding: settings.isTextPagePadding,
+        pageWidth: settings.pageWidth,
+        pageHeight: settings.pageHeight,
       });
     } else {
       settingsString = JSON.stringify({
@@ -91,6 +96,8 @@ export class PaginationCacheStorage extends BaseStorage<"pagination-cache"> {
         isTextWordsBreak: settings.isTextWordsBreak,
         isTextPagePadding: settings.isTextPagePadding,
         isTextBold: settings.isTextBold,
+        pageWidth: settings.pageWidth,
+        pageHeight: settings.pageHeight,
       });
     }    
 
