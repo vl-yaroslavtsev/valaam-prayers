@@ -285,18 +285,9 @@ const createColumnContainer = (
 };
 
 const markUnsplittableHeadings = (root: ParentNode): void => {
-  // Стих с буквицей короткий, но в колонке буквица занимает меньше места,
-  // чем на странице. Если разорвать его у нижнего края колонки, на странице
-  // последняя строка уже не помещается.
-  root.querySelectorAll("h1, h2, h3, h4, h5, h6, .verse-first").forEach((heading) => {
+  root.querySelectorAll("h1, h2, h3, h4, h5, h6").forEach((heading) => {
     heading.classList.add("no-break");
   });
-};
-
-const unsplittableBlock = (node: Node): HTMLElement | null => {
-  const el =
-    node.nodeType === Node.ELEMENT_NODE ? (node as HTMLElement) : node.parentElement;
-  return el?.closest(".no-break") ?? null;
 };
 
 const firstTextNode = (root: Node): Text | null => {
@@ -771,13 +762,13 @@ const resolveBreak = (
   node: Text,
   offset: number
 ): { end: BreakPoint; hyphenTag: string | null } => {
-  const locked = unsplittableBlock(node);
-  if (locked) {
-    const beforeLocked: BreakPoint = { kind: "before", node: locked };
-    if (!isRangeEmpty(start, beforeLocked, container)) {
-      return { end: beforeLocked, hyphenTag: null };
+  const heading = closestElement(node, UNSPLITTABLE_TAGS);
+  if (heading) {
+    const beforeHeading: BreakPoint = { kind: "before", node: heading };
+    if (!isRangeEmpty(start, beforeHeading, container)) {
+      return { end: beforeHeading, hyphenTag: null };
     }
-    return { end: { kind: "after", node: locked }, hyphenTag: null };
+    return { end: { kind: "after", node: heading }, hyphenTag: null };
   }
 
   // Номер стиха на левом поле не отрывается от своего абзаца.
@@ -819,90 +810,6 @@ const resolveBreak = (
 const samePoint = (start: PageStart, end: BreakPoint): boolean =>
   end.kind === "text" && end.node === start.node && end.offset === start.offset;
 
-const createBlockProbe = (
-  pageWidth: number,
-  pageHeight: number,
-  cssClasses?: string
-): HTMLElement => {
-  const probe = document.createElement("div");
-  if (cssClasses) probe.className = cssClasses;
-  Object.assign(probe.style, {
-    position: "fixed",
-    left: "-100000px",
-    top: "0",
-    width: `${pageWidth}px`,
-    height: `${pageHeight}px`,
-    boxSizing: "border-box",
-    overflow: "visible",
-    pointerEvents: "none",
-  });
-  document.body.appendChild(probe);
-  return probe;
-};
-
-/** Насколько низ последнего блока ниже контентной области страницы. */
-const blockOverflowPx = (probe: HTMLElement, html: string): number => {
-  probe.innerHTML = html;
-  const last = probe.lastElementChild as HTMLElement | null;
-  if (!last) return 0;
-  const style = getComputedStyle(probe);
-  const limit =
-    probe.getBoundingClientRect().bottom -
-    (parseFloat(style.paddingBottom) || 0) -
-    (parseFloat(style.borderBottomWidth) || 0);
-  return last.getBoundingClientRect().bottom - limit;
-};
-
-const glyphTop = (node: Text, offset: number, range: Range): number | null => {
-  if (offset < 0 || offset >= node.data.length) return null;
-  const ch = node.data[offset];
-  if (isSpace(ch) || ch === SOFT_HYPHEN) return null;
-  range.setStart(node, offset);
-  range.setEnd(node, offset + 1);
-  const rects = range.getClientRects();
-  for (let i = 0; i < rects.length; i += 1) {
-    if (rects[i].width > 0 || rects[i].height > 0) return rects[i].top;
-  }
-  return null;
-};
-
-/** Начало последней строки текущей страницы. Её убираем, если страница выше колонки. */
-const previousLineBreak = (
-  container: HTMLElement,
-  start: PageStart,
-  end: BreakPoint,
-  range: Range
-): { node: Text; offset: number } | null => {
-  const endRange = document.createRange();
-  endRange.setStart(start.node, start.offset);
-  applyBreakEnd(endRange, end, container);
-
-  const walker = document.createTreeWalker(container, NodeFilter.SHOW_TEXT);
-  walker.currentNode = start.node;
-  let node: Text | null = start.node;
-  let lineCount = 0;
-  let lastLine: { node: Text; offset: number } | null = null;
-  let prevTop = Number.NEGATIVE_INFINITY;
-
-  while (node) {
-    const from = node === start.node ? start.offset : 0;
-    for (let i = from; i < node.data.length; i += 1) {
-      if (!endRange.isPointInRange(node, i)) {
-        return lineCount > 1 ? lastLine : null;
-      }
-      const top = glyphTop(node, i, range);
-      if (top === null) continue;
-      if (top > prevTop + 1) {
-        lineCount += 1;
-        lastLine = { node, offset: i };
-        prevTop = top;
-      }
-    }
-    node = walker.nextNode() as Text | null;
-  }
-  return lineCount > 1 ? lastLine : null;
-};
-
 const paginateHtmlChunk = function* (
   html: string,
   pageWidth: number,
@@ -917,7 +824,6 @@ const paginateHtmlChunk = function* (
   );
   const serializeWrap = document.createElement("div");
   const range = document.createRange();
-  const blockProbe = createBlockProbe(pageWidth, pageHeight, cssClasses);
 
   try {
     measureEl.innerHTML = html;
@@ -936,9 +842,9 @@ const paginateHtmlChunk = function* (
       let { end, hyphenTag } = findColumnBreak(measureEl, pageStart, metrics, range);
 
       if (samePoint(pageStart, end) || isRangeEmpty(pageStart, end, measureEl)) {
-        const locked = unsplittableBlock(pageStart.node);
-        if (locked) {
-          end = { kind: "after", node: locked };
+        const heading = closestElement(pageStart.node, UNSPLITTABLE_TAGS);
+        if (heading) {
+          end = { kind: "after", node: heading };
           hyphenTag = null;
         } else {
           const forced = advanceOne(measureEl, pageStart);
@@ -953,37 +859,13 @@ const paginateHtmlChunk = function* (
       }
 
       const collapseFirstMargin = pageIndexOffset + committed > 0;
-      let pageHtml = serializePage(
+      const pageHtml = serializePage(
         measureEl,
         pageStart,
         end,
         serializeWrap,
         collapseFirstMargin
       );
-
-      // Буквица в колонке ниже, чем на странице. Лишнюю строку переносим.
-      let fitGuard = 0;
-      while (pageHtml && blockOverflowPx(blockProbe, pageHtml) > 4 && fitGuard < 4) {
-        fitGuard += 1;
-        const earlier = previousLineBreak(measureEl, pageStart, end, range);
-        if (!earlier) break;
-        const resolved = resolveBreak(measureEl, pageStart, earlier.node, earlier.offset);
-        if (
-          samePoint(pageStart, resolved.end) ||
-          isRangeEmpty(pageStart, resolved.end, measureEl)
-        ) {
-          break;
-        }
-        end = resolved.end;
-        hyphenTag = resolved.hyphenTag;
-        pageHtml = serializePage(
-          measureEl,
-          pageStart,
-          end,
-          serializeWrap,
-          collapseFirstMargin
-        );
-      }
 
       const next = nextStartAfterBreak(measureEl, end);
       if (pageHtml) {
@@ -1023,7 +905,6 @@ const paginateHtmlChunk = function* (
     }
   } finally {
     measureEl.remove();
-    blockProbe.remove();
   }
 };
 
@@ -1056,6 +937,75 @@ const applyColumnHyphen = (html: string, tagName: string): string => {
   return wrap.innerHTML;
 };
 
+/**
+ * `document.fonts.ready` не инициирует загрузку ленивых `@font-face`, которых ещё нет в DOM
+ * (например, шрифт буквицы `"Chekhovskoy"` / `"Indiction Unicode"` или выбранный книжный шрифт).
+ * Явно дожидаемся их загрузки до измерения колонок, чтобы нарезка и рендер совпадали.
+ */
+export const ensureReadingFontsLoaded = async (
+  html: string,
+  cssClasses?: string
+): Promise<void> => {
+  if (typeof document === "undefined" || !document.fonts?.load) {
+    await waitForFontsLoaded();
+    return;
+  }
+
+  const probe = document.createElement("div");
+  if (cssClasses) probe.className = cssClasses;
+  Object.assign(probe.style, {
+    position: "fixed",
+    left: "-100000px",
+    top: "0",
+    visibility: "hidden",
+    pointerEvents: "none",
+  });
+
+  const hasDropcap = html.includes("dropcap");
+  let dropcapEl: HTMLElement | null = null;
+  if (hasDropcap) {
+    dropcapEl = document.createElement("span");
+    dropcapEl.className = "dropcap";
+    dropcapEl.textContent = "А";
+    probe.appendChild(dropcapEl);
+  }
+
+  const specs = new Set<string>();
+  document.body.appendChild(probe);
+  try {
+    const baseStyle = window.getComputedStyle(probe);
+    const family = baseStyle.fontFamily.trim();
+    const weight = baseStyle.fontWeight.trim() || "400";
+    if (family) {
+      specs.add(`normal ${weight} 16px ${family}`);
+      if (/<h[1-3]\b/i.test(html) && weight !== "700" && weight !== "bold") {
+        specs.add(`normal 700 16px ${family}`);
+      }
+      if (/<(em|i)\b/i.test(html)) {
+        specs.add(`italic ${weight} 16px ${family}`);
+      }
+    }
+
+    if (dropcapEl) {
+      const dcStyle = window.getComputedStyle(dropcapEl);
+      const dcFamily = dcStyle.fontFamily.trim();
+      const dcWeight = dcStyle.fontWeight.trim() || "400";
+      if (dcFamily) {
+        specs.add(`normal ${dcWeight} 16px ${dcFamily}`);
+      }
+    }
+  } finally {
+    probe.remove();
+  }
+
+  if (specs.size > 0) {
+    await Promise.allSettled(
+      Array.from(specs).map((spec) => document.fonts.load(spec, "А"))
+    );
+  }
+  await waitForFontsLoaded();
+};
+
 export const paginateText = async (
   html: string,
   container?: HTMLElement,
@@ -1077,7 +1027,7 @@ export const paginateText = async (
     return { pages: [""], headers: [] };
   }
 
-  await waitForFontsLoaded();
+  await ensureReadingFontsLoaded(html, cssClasses);
 
   const pages: string[] = [];
   const headers: PaginationHeader[] = [];

@@ -40,7 +40,7 @@ export interface PaginationHashSettings {
 }
 
 /** Меняется вместе с алгоритмом нарезки, чтобы не показывать страницы из старого кэша. */
-const PAGINATION_ALGO = "columns-v3-dropcap-verses-v14";
+const PAGINATION_ALGO = "columns-v3-dropcap-verses-v16";
 
 export type PaginationCacheMode = "horizontal" | "vertical";
 

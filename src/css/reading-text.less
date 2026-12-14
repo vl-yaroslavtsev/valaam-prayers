@@ -308,11 +308,14 @@ html.reading-compact-padding {
 
     &.verse-first {
       display: flow-root;
+      // Буквица занимает 2 строки: не даём колонкам оставлять 1-ю строку внизу отдельно от float.
+      orphans: 2;
     }
   }
 
   p.psalm-first {
     display: flow-root;
+    orphans: 2;
   }
 
   .verse-gutter {
@@ -591,7 +594,7 @@ html.reading-compact-padding {
       color: var(--reading-text-kinovar-color);
     }
 
-    // Заголовок и стих с буквицей не рвутся между колонками при измерении страницы.
+    // Заголовок не рвётся между колонками при измерении страницы.
     .no-break {
       break-inside: avoid;
       page-break-inside: avoid;
