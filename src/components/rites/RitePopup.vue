@@ -1018,7 +1018,7 @@ async function submit(): Promise<void> {
     flex: 1;
     height: auto;
     min-height: 0;
-    padding: 23px 30px 20px;//calc(23px + var(--f7-safe-area-top)) 30px 20px;
+    padding: calc(23px + var(--f7-safe-area-top)) 30px 20px; //23px 30px 20px;//
     scroll-padding-bottom: 20px;
   }
 
