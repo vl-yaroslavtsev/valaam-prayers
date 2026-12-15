@@ -17,16 +17,18 @@ type SwipeoutType = Swipeout.AppMethods["swipeout"] & { allow: boolean };
  */
 export function useSwipeoutEdgeGuard(
   elRef: Ref<HTMLElement> | HTMLElement | (() => HTMLElement),
-  side: "left" | "right" = "right"
+  side: "left" | "right" | "both" = "both"
 ) {
   const onTouchStart = (e: TouchEvent) => {
     const screenWidth = f7.width;
     const clientX = e.targetTouches[0].clientX;
 
     const isTapOnEdge =
-      side === "right"
-        ? screenWidth - clientX < SCREEN_EDGE_WIDTH
-        : clientX < SCREEN_EDGE_WIDTH;
+      side === "both"
+        ? isScreenEdgeClientX(clientX, screenWidth)
+        : side === "right"
+          ? screenWidth - clientX < SCREEN_EDGE_WIDTH
+          : clientX < SCREEN_EDGE_WIDTH;
 
     const originalAllow = (f7.swipeout as SwipeoutType).allow;
     const newAllow = !isTapOnEdge;
@@ -45,8 +47,9 @@ export function useSwipeoutEdgeGuard(
   });
 }
 
-type ElementWithButtonOffset = HTMLElement & {
+type ElementWithButtonCache = HTMLElement & {
   f7SwipeoutButtonOffset?: number;
+  f7SwipeoutButtonWidth?: number;
 };
 
 /**
@@ -55,10 +58,12 @@ type ElementWithButtonOffset = HTMLElement & {
 export function swipeoutClearCache(
   elRef: Ref<HTMLElement> | HTMLElement | (() => HTMLElement)
 ) {
-  //
   const swipeoutEl = toValue(elRef);
-  swipeoutEl.querySelectorAll(".swipeout-actions-right a").forEach((el) => {
-    const element = el as ElementWithButtonOffset;
-    delete element.f7SwipeoutButtonOffset;
-  });
+  swipeoutEl
+    .querySelectorAll(".swipeout-actions-left a, .swipeout-actions-right a")
+    .forEach((el) => {
+      const element = el as ElementWithButtonCache;
+      delete element.f7SwipeoutButtonOffset;
+      delete element.f7SwipeoutButtonWidth;
+    });
 }

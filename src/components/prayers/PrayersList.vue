@@ -35,20 +35,21 @@
       <template #after>
         <LanguageBadges :languages="item.lang" />
       </template>
-      <f7-swipeout-actions right>
-        <f7-swipeout-button close @click="shareItem(item, $event)">
-          <SvgIcon icon="share" :color="isDarkMode ? 'baige-90' : 'black-60'" />
-        </f7-swipeout-button>
+      <f7-swipeout-actions left v-if="shouldShowResetButton(item)">
         <f7-swipeout-button
+          class="swipeout-btn-reset"
           close
-          v-if="item.progress && item.pages"
+          overswipe
           @click="resetItem(item)"
         >
           <SvgIcon :color="isDarkMode ? 'baige-90' : 'black-60'" icon="reset" />
         </f7-swipeout-button>
+      </f7-swipeout-actions>
+      <f7-swipeout-actions right v-if="!isSection(item.id, item.url)">
         <f7-swipeout-button
+          class="swipeout-btn-favorite"
           close
-          v-if="!isSection(item.id, item.url)"
+          overswipe
           @click="toggleFavorite(item)"
         >
           <SvgIcon :icon="isFavorite(getPrayerItemKey(item.id)) ? 'favorite-filled' : 'favorite'" :size="27" color="primary-accent-50" />
@@ -78,7 +79,6 @@ import { useFavoritesStore } from "@/stores/favorites";
 import { getPrayerItemKey } from "@/js/itemKey";
 import { useInfoToast } from "@/composables/useInfoToast";
 import { useSwipeoutEdgeGuard, swipeoutClearCache } from "@/composables/useSwipeout";
-import { useComponentsStore } from "@/stores/components";
 
 interface PrayerListItem {
   id: number;
@@ -115,8 +115,6 @@ const emit = defineEmits<{
   undoResetItemProgress: [];
 }>();
 
-
-const { getComponent }  = useComponentsStore();
 
 const vlData = ref<VirtualListData>({
   items: [],
@@ -217,20 +215,6 @@ const resetItem = (item: PrayerListItem) => {
 const listRef = useTemplateRef<ComponentPublicInstance>("list");
 useSwipeoutEdgeGuard(() => listRef.value?.$el);
 
-const shareItem = (item: PrayerListItem, $event: Event) => {
-  const sharePopover = getComponent("sharePopover");
-  if (!sharePopover) return;
-
-  const targetEl = ($event.target as HTMLElement)
-    ?.closest("li")
-    ?.querySelector(".item-title") as HTMLElement;
-
-  sharePopover.open({
-    title: item.name,
-    url: item.url,
-  }, targetEl);
-};
-
 const { showUndoToast: showUndoResetItemProgressToast } = useUndoToast({
   text: "Чтение начнется сначала",
   onUndo: () => {
@@ -239,6 +223,9 @@ const { showUndoToast: showUndoResetItemProgressToast } = useUndoToast({
 });
 
 const { isSection, getFavoriteType } = usePrayersStore();
+
+const shouldShowResetButton = (item: PrayerListItem) =>
+  !isSection(item.id, item.url) && Boolean(item.progress && item.pages);
 
 const { addFavorite, deleteFavorite, isFavorite } = useFavoritesStore();
 

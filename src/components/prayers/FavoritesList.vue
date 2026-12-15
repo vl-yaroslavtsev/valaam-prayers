@@ -53,25 +53,26 @@
         <template #after>
           <LanguageBadges :languages="item.lang" />
         </template>
-        <f7-swipeout-actions right v-if="!isSortableMode && !isSortingByTapHold">
+        <f7-swipeout-actions
+          left
+          v-if="!isSortableMode && !isSortingByTapHold && shouldShowResetButton(item)"
+        >
           <f7-swipeout-button
-            data-tutorial-action="share"
-            close
-            @click="shareItem(item, $event)"
-          >
-            <SvgIcon icon="share" :color="isDarkMode ? 'baige-90' : 'black-60'" />
-          </f7-swipeout-button>
-          <f7-swipeout-button
+            class="swipeout-btn-reset"
             data-tutorial-action="reset"
             close
+            overswipe
             @click="resetItem(item)"
-            v-if="shouldShowResetButton(item)"
           >
             <SvgIcon icon="reset" :color="isDarkMode ? 'baige-90' : 'black-60'" />
           </f7-swipeout-button>
+        </f7-swipeout-actions>
+        <f7-swipeout-actions right v-if="!isSortableMode && !isSortingByTapHold">
           <f7-swipeout-button
+            class="swipeout-btn-delete"
             data-tutorial-action="delete"
-            @click="deleteItem(item)"
+            overswipe
+            @click="deleteItem(item, $event)"
           >
             <SvgIcon icon="delete" color="primary-accent-50" />
           </f7-swipeout-button>
@@ -95,7 +96,6 @@ import LanguageBadges from "./LanguageBadges.vue";
 import PrayersListProgress from "./PrayersListProgress.vue";
 import { usePageVisiblility } from "@/composables/usePageVisiblity";
 import { useSwipeoutEdgeGuard, swipeoutClearCache } from "@/composables/useSwipeout";
-import { useComponentsStore } from "@/stores/components";
 
 interface FavoriteListItem {
   id: string;
@@ -189,11 +189,49 @@ const onBeforeLeave = (el: Element) => {
   htmlEl.style.width = `${saved?.width ?? htmlEl.offsetWidth}px`;
 };
 
-const deleteItem = (item: FavoriteListItem) => {
+const DELETE_ANIMATION_MS = 550;
+let deleteAnimationTimer: ReturnType<typeof setTimeout> | null = null;
+
+const triggerDeleteListAnimation = () => {
+  if (deleteAnimationTimer) clearTimeout(deleteAnimationTimer);
   showListAnimation.value = 1;
-  setTimeout(() => {
+  deleteAnimationTimer = setTimeout(() => {
     showListAnimation.value = 0;
-  }, 600);
+    deleteAnimationTimer = null;
+  }, DELETE_ANIMATION_MS);
+};
+
+/**
+ * При overswipe F7 синхронно перед click ставит transform обратно на -actionsWidth,
+ * из-за чего контент и кнопка отскакивают вправо. Перебиваем transform у обоих до
+ * первого кадра на -rowWidth, чтобы они синхронно и без разрыва уехали влево.
+ */
+const prepareSwipeoutDeleteAnimation = (event?: Event) => {
+  const triggerEl = event?.target as HTMLElement | null;
+  const swipeoutEl = triggerEl?.closest("li.swipeout") as HTMLElement | null;
+  if (!swipeoutEl || !triggerEl?.closest(".swipeout-actions-right")) return;
+
+  const rowWidth = swipeoutEl.offsetWidth;
+  const contentEl = swipeoutEl.querySelector<HTMLElement>(".swipeout-content");
+  const actionsRight = swipeoutEl.querySelector<HTMLElement>(".swipeout-actions-right");
+  const deleteBtn = swipeoutEl.querySelector<HTMLElement>(".swipeout-btn-delete");
+
+  swipeoutEl.classList.add("swipeout-deleting", "swipeout-transitioning");
+  if (contentEl) {
+    contentEl.style.transform = `translate3d(-${rowWidth}px, 0, 0)`;
+  }
+  if (deleteBtn) {
+    deleteBtn.style.transform = `translate3d(-${rowWidth}px, 0, 0)`;
+  }
+  if (actionsRight) {
+    actionsRight.style.opacity = "0";
+  }
+};
+
+const deleteItem = (item: FavoriteListItem, event?: Event) => {
+  prepareSwipeoutDeleteAnimation(event);
+  releaseTrackedSwipeout();
+  triggerDeleteListAnimation();
   emit("deleteItem", item.id);
   showUndoDeleteToast();
 };
@@ -205,8 +243,6 @@ const onSortableSort = ({ el }: { from: number; to: number; el: HTMLElement }) =
   if (!id) return;
   emit("sorted", id, prevId);
 };
-
-const { getComponent } = useComponentsStore();
 
 const listRef = useTemplateRef<ComponentPublicInstance>("list");
 useSwipeoutEdgeGuard(() => listRef.value?.$el);
@@ -240,7 +276,6 @@ watchEffect(() => {
 });
 
 const resetItem = (item: FavoriteListItem) => {
-
   if (!listRef.value) return;
 
   listRef.value.$el.addEventListener("swipeout:closed", (e: Event) => {
@@ -251,27 +286,10 @@ const resetItem = (item: FavoriteListItem) => {
   }, { once: true });
 };
 
-const shareItem = (item: FavoriteListItem, $event: Event) => {
-  const sharePopover = getComponent("sharePopover");
-  if (!sharePopover) return;
-
-  const targetEl = ($event.target as HTMLElement)
-    ?.closest("li")
-    ?.querySelector(".item-title") as HTMLElement;
-
-  sharePopover.open({
-    title: item.name,
-    url: item.url,
-  }, targetEl);
-};
-
 const { showUndoToast: showUndoDeleteToast } = useUndoToast({
   text: "Убрано из Избранного",
   onUndo: () => {
-    showListAnimation.value = 1;
-    setTimeout(() => {
-      showListAnimation.value = 0;
-    }, 600);
+    triggerDeleteListAnimation();
     emit("undoDeleteItem");
   },
 });
@@ -374,18 +392,32 @@ const uninstallSwipeoutCloseGuard = () => {
   originalSwipeoutClose = null;
 };
 
-const openTutorialSwipeout = (): Promise<void> => {
+const openTutorialSwipeout = async (
+  side: "left" | "right" = "right"
+): Promise<void> => {
   const el = getTutorialItemEl();
-  if (!el) return Promise.resolve();
+  if (!el) return;
+  if (!el.querySelector(`.swipeout-actions-${side}`)) {
+    await closeTutorialSwipeout();
+    return;
+  }
+  const isTargetSideOpened =
+    el.classList.contains("swipeout-opened") &&
+    el.querySelector(`.swipeout-actions-${side}.swipeout-actions-opened`) != null;
+  if (isTargetSideOpened) {
+    keepTutorialSwipeoutOpen = true;
+    installSwipeoutCloseGuard();
+    releaseTrackedSwipeout();
+    return;
+  }
+  if (el.classList.contains("swipeout-opened")) {
+    await closeTutorialSwipeout();
+  }
   keepTutorialSwipeoutOpen = true;
   installSwipeoutCloseGuard();
-  if (el.classList.contains("swipeout-opened")) {
-    releaseTrackedSwipeout();
-    return Promise.resolve();
-  }
   swipeoutClearCache(el);
-  return new Promise((resolve) => {
-    f7.swipeout.open(el, "right", () => {
+  await new Promise<void>((resolve) => {
+    f7.swipeout.open(el, side, () => {
       releaseTrackedSwipeout();
       resolve();
     });
@@ -404,6 +436,10 @@ const closeTutorialSwipeout = (): Promise<void> => {
 };
 
 onBeforeUnmount(() => {
+  if (deleteAnimationTimer) {
+    clearTimeout(deleteAnimationTimer);
+    deleteAnimationTimer = null;
+  }
   keepTutorialSwipeoutOpen = false;
   uninstallSwipeoutCloseGuard();
 });
@@ -458,25 +494,40 @@ defineExpose({
 */
 .favorites-list:not(.is-deleting) :deep(li.favorite-item-move),
 .favorites-list:not(.is-deleting) :deep(li.favorite-item-enter-active),
-.favorites-list:not(.is-deleting) :deep(li.favorite-item-leave-active) {
+.favorites-list:not(.is-deleting) :deep(li.favorite-item-leave-active),
+.favorites-list:not(.is-deleting) :deep(li.favorite-item-move .swipeout-content),
+.favorites-list:not(.is-deleting) :deep(li.favorite-item-enter-active .swipeout-content),
+.favorites-list:not(.is-deleting) :deep(li.favorite-item-leave-active .swipeout-content) {
   transform-style: flat;
   background-color: transparent !important;
 }
 
-/* Более выразительная анимация удаления / undo */
+/* Плавная анимация удаления / undo без диагонального рывка */
 .favorites-list.is-deleting .favorite-item-move,
 .favorites-list.is-deleting .favorite-item-enter-active,
 .favorites-list.is-deleting .favorite-item-leave-active {
-  transition-duration: 0.6s;
+  transition-duration: 0.5s;
 }
 
-.favorites-list.is-deleting .favorite-item-enter-from,
-.favorites-list.is-deleting .favorite-item-leave-to {
-  transform: translateX(-40%) translateY(-50%);
+.favorites-list.is-deleting :deep(li:not(.favorite-item-leave-active)) {
+  position: relative;
+  z-index: 1;
 }
 
 .favorites-list.is-deleting .favorite-item-leave-active {
-  z-index: -1;
+  z-index: 0;
+}
+
+.favorites-list.is-deleting .favorite-item-leave-to:not(.swipeout-deleting) {
+  transform: translateX(-24px);
+}
+
+.favorites-list.is-deleting .favorite-item-leave-active.swipeout-deleting {
+  transition: opacity 0.4s ease 0.1s;
+}
+
+.favorites-list.is-deleting .favorite-item-leave-to.swipeout-deleting {
+  transform: none;
 }
 
 .favorites-list :deep(.item-link) {

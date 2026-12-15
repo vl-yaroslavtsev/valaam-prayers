@@ -111,6 +111,12 @@ const f7params = {
   touch: {
     tapHold: false,
   },
+
+  // С одной кнопкой (~72px) дефолтный 1.2 срабатывает на ~86px (обычный свайп),
+  // 2.2 требует осознанного длинного свайпа (~160px) для автоприменения.
+  swipeout: {
+    overswipeRatio: 2.2,
+  },
 } as const;
 
 const { initTheme } = useTheme();

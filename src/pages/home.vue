@@ -198,9 +198,9 @@ const scrollTutorialItemIntoView = (el: HTMLElement): boolean => {
   return true;
 };
 
-const buildHomeTutorialTargets = (): SpotlightTarget[] => {
+const buildHomeTutorialTargets = (includeReset: boolean): SpotlightTarget[] => {
   const list = favoritesListRef.value;
-  return [
+  const targets: SpotlightTarget[] = [
     {
       title: "Избранное",
       text: "Вы добавили этот текст в Избранное. Нажмите на него, чтобы открыть и продолжить чтение.",
@@ -210,44 +210,32 @@ const buildHomeTutorialTargets = (): SpotlightTarget[] => {
         await list?.closeTutorialSwipeout();
       },
     },
-    {
-      title: "Скрытое меню",
-      text: "Смахните строку влево, чтобы открыть быстрые действия с текстом.",
-      shape: "rounded",
-      hand: "swipe-left",
-      getTargetEl: () => list?.getTutorialItemEl(),
-      prepare: async () => {
-        await list?.openTutorialSwipeout();
-      },
-    },
-    {
-      title: "Поделиться",
-      text: "Отправьте ссылку на этот текст близким.",
-      shape: "rounded",
-      getTargetEl: () => list?.getTutorialItemEl(),
-      getCaretEl: () => list?.getTutorialActionEl("share"),
-      prepare: async () => {
-        await list?.openTutorialSwipeout();
-      },
-    },
-    {
+  ];
+
+  if (includeReset) {
+    targets.push({
       title: "Читать сначала",
-      text: "Удобно, если вы дочитали молитвы до конца и хотите, чтобы завтра они открылись с первой страницы.",
+      text: "Смахните строку вправо, чтобы сбросить прогресс чтения — удобно, если вы дочитали молитвы до конца. Длинный свайп сработает сразу.",
       shape: "rounded",
+      hand: "swipe-right",
       getTargetEl: () => list?.getTutorialItemEl(),
       getCaretEl: () => list?.getTutorialActionEl("reset"),
       prepare: async () => {
-        await list?.openTutorialSwipeout();
+        await list?.openTutorialSwipeout("left");
       },
-    },
+    });
+  }
+
+  targets.push(
     {
       title: "Убрать из Избранного",
-      text: "Убирает текст из списка. Вы по-прежнему сможете найти его в основных разделах приложения.",
+      text: "Смахните строку влево, чтобы убрать текст из списка — его по-прежнему можно найти в основных разделах приложения. Длинный свайп сработает сразу.",
       shape: "rounded",
+      hand: "swipe-left",
       getTargetEl: () => list?.getTutorialItemEl(),
       getCaretEl: () => list?.getTutorialActionEl("delete"),
       prepare: async () => {
-        await list?.openTutorialSwipeout();
+        await list?.openTutorialSwipeout("right");
       },
     },
     {
@@ -258,8 +246,10 @@ const buildHomeTutorialTargets = (): SpotlightTarget[] => {
       prepare: async () => {
         await list?.closeTutorialSwipeout();
       },
-    },
-  ];
+    }
+  );
+
+  return targets;
 };
 
 const getEditButtonEl = (): HTMLElement | null => {
@@ -392,7 +382,7 @@ const tryStartHomeTutorial = async (kind: HomeTutorialKind = "favorites") => {
 
   hintTargets.value =
     kind === "favorites"
-      ? buildHomeTutorialTargets()
+      ? buildHomeTutorialTargets(tutorialItem.canResetProgress !== false)
       : buildSortTutorialTargets();
   startTutorial(kind);
   isTutorialStarting.value = false;

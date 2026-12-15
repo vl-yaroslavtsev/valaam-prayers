@@ -91,8 +91,8 @@ export interface SpotlightTarget {
   link?: SpotlightLink;
   // Перед измерением цели: открыть swipeout, проскроллить элемент и т.п.
   prepare?: () => void | Promise<void>;
-  // Декоративная лапка: свайп влево, удержание
-  hand?: "swipe-left" | "tap-hold";
+  // Декоративная лапка: свайп влево/вправо, удержание
+  hand?: "swipe-left" | "swipe-right" | "tap-hold";
 }
 
 // Отступ вокруг подсвечиваемого элемента (px)
@@ -201,6 +201,12 @@ const handStyle = computed(() => {
   if (currentTarget.value.hand === "swipe-left") {
     return {
       left: `${rect.value.left + rect.value.width * 0.62}px`,
+      top: `${rect.value.top + rect.value.height / 2}px`,
+    };
+  }
+  if (currentTarget.value.hand === "swipe-right") {
+    return {
+      left: `${rect.value.left + rect.value.width * 0.38}px`,
       top: `${rect.value.top + rect.value.height / 2}px`,
     };
   }
@@ -396,6 +402,10 @@ const caretStyle = computed(() => {
   animation: sh-swipe-left 1.6s ease-in-out infinite;
 }
 
+.sh-hand--swipe-right {
+  animation: sh-swipe-right 1.6s ease-in-out infinite;
+}
+
 .sh-hand--tap-hold {
   animation: sh-tap-hold 1.6s ease-in-out infinite;
 }
@@ -407,6 +417,16 @@ const caretStyle = computed(() => {
   }
   50% {
     transform: translate(-80%, -50%);
+  }
+}
+
+@keyframes sh-swipe-right {
+  0%,
+  100% {
+    transform: translate(-80%, -50%);
+  }
+  50% {
+    transform: translate(-20%, -50%);
   }
 }
 
