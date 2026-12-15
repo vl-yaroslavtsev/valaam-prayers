@@ -116,12 +116,17 @@ export const useReadingHistoryStore = defineStore("readingHistory", {
       void this.updateProgress(id, 0);
     },
 
-    undoResetProgress() {
+    async undoResetProgress() {
       const snapshotId = this.snapshot.id;
-      const item = this.history.find((item) => item.id === snapshotId);
+      if (!snapshotId) return;
+
+      const item = this.history.find((entry) => entry.id === snapshotId);
       if (!item) return;
 
       item.progress = this.snapshot.progress;
+      // Сброс уже записал 0 в хранилище. Без повторной записи прогресс
+      // виден до перезагрузки и пропадает после неё.
+      await readingHistoryStorage?.put({ ...item });
     },
   },
 });

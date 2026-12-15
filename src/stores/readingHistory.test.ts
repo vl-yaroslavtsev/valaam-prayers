@@ -52,8 +52,12 @@ describe("useReadingHistoryStore", () => {
     store.resetProgress("prayer:7");
     await vi.waitFor(() => expect(store.getItem("prayer:7")?.progress).toBe(0));
 
-    store.undoResetProgress();
+    await store.undoResetProgress();
+
     expect(store.getItem("prayer:7")?.progress).toBe(4);
+    expect(readingHistoryStorage!.put).toHaveBeenLastCalledWith(
+      expect.objectContaining({ id: "prayer:7", progress: 4, pages: 10 })
+    );
   });
 
   it("resetProgress сохраняет тип и метаданные записи (житие, указания, чтения)", async () => {
