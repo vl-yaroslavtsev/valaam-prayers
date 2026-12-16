@@ -9,7 +9,8 @@
     @page:afterin="onPageAfterIn"
   >
     <f7-navbar>
-      <div :class="['search-field', { 'is-filled': hasText, 'has-submit': showSubmit }]">
+      <f7-nav-left :back-link="true" />
+      <div :class="['search-field', { 'is-filled': hasText }]">
         <f7-searchbar
           ref="searchbarRef"
           inline
@@ -22,17 +23,18 @@
           @submit="onSubmit"
         >
           <template #input-wrap-start>
-            <SvgIcon v-if="!hasText" class="search-field__lead" icon="search" :size="24" :color="secondaryIconColor" />
+            <SvgIcon class="search-field__lead" icon="search" :size="24" :color="secondaryIconColor" />
           </template>
           <template #input-wrap-end>
-            <div class="search-field__actions">
-              <button type="button" class="search-field__button" aria-label="Очистить" @click="onClear">
-                <SvgIcon icon="cancel" :size="18" :color="secondaryIconColor" />
-              </button>
-              <button v-if="showSubmit" type="submit" class="search-field__button" aria-label="Найти">
-                <SvgIcon icon="search" :size="24" :color="primaryIconColor" />
-              </button>
-            </div>
+            <button
+              v-if="hasText"
+              type="button"
+              class="search-field__clear"
+              aria-label="Очистить"
+              @click="onClear"
+            >
+              <SvgIcon icon="cancel" :size="18" :color="secondaryIconColor" />
+            </button>
           </template>
         </f7-searchbar>
       </div>
@@ -78,7 +80,6 @@
 
 <script setup lang="ts">
 import { computed, nextTick, useTemplateRef, type ComponentPublicInstance } from "vue";
-import type { Router } from "framework7/types";
 
 import SvgIcon from "@/components/SvgIcon.vue";
 import SearchResultCard from "@/components/search/SearchResultCard.vue";
@@ -88,13 +89,8 @@ import { buildLocalSearchIndex } from "@/services/search/localSearch";
 import { usePrayersStore } from "@/stores/prayers";
 import { useSaintsStore } from "@/stores/saints";
 
-const { f7router } = defineProps<{
-  f7router: Router.Router;
-}>();
-
 const { isDarkMode } = useTheme();
 const secondaryIconColor = computed(() => (isDarkMode.value ? "baige-60" : "black-60"));
-const primaryIconColor = computed(() => (isDarkMode.value ? "baige-90" : "black-primary"));
 
 const prayersStore = usePrayersStore();
 const saintsStore = useSaintsStore();
@@ -112,8 +108,6 @@ const { query, state, items, source, isDirty, isLoadingMore, loadMoreFailed, sub
   useSearch(() => localIndex.value);
 
 const hasText = computed(() => query.value.length > 0);
-// Лупа справа нужна, пока введённый текст ещё не отправлен (в макете после выдачи остаётся только крестик)
-const showSubmit = computed(() => query.value.trim().length > 0 && isDirty.value);
 
 const searchbarRef = useTemplateRef<ComponentPublicInstance>("searchbarRef");
 
@@ -139,12 +133,7 @@ const onSubmit = (event: Event) => {
   }
 };
 
-// Крестик очищает поле; на пустом поле закрывает экран поиска
 const onClear = async () => {
-  if (!hasText.value) {
-    f7router.back();
-    return;
-  }
   clear();
   await nextTick();
   focusInput();
@@ -164,7 +153,7 @@ const onClear = async () => {
 
   flex: 1;
   min-width: 0;
-  padding: 0 10px;
+  padding: 0 10px 0 0;
 
   &.is-filled {
     --search-border-color: var(--search-border-filled);
@@ -183,20 +172,16 @@ const onClear = async () => {
     --f7-searchbar-inline-input-height: 60px;
     --f7-searchbar-input-height: 60px;
     --f7-searchbar-inline-input-padding-horizontal: 15px;
-    // слева место под лупу (24 + 6), справа под крестик (48 - 15)
+    // слева место под лупу (24 + 6)
     --f7-searchbar-input-extra-padding-left: 30px;
-    --f7-searchbar-input-extra-padding-right: 33px;
+    --f7-searchbar-input-extra-padding-right: 0px;
 
     width: 100%;
   }
 
+  // справа место под крестик (48 - 15)
   &.is-filled :deep(.searchbar) {
-    --f7-searchbar-input-extra-padding-left: 0px;
-  }
-
-  // и под лупу справа
-  &.has-submit :deep(.searchbar) {
-    --f7-searchbar-input-extra-padding-right: 81px;
+    --f7-searchbar-input-extra-padding-right: 33px;
   }
 
   :deep(.searchbar-icon),
@@ -213,16 +198,11 @@ const onClear = async () => {
   pointer-events: none;
 }
 
-.search-field__actions {
+.search-field__clear {
   position: absolute;
-  top: 0;
+  top: 50%;
   right: 0;
-  height: 100%;
-  display: flex;
-  align-items: center;
-}
-
-.search-field__button {
+  transform: translateY(-50%);
   display: flex;
   align-items: center;
   justify-content: center;
