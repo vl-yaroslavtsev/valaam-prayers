@@ -10,7 +10,7 @@ export interface SharePayload {
 const BASE_URL = "https://app.valaam.ru/web/";
 
 export function getShareUrl(url: string) {
-  return `${BASE_URL}#prayers:${url}`;
+  return `${BASE_URL}#${url}`;
 }
 
 export function useShare() {

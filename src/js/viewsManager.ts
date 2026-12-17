@@ -6,12 +6,17 @@ import type { Router } from "framework7/types";
 import { f7 } from "framework7-vue";
 import { rememberConfirmedEmailFromUrl } from "@/services/rites/ritesApi";
 import { useCalendarStore } from "@/stores/calendar";
+import { usePrayersStore } from "@/stores/prayers";
 import { useRitesCartStore } from "@/stores/ritesCart";
 import { useSettingsStore } from "@/stores/settings";
 import { device } from "./device";
 
 const CALENDAR_DAY_URL_REGEXP = /^\/days\/(\d{8})\/?$/;
 const RITES_HISTORY_URL_REGEXP = /^\/(?:rites\/)?my\/?(?:\?|$)/;
+const RITES_PATH_REGEXP = /^\/rites(?:\/|$)/;
+const CALENDAR_PATH_REGEXP = /^\/(?:calendar|days|saints)(?:\/|$)/;
+const PRAYERS_PATH_REGEXP = /^\/prayers(?:\/|$)/;
+const PRAYERS_ITEM_ID_REGEXP = /^\/prayers\/(?:text\/|composed-text\/)?(\d+)(?:\/|$)/;
 
 /** Извлекает код дня из диплинка вида `/days/20261031` (подпути вроде `/readings/...` не трогаем) */
 export function parseCalendarDayUrl(url: string): string | null {
@@ -33,6 +38,51 @@ const viewsNames = [
 
 export type ViewName = (typeof viewsNames)[number];
 
+export interface ParsedHash {
+  viewName: ViewName;
+  url: string | undefined;
+}
+
+/**
+ * Разбирает hash-диплинк в целевую вкладку и внутренний URL.
+ * Новый формат: `#/rites/my?EMAIL=...`, `#/prayers/23466`, `#/days/20261018`.
+ * Старый формат: `#rites:/rites/my?EMAIL=...`, `#prayers:/prayers/23466`, `#rites`.
+ */
+export function parseHashTarget(
+  hash: string,
+  isBook?: (id: number) => boolean,
+): ParsedHash | null {
+  const raw = hash.replace(/^#/, "");
+  if (!raw) {
+    return null;
+  }
+
+  if (raw.startsWith("/")) {
+    const pathname = raw.split("?")[0];
+    let viewName: ViewName = "home";
+
+    if (RITES_PATH_REGEXP.test(pathname)) {
+      viewName = "rites";
+    } else if (CALENDAR_PATH_REGEXP.test(pathname)) {
+      viewName = "calendar";
+    } else if (PRAYERS_PATH_REGEXP.test(pathname)) {
+      const itemMatch = PRAYERS_ITEM_ID_REGEXP.exec(pathname);
+      viewName = itemMatch && isBook?.(Number(itemMatch[1])) ? "books" : "prayers";
+    }
+
+    return { viewName, url: raw };
+  }
+
+  const colonIndex = raw.indexOf(":");
+  const candidate = colonIndex === -1 ? raw : raw.slice(0, colonIndex);
+  if (!(viewsNames as readonly string[]).includes(candidate)) {
+    return null;
+  }
+
+  const url = colonIndex === -1 ? undefined : raw.slice(colonIndex + 1) || undefined;
+  return { viewName: candidate as ViewName, url };
+}
+
 let backButtonAttempts = 0;
 
 function viewsManager(): void {
@@ -42,17 +92,17 @@ function viewsManager(): void {
 }
 
 function parseHash(): void {
-  const [viewName, url] = document.location.hash.replace("#", "").split(":");
-  if (!viewName) {
+  const parsed = parseHashTarget(document.location.hash, (id) =>
+    usePrayersStore().isBook(id),
+  );
+  if (!parsed) {
     return;
   }
 
-  if (!(viewsNames as readonly string[]).includes(viewName)) {
-    return;
-  }
+  const { viewName, url } = parsed;
 
-  // Письмо: #rites:/my?EMAIL=addr|hash. Сохраняем до открытия вкладки, иначе корзина запросит список без почты.
-  const openRitesHistory = viewName === "rites" && Boolean(url) && isRitesHistoryUrl(url);
+  // Письмо: #/rites/my?EMAIL=addr|hash (и старый #rites:/my?EMAIL=...). Сохраняем до открытия вкладки.
+  const openRitesHistory = viewName === "rites" && Boolean(url && isRitesHistoryUrl(url));
   if (viewName === "rites" && url) {
     rememberConfirmedEmailFromUrl(url);
     if (openRitesHistory) {
@@ -60,7 +110,7 @@ function parseHash(): void {
     }
   }
 
-  // Диплинк на день (#calendar:/days/YYYYMMDD): открываем его прямо на корневой странице календаря
+  // Диплинк на день (#/days/YYYYMMDD): открываем его прямо на корневой странице календаря
   // в режиме дня, а не пушим отдельную страницу day.vue поверх вкладки
   const calendarDayCode = viewName === "calendar" && url ? parseCalendarDayUrl(url) : null;
   if (calendarDayCode) {

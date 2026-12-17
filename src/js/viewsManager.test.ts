@@ -18,6 +18,7 @@ import {
   navigateWhenReady,
   openViewUrl,
   parseCalendarDayUrl,
+  parseHashTarget,
   returnToRootWhenReady,
 } from "./viewsManager";
 
@@ -167,5 +168,102 @@ describe("openViewUrl", () => {
     expect(f7Mocks.tabShow).toHaveBeenCalledWith("#view-rites");
     expect(router.navigate).not.toHaveBeenCalled();
     expect(router.once).not.toHaveBeenCalled();
+  });
+});
+
+describe("parseHashTarget", () => {
+  it("возвращает null для пустого или неизвестного hash", () => {
+    expect(parseHashTarget("")).toBeNull();
+    expect(parseHashTarget("#")).toBeNull();
+    expect(parseHashTarget("#unknown:/path")).toBeNull();
+  });
+
+  it("определяет вкладку по пути в новом формате #/...", () => {
+    expect(parseHashTarget("#/rites/my?EMAIL=3453.2345@valaam.ru")).toEqual({
+      viewName: "rites",
+      url: "/rites/my?EMAIL=3453.2345@valaam.ru",
+    });
+    expect(parseHashTarget("#/rites/")).toEqual({ viewName: "rites", url: "/rites/" });
+    expect(parseHashTarget("#/days/20261018")).toEqual({
+      viewName: "calendar",
+      url: "/days/20261018",
+    });
+    expect(parseHashTarget("#/calendar/holidays/")).toEqual({
+      viewName: "calendar",
+      url: "/calendar/holidays/",
+    });
+    expect(parseHashTarget("#/saints/42/life")).toEqual({
+      viewName: "calendar",
+      url: "/saints/42/life",
+    });
+    expect(parseHashTarget("#/settings/")).toEqual({ viewName: "home", url: "/settings/" });
+    expect(parseHashTarget("#/")).toEqual({ viewName: "home", url: "/" });
+  });
+
+  it("сохраняет двоеточие в query-параметрах", () => {
+    expect(parseHashTarget("#/rites/my?EMAIL=a:b")).toEqual({
+      viewName: "rites",
+      url: "/rites/my?EMAIL=a:b",
+    });
+    expect(parseHashTarget("#rites:/rites/my?EMAIL=a:b")).toEqual({
+      viewName: "rites",
+      url: "/rites/my?EMAIL=a:b",
+    });
+  });
+
+  it("различает books и prayers по isBook и не вызывает isBook для других путей", () => {
+    const isBook = vi.fn((id: number) => id === 1983 || id === 2002 || id === 3001);
+
+    expect(parseHashTarget("#/rites/my", isBook)).toEqual({
+      viewName: "rites",
+      url: "/rites/my",
+    });
+    expect(isBook).not.toHaveBeenCalled();
+
+    expect(parseHashTarget("#/prayers/23466", isBook)).toEqual({
+      viewName: "prayers",
+      url: "/prayers/23466",
+    });
+    expect(parseHashTarget("#/prayers/1983", isBook)).toEqual({
+      viewName: "books",
+      url: "/prayers/1983",
+    });
+    expect(parseHashTarget("#/prayers/text/3001?lang=ru", isBook)).toEqual({
+      viewName: "books",
+      url: "/prayers/text/3001?lang=ru",
+    });
+    expect(parseHashTarget("#/prayers/composed-text/2002", isBook)).toEqual({
+      viewName: "books",
+      url: "/prayers/composed-text/2002",
+    });
+    expect(parseHashTarget("#/prayers/text/47166")).toEqual({
+      viewName: "prayers",
+      url: "/prayers/text/47166",
+    });
+  });
+
+  it("поддерживает старый формат #view:/path и #view", () => {
+    expect(parseHashTarget("#rites:/rites/my?EMAIL=user@valaam.ru")).toEqual({
+      viewName: "rites",
+      url: "/rites/my?EMAIL=user@valaam.ru",
+    });
+    expect(parseHashTarget("#rites:/my?EMAIL=user@valaam.ru")).toEqual({
+      viewName: "rites",
+      url: "/my?EMAIL=user@valaam.ru",
+    });
+    expect(parseHashTarget("#prayers:/prayers/23466")).toEqual({
+      viewName: "prayers",
+      url: "/prayers/23466",
+    });
+    expect(parseHashTarget("#calendar:/days/20261018")).toEqual({
+      viewName: "calendar",
+      url: "/days/20261018",
+    });
+    expect(parseHashTarget("#books:/prayers/2002")).toEqual({
+      viewName: "books",
+      url: "/prayers/2002",
+    });
+    expect(parseHashTarget("#rites")).toEqual({ viewName: "rites", url: undefined });
+    expect(parseHashTarget("#rites:")).toEqual({ viewName: "rites", url: undefined });
   });
 });
