@@ -898,19 +898,15 @@ async function submit(): Promise<void> {
     background: var(--rite-paper);
   }
 
-  // Рамка записки: на телефоне на весь экран, на планшете карточка 480 x 774
+  // На телефоне записка на весь экран без рамки (её съедают скругления дисплея), на планшете карточка 480 x 774
   .rite-card {
-    --rite-card-margin: 2px;
-
     position: relative;
     display: flex;
     flex-direction: column;
     box-sizing: border-box;
-    height: calc(100% - var(--rite-card-margin) * 2);
+    height: 100%;
     overflow: hidden;
-    border: 2px solid var(--rite-accent);
     background: var(--rite-paper);
-    margin: var(--rite-card-margin);
     // Только бумага записки: листы ошибки и описания живут рядом и берут цвет темы
     color: var(--rite-text);
     align-items: stretch;
@@ -930,13 +926,8 @@ async function submit(): Promise<void> {
     }
   }
 
-  @media (min-width: 630px) and (min-height: 630px) {
-    .rite-card {
-      border-radius: 16px;
-    }
-  }
-
   .rite-corner {
+    display: none;
     position: absolute;
     z-index: 1;
     width: 36.5px;
@@ -970,6 +961,21 @@ async function submit(): Promise<void> {
 
   .rite-card--repose .rite-corner {
     background-image: url("../../assets/rite/corner-repose.svg");
+  }
+
+  @media (min-width: 630px) and (min-height: 630px) {
+    .rite-card {
+      --rite-card-margin: 0;
+
+      height: calc(100% - var(--rite-card-margin) * 2);
+      border: 2px solid var(--rite-accent);
+      border-radius: 16px;
+      margin: var(--rite-card-margin);
+    }
+
+    .rite-corner {
+      display: block;
+    }
   }
 
   // Круглые кнопки: вопрос слева, закрыть справа

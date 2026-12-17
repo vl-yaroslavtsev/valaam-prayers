@@ -687,7 +687,7 @@ onBeforeUnmount(() => {
   --rites-empty-bg: var(--content-color-white-100);
   --rites-empty-hint: var(--content-color-black-60);
   // Колонки таблицы на планшете: чекбокс, номер, поминовение, имена, период, сумма, три иконки
-  --rites-grid-columns: 24px 70px minmax(0, 1.5fr) minmax(0, 1.5fr) 95px 80px 24px 24px 24px;
+  --rites-grid-columns: 24px 70px minmax(0, 1.5fr) minmax(0, 1.5fr) 110px 80px 24px 24px 24px;
 }
 
 .dark .rites-page {
