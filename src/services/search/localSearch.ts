@@ -104,14 +104,30 @@ export function buildLocalSearchIndex(source: {
   const isBookSection = createBookResolver(sectionById);
   const typeNameOf = (sectionId: number | null) => (isBookSection(sectionId) ? 'Книги' : 'Молитвослов');
 
+  // Части составного (compose) раздела читаются как одна книга и в поиске не нужны.
+  const insideCompose = (sectionId: number | null): boolean => {
+    const visited = new Set<number>();
+    let id = sectionId;
+    while (id != null && !visited.has(id)) {
+      visited.add(id);
+      const section = sectionById.get(id);
+      if (!section) return false;
+      if (section.compose) return true;
+      id = section.parent;
+    }
+    return false;
+  };
+
   const entries: LocalSearchEntry[] = [];
 
   for (const section of source.sections) {
+    if (insideCompose(section.parent)) continue;
     entries.push(
       createEntry(section.id, 'prayers', typeNameOf(section.id), section.name, section.url, getPath(section.parent)),
     );
   }
   for (const element of source.elements) {
+    if (insideCompose(element.parent)) continue;
     entries.push(
       createEntry(element.id, 'prayers', typeNameOf(element.parent), element.name, element.url, getPath(element.parent)),
     );

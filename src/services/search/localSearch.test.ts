@@ -142,3 +142,33 @@ describe("searchLocal", () => {
     expect(page3.items).toHaveLength(5);
   });
 });
+
+describe("составные (compose) разделы", () => {
+  const sections = [
+    section(1, "Книги", null),
+    section(10, "Евангелие", 1, { book_root: true, compose: true }),
+    section(11, "Евангелие от Матфея (Мф.)", 10),
+    section(12, "Глава 1", 11),
+    section(20, "Святое Евангелие", 1, { book_root: true }),
+  ];
+  const elements = [
+    element(100, "Евангелие от Матфея, глава 1", 12),
+    element(101, "Евангелие от Матфея", 20),
+  ];
+  const entries = buildLocalSearchIndex({ elements, sections, saints: [] });
+
+  it("находит сам составной раздел, но не его вложенные разделы и элементы", () => {
+    const ids = searchLocal(entries, "евангелие", 1, 10).items.map((i) => i.id);
+
+    expect(ids).toContain(10);
+    expect(ids).not.toContain(11);
+    expect(ids).not.toContain(12);
+    expect(ids).not.toContain(100);
+  });
+
+  it("не затрагивает обычные разделы вне составных", () => {
+    const ids = searchLocal(entries, "евангелие", 1, 10).items.map((i) => i.id);
+
+    expect(ids).toEqual(expect.arrayContaining([20, 101]));
+  });
+});
