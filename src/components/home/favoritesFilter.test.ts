@@ -225,6 +225,32 @@ describe("hydrateFavoriteItem", () => {
       pages: undefined,
     });
   });
+
+  it("для несоставного раздела (compose: false) отключает сброс прогресса и не подтягивает прогресс", () => {
+    const sectionHistory = new Map<string, ReadingHistoryItem>([
+      [
+        "prayer:948",
+        { id: "prayer:948", progress: 0.5, pages: 10, type: "prayers", lastReadAt: new Date("2026-10-13") },
+      ],
+    ]);
+    const result = hydrateFavoriteItem(fav("prayer:948", "prayers", 4), {
+      ...lookups,
+      getPrayerById: (id) =>
+        id === 948 ? { name: "Божественная литургия", url: "/prayers/948", compose: false } : undefined,
+      getPrayerLanguages: () => [],
+      getPrayerBookPath: (id) => (id === 948 ? ["Служебник"] : []),
+      getHistoryItem: (id) => sectionHistory.get(id),
+    });
+
+    expect(result).toMatchObject({
+      name: "Божественная литургия",
+      url: "/prayers/948",
+      bookPath: ["Служебник"],
+      canResetProgress: false,
+      progress: undefined,
+      pages: undefined,
+    });
+  });
 });
 
 describe("buildLastReadingItems", () => {

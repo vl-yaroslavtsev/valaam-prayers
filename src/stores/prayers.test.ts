@@ -307,6 +307,33 @@ describe("usePrayersStore", () => {
     expect(store.getBookPath(914)).toEqual([]);
   });
 
+  it("isBookSection возвращает true для раздела с book_root = true и его подразделов", async () => {
+    vi.mocked(sectionsStorage!.getAll).mockResolvedValue([
+      { ...prayerSection(842, null), name: "Молитвослов" },
+      { ...prayerSection(937, 842), name: "Богослужебные книги" },
+      { ...prayerSection(947, 937), name: "Служебник", book_root: true },
+      { ...prayerSection(948, 947), name: "Божественная литургия" },
+      { ...prayerSection(949, 948), name: "Проскомидия" },
+      { ...prayerSection(843, 842), name: "Молитвы утренние и вечерние" },
+      { ...prayerSection(914, 842), name: "Псалтирь", book_root: true, compose: true },
+    ]);
+    vi.mocked(prayersIndexStorage!.getAll).mockResolvedValue([
+      { ...prayerElement(100, [948]), name: "Литургия свт. Иоанна Златоуста" },
+    ]);
+
+    const store = usePrayersStore();
+    await store.initStore();
+
+    expect(store.isBookSection(947)).toBe(true);
+    expect(store.isBookSection(948)).toBe(true);
+    expect(store.isBookSection(949)).toBe(true);
+    expect(store.isBookSection(914)).toBe(true);
+    expect(store.isBookSection(937)).toBe(false);
+    expect(store.isBookSection(842)).toBe(false);
+    expect(store.isBookSection(843)).toBe(false);
+    expect(store.isBookSection(100)).toBe(false);
+  });
+
   it("в разделе 1736 скрывает элемент 71195 и распознаёт статьи раздела через isValaamArticle", async () => {
     vi.mocked(sectionsStorage!.getAll).mockResolvedValue([
       { ...prayerSection(VALAAM_SECTION_ID, null), name: "Валаам" },

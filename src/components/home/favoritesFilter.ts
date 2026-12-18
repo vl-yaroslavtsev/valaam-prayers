@@ -78,7 +78,7 @@ export function canFavoriteResetProgress(type: FavoriteType): boolean {
 }
 
 export interface HomeDataLookups {
-  getPrayerById(id: number): { name: string; url: string } | undefined;
+  getPrayerById(id: number): { name: string; url: string; compose?: boolean } | undefined;
   getPrayerLanguages(item: { name: string; url: string }): Language[];
   getPrayerBookPath?(id: number): string[];
   getSaintById(id: number): { name: string } | undefined;
@@ -100,8 +100,7 @@ export function hydrateFavoriteItem(
   f: FavoritesItem,
   lookups: HomeDataLookups
 ): HydratedFavoriteItem {
-  const canResetProgress = canFavoriteResetProgress(f.type);
-  const history = canResetProgress ? lookups.getHistoryItem(f.id) : undefined;
+  let canResetProgress = canFavoriteResetProgress(f.type);
   let name = "";
   let url = "";
   let lang: Language[] = [];
@@ -114,6 +113,9 @@ export function hydrateFavoriteItem(
       name = item.name;
       url = item.url;
       lang = lookups.getPrayerLanguages(item);
+      if (item.compose === false) {
+        canResetProgress = false;
+      }
       const path = lookups.getPrayerBookPath?.(rawId);
       if (path && path.length > 0) {
         bookPath = path;
@@ -132,6 +134,8 @@ export function hydrateFavoriteItem(
     name = f.title ?? "";
     url = f.url ?? "";
   }
+
+  const history = canResetProgress ? lookups.getHistoryItem(f.id) : undefined;
 
   return {
     ...f,

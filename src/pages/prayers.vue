@@ -9,9 +9,31 @@
         ></f7-link>
       </f7-nav-left>
       <f7-nav-title sliding>{{ title }}</f7-nav-title>
-      <f7-nav-right
-        ><f7-link v-if="!isFirstPage" @click="toggleSearch" icon-md="f7:search"
-      /></f7-nav-right>
+      <f7-nav-right>
+        <f7-link
+          v-if="canFavorite"
+          icon-only
+          :class="{ disabled: !section }"
+          aria-label="Избранное"
+          @click="toggleFavorite"
+        >
+          <SvgIcon
+            :icon="isSectionFavorite ? 'favorite-filled' : 'favorite'"
+            :color="navIconColor"
+            :size="24"
+          />
+        </f7-link>
+        <f7-link
+          v-if="canFavorite"
+          icon-only
+          :class="{ disabled: !section }"
+          aria-label="Поделиться"
+          @click="shareSection"
+        >
+          <SvgIcon icon="share" :color="navIconColor" :size="24" />
+        </f7-link>
+        <f7-link v-if="!isFirstPage" @click="toggleSearch" icon-md="f7:search" />
+      </f7-nav-right>
       <f7-nav-title-large>{{ title }}</f7-nav-title-large>
       <f7-searchbar
         ref="searchbar"
@@ -55,8 +77,11 @@ import { PrayersList } from "@/components/prayers";
 import SvgIcon from "@/components/SvgIcon.vue";
 import SeparatorLine from "@/components/SeparatorLine.vue";
 
+import { useInfoToast } from "@/composables/useInfoToast";
 import { useTheme } from "@/composables/useTheme";
 import { getPrayerItemKey } from "@/js/itemKey";
+import { useComponentsStore } from "@/stores/components";
+import { useFavoritesStore } from "@/stores/favorites";
 import { usePrayersStore } from "@/stores/prayers";
 import { useReadingHistoryStore } from "@/stores/readingHistory";
 
@@ -70,9 +95,12 @@ const sectionId = Number(sectionIdParam);
 const isFirstPage = ref<boolean>(true);
 
 const { isDarkMode } = useTheme();
+const navIconColor = computed(() => (isDarkMode.value ? "baige-90" : "black-primary"));
 
 const prayersStore = usePrayersStore();
 const historyStore = useReadingHistoryStore();
+const { addFavorite, deleteFavorite, isFavorite } = useFavoritesStore();
+const { getComponent } = useComponentsStore();
 const isLoading = computed(() => prayersStore.isLoading);
 
 const section = computed(() => prayersStore.getItemById(sectionId));
@@ -82,6 +110,41 @@ const description = computed(() =>
     ? section.value.description?.trim() || ""
     : ""
 );
+
+const sectionFavoriteKey = getPrayerItemKey(sectionId);
+const canFavorite = computed(() => prayersStore.isBookSection(sectionId));
+const isSectionFavorite = computed(() => isFavorite(sectionFavoriteKey));
+
+const { showInfoToast: showAddedToFavoritesToast } = useInfoToast({
+  text: "Добавлено в избранное",
+});
+const { showInfoToast: showRemovedFromFavoritesToast } = useInfoToast({
+  text: "Удалено из избранного",
+});
+
+const toggleFavorite = async () => {
+  if (!section.value || !canFavorite.value) return;
+  if (isFavorite(sectionFavoriteKey)) {
+    await deleteFavorite(sectionFavoriteKey);
+    showRemovedFromFavoritesToast();
+  } else {
+    await addFavorite(sectionFavoriteKey, prayersStore.getFavoriteType(sectionId));
+    showAddedToFavoritesToast();
+  }
+};
+
+const shareSection = (event: Event) => {
+  if (!section.value || !canFavorite.value) return;
+  const target =
+    (event.currentTarget as HTMLElement | null) ??
+    (event.target as HTMLElement | null)?.closest("a");
+  if (!target) return;
+  getComponent("sharePopover")?.open(
+    { title: section.value.name, url: section.value.url },
+    target,
+    false
+  );
+};
 
 const prayers = computed(() =>
   prayersStore.getItemsBySection(sectionId).map((p) => {

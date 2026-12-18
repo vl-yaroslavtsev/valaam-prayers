@@ -45,7 +45,7 @@
           <SvgIcon :color="isDarkMode ? 'baige-90' : 'black-60'" icon="reset" />
         </f7-swipeout-button>
       </f7-swipeout-actions>
-      <f7-swipeout-actions right v-if="!isSection(item.id, item.url)">
+      <f7-swipeout-actions right v-if="canFavoriteItem(item)">
         <f7-swipeout-button
           class="swipeout-btn-favorite"
           close
@@ -222,7 +222,10 @@ const { showUndoToast: showUndoResetItemProgressToast } = useUndoToast({
   },
 });
 
-const { isSection, getFavoriteType } = usePrayersStore();
+const { isSection, isBookSection, getFavoriteType } = usePrayersStore();
+
+const canFavoriteItem = (item: PrayerListItem) =>
+  !isSection(item.id, item.url) || isBookSection(item.id);
 
 const shouldShowResetButton = (item: PrayerListItem) =>
   !isSection(item.id, item.url) && Boolean(item.progress && item.pages);

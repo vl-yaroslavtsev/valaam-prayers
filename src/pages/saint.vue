@@ -11,6 +11,9 @@
             :size="24"
           />
         </f7-link>
+        <f7-link icon-only aria-label="Поделиться" @click="shareSaint">
+          <SvgIcon icon="share" :color="navIconColor" :size="24" />
+        </f7-link>
       </f7-nav-right>
       <f7-nav-title-large>{{ title }}</f7-nav-title-large>
     </f7-navbar>
@@ -112,6 +115,7 @@ import { useInfoToast } from "@/composables/useInfoToast";
 import { useTheme } from "@/composables/useTheme";
 import { getSaintKey } from "@/js/itemKey";
 import type { LoadErrorKind } from "@/services/loadError";
+import { useComponentsStore } from "@/stores/components";
 import { useFavoritesStore } from "@/stores/favorites";
 import { usePrayersStore } from "@/stores/prayers";
 import { useSaintsStore, type SaintDetails } from "@/stores/saints";
@@ -137,6 +141,7 @@ const saintId = Number(id);
 const saintsStore = useSaintsStore();
 const prayersStore = usePrayersStore();
 const { addFavorite, deleteFavorite, isFavorite } = useFavoritesStore();
+const { getComponent } = useComponentsStore();
 const { isDarkMode } = useTheme();
 
 const navIconColor = computed(() => (isDarkMode.value ? "baige-90" : "black-primary"));
@@ -159,6 +164,19 @@ const toggleFavorite = async () => {
     await addFavorite(saintFavoriteKey, "saints");
     showAddedToFavoritesToast();
   }
+};
+
+const shareSaint = (event: Event) => {
+  if (!Number.isFinite(saintId)) return;
+  const target =
+    (event.currentTarget as HTMLElement | null) ??
+    (event.target as HTMLElement | null)?.closest("a");
+  if (!target) return;
+  getComponent("sharePopover")?.open(
+    { title: title.value, url: `/saints/${saintId}` },
+    target,
+    false
+  );
 };
 
 const state = ref<"loading" | "loaded" | "error">("loading");
