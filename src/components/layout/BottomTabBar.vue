@@ -1,22 +1,38 @@
 <template>
   <f7-toolbar tabbar icons bottom class="bottom-menu" ref="toolbar">
-    <f7-link tab-link="#view-home" tab-link-active
-      ><SvgIcon icon="home" :color="getColor('home')" :size="48"/></f7-link>
+    <f7-link tab-link="#view-home" tab-link-active>
+      <span class="tab-icon" aria-hidden="true">
+        <SvgIcon icon="home" :color="getColor('home')" :size="48" />
+      </span>
+      <span class="tabbar-label">Главная</span>
+    </f7-link>
 
     <f7-link tab-link="#view-prayers">
-      <SvgIcon icon="molitvoslov" :color="getColor('prayers')" :size="48"/>
+      <span class="tab-icon" aria-hidden="true">
+        <SvgIcon icon="molitvoslov" :color="getColor('prayers')" :size="48" />
+      </span>
+      <span class="tabbar-label">Молитвы</span>
     </f7-link>
 
     <f7-link tab-link="#view-calendar">
-      <SvgIcon icon="calendar" :color="getColor('calendar')" :size="48"/>
+      <span class="tab-icon" aria-hidden="true">
+        <SvgIcon icon="calendar" :color="getColor('calendar')" :size="48" />
+      </span>
+      <span class="tabbar-label">Календарь</span>
     </f7-link>
 
     <f7-link tab-link="#view-books">
-      <SvgIcon icon="books" :color="getColor('books')" :size="48"/>
+      <span class="tab-icon" aria-hidden="true">
+        <SvgIcon icon="books" :color="getColor('books')" :size="48" />
+      </span>
+      <span class="tabbar-label">Книги</span>
     </f7-link>
 
     <f7-link tab-link="#view-rites">
-      <SvgIcon icon="rites" :color="getColor('rites')" :size="48"/>
+      <span class="tab-icon" aria-hidden="true">
+        <SvgIcon icon="rites" :color="getColor('rites')" :size="48" />
+      </span>
+      <span class="tabbar-label">Записки</span>
     </f7-link>
   </f7-toolbar>
 </template>
@@ -72,16 +88,44 @@ const getColor = (tab: string) => {
 .bottom-menu {
   --f7-tabbar-link-active-bg-color: transparent; // var(--content-color-black-primary);
   --f7-link-touch-ripple-color: rgba(255, 255, 255, 0.15);
-  --f7-tabbar-link-active-color: var(--content-color-white-100);
-  --f7-tabbar-link-inactive-color: var(--content-color-baige-60);
+  --f7-tabbar-link-active-color: var(--brand-color-primary-accent-50);
+  --f7-tabbar-link-inactive-color: var(--content-color-black-60);
+  --f7-tabbar-label-font-size: 12px;
+  --f7-tabbar-label-tablet-font-size: 14px;
+  --f7-tabbar-label-font-weight: 400;
+  --f7-tabbar-label-letter-spacing: 0;
+  --f7-tabbar-label-text-transform: none;
 
   backdrop-filter: blur(50px);
+
+  :deep(.tab-link) {
+    gap: 3px;
+  }
+
+  :deep(.tab-link-active) {
+    --f7-tabbar-label-font-weight: 600;
+  }
+}
+
+.tab-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 26px;
+  overflow: hidden;
+  flex-shrink: 0;
+}
+
+.tabbar-label {
+  padding: 0 2px;
+  box-sizing: border-box;
 }
 
 .dark {
   .bottom-menu {
-    // --f7-toolbar-border-color: transparent;
-    //  box-shadow: 0px -0.33px 0px rgba(0, 0, 0, 0.3);
+    --f7-tabbar-link-active-color: var(--content-color-white-100);
+    --f7-tabbar-link-inactive-color: var(--content-color-baige-60);
   }
 }
 </style>
