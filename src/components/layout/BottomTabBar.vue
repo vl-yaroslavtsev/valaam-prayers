@@ -103,7 +103,7 @@ const getColor = (tab: string) => {
   }
 
   :deep(.tab-link-active) {
-    --f7-tabbar-label-font-weight: 600;
+    --f7-tabbar-label-font-weight: 400;// 600;
   }
 }
 
