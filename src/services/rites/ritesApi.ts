@@ -153,13 +153,19 @@ interface RitesListResponse {
   confirmedEmail?: string | null;
 }
 
+/** Префикс mt. отличает записки из приложения от записок с сайта */
+const CLIENT_ID_PREFIX = "mt.";
+
 const randomId = (): string =>
   window.crypto.getRandomValues(new Uint32Array(4)).reduce((acc, el) => acc + el.toString(16), "");
 
 export function getClientId(): string {
   let id = localStorage.getItem(CLIENT_ID_KEY);
   if (!id) {
-    id = randomId();
+    id = CLIENT_ID_PREFIX + randomId();
+    localStorage.setItem(CLIENT_ID_KEY, id);
+  } else if (!id.startsWith(CLIENT_ID_PREFIX)) {
+    id = CLIENT_ID_PREFIX + id;
     localStorage.setItem(CLIENT_ID_KEY, id);
   }
   return id;

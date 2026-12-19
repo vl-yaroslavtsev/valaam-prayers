@@ -3,6 +3,7 @@ import { FakeNativeBackend } from "@/test/fakeNativeBackend";
 import { getBridgeInfo, resetNativeRpcForTests } from "@/services/native/nativeRpc";
 import {
   collectErrors,
+  getClientId,
   getConfirmedEmail,
   getSavedEmail,
   rememberConfirmedEmail,
@@ -42,6 +43,35 @@ describe("разбор ошибок сервера", () => {
 const MAIL_LINK =
   "/my?EMAIL=vl.yaroslavtsev@gmail.com%7C7d78cb3ba261cf6efa541e75f271aa17";
 const CONFIRMED = "vl.yaroslavtsev@gmail.com|7d78cb3ba261cf6efa541e75f271aa17";
+
+describe("clientId", () => {
+  beforeEach(() => localStorage.clear());
+
+  it("новый id начинается с mt.", () => {
+    const id = getClientId();
+
+    expect(id.startsWith("mt.")).toBe(true);
+    expect(id.length).toBeGreaterThan(3);
+    expect(localStorage.getItem("rites-client-id")).toBe(id);
+  });
+
+  it("повторный вызов возвращает тот же id", () => {
+    expect(getClientId()).toBe(getClientId());
+  });
+
+  it("сохранённый id без префикса получает mt.", () => {
+    localStorage.setItem("rites-client-id", "abc123");
+
+    expect(getClientId()).toBe("mt.abc123");
+    expect(localStorage.getItem("rites-client-id")).toBe("mt.abc123");
+  });
+
+  it("уже помеченный id не меняется", () => {
+    localStorage.setItem("rites-client-id", "mt.abc123");
+
+    expect(getClientId()).toBe("mt.abc123");
+  });
+});
 
 describe("почта из письма", () => {
   beforeEach(() => localStorage.clear());
