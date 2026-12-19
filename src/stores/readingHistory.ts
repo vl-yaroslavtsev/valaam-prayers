@@ -84,9 +84,11 @@ export const useReadingHistoryStore = defineStore("readingHistory", {
       progress: number,
       pages?: number,
       type?: ReadingType,
-      meta?: ReadingHistoryMeta
+      meta?: ReadingHistoryMeta,
+      lastReadAt?: Date
     ) {
       let item = this.history.find((item) => item.id === id);
+      const readDate = lastReadAt ?? new Date();
 
       if (item) {
         this.snapshot = { ...item };
@@ -97,14 +99,14 @@ export const useReadingHistoryStore = defineStore("readingHistory", {
           item.title = meta.title;
           item.url = meta.url;
         }
-        item.lastReadAt = new Date();
+        item.lastReadAt = readDate;
       } else {
         item = {
           id,
           progress,
           pages: pages ?? 0,
           type: type ?? "prayers",
-          lastReadAt: new Date(),
+          lastReadAt: readDate,
           ...meta,
         };
         this.history.push(item);

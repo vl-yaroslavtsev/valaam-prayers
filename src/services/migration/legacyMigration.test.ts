@@ -1,0 +1,205 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { createPinia, setActivePinia } from "pinia";
+import {
+  applyLegacySnapshot,
+  LEGACY_MIGRATION_DONE_KEY,
+  migrateLegacyEmail,
+  migrateLegacySettings,
+  runLegacyMigrationIfNeeded,
+} from "@/services/migration/legacyMigration";
+import { useFavoritesStore } from "@/stores/favorites";
+import { BIBLE_SECTION_ID, BOOKS_SECTION_ID, usePrayersStore } from "@/stores/prayers";
+import { useReadingHistoryStore } from "@/stores/readingHistory";
+import { SETTINGS_KEYS, useSettingsStore } from "@/stores/settings";
+import { getSavedEmail } from "@/services/rites/ritesApi";
+import type { LegacyStorageSnapshot } from "@/services/native/protocol";
+
+const { rpcMocks } = vi.hoisted(() => ({
+  rpcMocks: {
+    ensureNativeBridge: vi.fn<() => Promise<boolean>>(),
+    nativeCall: vi.fn<() => Promise<LegacyStorageSnapshot>>(),
+  },
+}));
+
+vi.mock("@/services/native/nativeRpc", () => ({
+  ensureNativeBridge: rpcMocks.ensureNativeBridge,
+  nativeCall: rpcMocks.nativeCall,
+}));
+
+vi.mock("@/services/storage", () => ({
+  favoritesStorage: {
+    getAll: vi.fn().mockResolvedValue([]),
+    put: vi.fn().mockResolvedValue(undefined),
+    putAll: vi.fn().mockResolvedValue(undefined),
+    delete: vi.fn().mockResolvedValue(undefined),
+  },
+  readingHistoryStorage: {
+    getAll: vi.fn().mockResolvedValue([]),
+    put: vi.fn().mockResolvedValue(undefined),
+    delete: vi.fn().mockResolvedValue(undefined),
+  },
+  prayersIndexStorage: { getAll: vi.fn().mockResolvedValue([]) },
+  prayerDetailsStorage: { get: vi.fn().mockResolvedValue(null) },
+  sectionsStorage: { getAll: vi.fn().mockResolvedValue([]) },
+  metadataStorage: { getLastSyncTime: vi.fn().mockResolvedValue(null) },
+}));
+
+function seedPrayersTree() {
+  const prayersStore = usePrayersStore();
+  prayersStore.sections = [
+    { id: 842, name: "Молитвослов", parent: null, sort: 1, compose: false, book_root: false, url: "/prayers/842" },
+    { id: BOOKS_SECTION_ID, name: "Книги", parent: null, sort: 2, compose: false, book_root: false, url: `/prayers/${BOOKS_SECTION_ID}` },
+    { id: BIBLE_SECTION_ID, name: "Библия", parent: null, sort: 3, compose: false, book_root: false, url: `/prayers/${BIBLE_SECTION_ID}` },
+    // Составная книга в Библии (Евангелие от Матфея)
+    { id: 2000, name: "От Матфея", parent: BIBLE_SECTION_ID, sort: 1, compose: true, book_root: true, url: "/prayers/composed-text/2000" },
+    // Обычный раздел в Молитвослове
+    { id: 850, name: "Утренние молитвы", parent: 842, sort: 1, compose: false, book_root: false, url: "/prayers/850" },
+  ];
+  prayersStore.elements = [
+    { id: 101, name: "Молитва 1", parent: 850, parents: [842, 850], sort: 1, lang: ["ru"], url: "/prayers/text/101" },
+    { id: 102, name: "Молитва 2", parent: 850, parents: [842, 850], sort: 2, lang: ["ru"], url: "/prayers/text/102" },
+    // 4 главы составной книги 2000
+    { id: 2001, name: "Глава 1", parent: 2000, parents: [BIBLE_SECTION_ID, 2000], sort: 1, lang: ["ru"], url: "/prayers/text/2001" },
+    { id: 2002, name: "Глава 2", parent: 2000, parents: [BIBLE_SECTION_ID, 2000], sort: 2, lang: ["ru"], url: "/prayers/text/2002" },
+    { id: 2003, name: "Глава 3", parent: 2000, parents: [BIBLE_SECTION_ID, 2000], sort: 3, lang: ["ru"], url: "/prayers/text/2003" },
+    { id: 2004, name: "Глава 4", parent: 2000, parents: [BIBLE_SECTION_ID, 2000], sort: 4, lang: ["ru"], url: "/prayers/text/2004" },
+  ];
+}
+
+describe("legacyMigration", () => {
+  beforeEach(() => {
+    localStorage.clear();
+    setActivePinia(createPinia());
+    rpcMocks.ensureNativeBridge.mockReset();
+    rpcMocks.nativeCall.mockReset();
+  });
+
+  it("переносит настройки текста и темы и не перезаписывает уже заданные", () => {
+    const settingsStore = useSettingsStore();
+    settingsStore.setFontSize(26); // пользователь уже успел поменять размер шрифта в новом приложении
+
+    const count = migrateLegacySettings(
+      JSON.stringify({
+        colorTheme: "sepia",
+        slFontFamily: "Literata",
+        slFontSize: "19.5",
+        slLineHeight: "1.45",
+        slFontWeight: "700",
+        csFontFamily: "Ponomar Unicode",
+        csFontSize: "24.0",
+        csLineHeight: "1.35",
+        textAlign: "left",
+        noPadding: true,
+        textHyphens: false,
+        hideStatusbar: false,
+      })
+    );
+
+    expect(count).toBeGreaterThan(0);
+    expect(settingsStore.textTheme).toBe("sepia");
+    expect(settingsStore.appTheme).toBe("light");
+    expect(settingsStore.fontFamily).toBe("Literata");
+    expect(settingsStore.fontSize).toBe(26); // не перезаписано
+    expect(settingsStore.lineHeight).toBe(1.45);
+    expect(settingsStore.fontFamilyCs).toBe("Ponomar");
+    expect(settingsStore.fontSizeCs).toBe(24);
+    expect(settingsStore.lineHeightCs).toBe(1.35);
+    expect(settingsStore.isTextBold).toBe(true);
+    expect(settingsStore.isTextAlignJustified).toBe(false);
+    expect(settingsStore.isTextPagePadding).toBe(false);
+    expect(settingsStore.isTextWordsBreak).toBe(false);
+    expect(settingsStore.readingSystemBars).toBe("normal");
+  });
+
+  it("переносит тёмную тему в appTheme = dark и textTheme = dark", () => {
+    const settingsStore = useSettingsStore();
+    migrateLegacySettings(JSON.stringify({ colorTheme: "dark" }));
+    expect(settingsStore.appTheme).toBe("dark");
+    expect(settingsStore.textTheme).toBe("dark");
+  });
+
+  it("переносит email для записок и не перезаписывает существующий", () => {
+    expect(migrateLegacyEmail(JSON.stringify("user@example.com"))).toBe(true);
+    expect(getSavedEmail()).toBe("user@example.com");
+
+    expect(migrateLegacyEmail(JSON.stringify("other@example.com"))).toBe(false);
+    expect(getSavedEmail()).toBe("user@example.com");
+  });
+
+  it("переносит избранное, сворачивая главы compose-книг в книгу без дубликатов и с сохранением порядка", async () => {
+    seedPrayersTree();
+
+    const completed = await applyLegacySnapshot({
+      status: "ok",
+      favorites: JSON.stringify([
+        { id: "101", type: "prayer-e" },
+        { id: "2001", type: "prayer-e" }, // глава 1 книги 2000
+        { id: "2003", type: "prayer-e" }, // глава 3 той же книги 2000 -> дедупликация
+        { id: "102", type: "prayer-e" },
+        { id: "99999", type: "prayer-e" }, // несуществующий элемент -> пропуск
+      ]),
+    });
+
+    expect(completed).toBe(true);
+    const favoritesStore = useFavoritesStore();
+    expect(favoritesStore.getFavoritesByType("prayers").map((f) => f.id)).toEqual(["101", "102"]);
+    expect(favoritesStore.getFavoritesByType("bible").map((f) => f.id)).toEqual(["2000"]);
+  });
+
+  it("переносит прогресс чтения: обычный 1-в-1 и compose по последней прочитанной главе", async () => {
+    seedPrayersTree();
+
+    const olderDate = "2026-01-10T10:00:00.000Z";
+    const newerDate = "2026-02-15T12:00:00.000Z";
+
+    await applyLegacySnapshot({
+      status: "ok",
+      readHistory: [
+        { id: "101", scroll: 0.42, date: olderDate },
+        // Глава 1 (idx 0) читалась раньше
+        { id: "2001", scroll: 1, date: olderDate },
+        // Глава 3 (idx 2 из 4) читалась позже на 50% -> (2 + 0.5) / 4 = 0.625
+        { id: "2003", scroll: 0.5, date: newerDate },
+      ],
+    });
+
+    const historyStore = useReadingHistoryStore();
+    const regular = historyStore.getItem("101");
+    expect(regular?.progress).toBeCloseTo(0.42, 4);
+    expect(regular?.type).toBe("prayers");
+    expect(regular?.lastReadAt.toISOString()).toBe(olderDate);
+
+    const composed = historyStore.getItem("2000");
+    expect(composed?.progress).toBeCloseTo(0.625, 4);
+    expect(composed?.type).toBe("books");
+    expect(composed?.lastReadAt.toISOString()).toBe(newerDate);
+  });
+
+  it("при status = retry не ставит флаг завершения, а при status = empty завершает миграцию", async () => {
+    rpcMocks.ensureNativeBridge.mockResolvedValue(true);
+    rpcMocks.nativeCall.mockResolvedValueOnce({ status: "retry" });
+
+    await runLegacyMigrationIfNeeded();
+    expect(localStorage.getItem(LEGACY_MIGRATION_DONE_KEY)).toBeNull();
+
+    rpcMocks.nativeCall.mockResolvedValueOnce({ status: "empty" });
+    await runLegacyMigrationIfNeeded();
+    expect(localStorage.getItem(LEGACY_MIGRATION_DONE_KEY)).toBe("done");
+
+    // Повторный запуск уже не дёргает нативный мост
+    await runLegacyMigrationIfNeeded();
+    expect(rpcMocks.nativeCall).toHaveBeenCalledTimes(2);
+  });
+
+  it("откладывает завершение, если есть избранное, но дерево молитв ещё пустое", async () => {
+    const completed = await applyLegacySnapshot({
+      status: "ok",
+      settings: JSON.stringify({ slFontSize: 22 }),
+      favorites: JSON.stringify([{ id: "101", type: "prayer-e" }]),
+    });
+
+    expect(completed).toBe(false);
+    // При этом настройки всё равно уже применились
+    expect(localStorage.getItem(SETTINGS_KEYS.FONT_SIZE)).toBe("22");
+  });
+});

@@ -15,7 +15,15 @@ export type NativeErrorCode =
   | "NOT_SUPPORTED"
   | "INTERNAL";
 
-export type BridgeCapability = "db" | "download" | "autoUpdate" | "images" | "seed" | "pay" | "calendar";
+export type BridgeCapability =
+  | "db"
+  | "download"
+  | "autoUpdate"
+  | "images"
+  | "seed"
+  | "pay"
+  | "calendar"
+  | "legacyMigration";
 
 /** SU — воскресенье, MO — понедельник, … SA — суббота. */
 export type CalendarWeekday = "SU" | "MO" | "TU" | "WE" | "TH" | "FR" | "SA";
@@ -172,6 +180,31 @@ export interface PayResult {
   paymentMethodType?: string;
 }
 
+export type LegacyStorageReadStatus = "ok" | "empty" | "retry";
+
+/** Запись из IndexedDB `phonegap` → `read_history` старого приложения */
+export interface LegacyReadHistoryItem {
+  id: string | number;
+  scroll?: number;
+  progress?: string | number;
+  date?: string | number;
+  parent_id?: string | number;
+  book_id?: string | number;
+}
+
+/** Снимок пользовательских данных старого приложения (origin https://valaam.ru) */
+export interface LegacyStorageSnapshot {
+  status: LegacyStorageReadStatus;
+  /** Сырая JSON-строка из localStorage['ru.valaam.prayers_settings'] */
+  settings?: string | null;
+  /** Сырая JSON-строка из localStorage['ru.valaam.prayers_favorites'] */
+  favorites?: string | null;
+  /** Сырая JSON-строка из localStorage['ru.valaam.prayers_rite-email'] */
+  riteEmail?: string | null;
+  /** Записи из IndexedDB 'phonegap' → 'read_history' */
+  readHistory?: LegacyReadHistoryItem[];
+}
+
 type ModuleParams = { moduleId: DownloadModuleId };
 
 /** Карта методов: параметры и результат каждого вызова */
@@ -246,6 +279,11 @@ export interface RpcMethods {
   "calendar.deleteEvents": {
     params: { ids: string[] };
     result: { results: CalendarRpcItemResult[] };
+  };
+
+  "legacy.readStorage": {
+    params: Record<string, never>;
+    result: LegacyStorageSnapshot;
   };
 }
 

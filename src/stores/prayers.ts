@@ -534,6 +534,25 @@ export const usePrayersStore = defineStore("prayers", () => {
   );
 
   /**
+   * Возвращает true, если раздел сам помечен `book_root = true`
+   * или является подразделом такого раздела.
+   */
+  const isBookSection = (sectionId: number): boolean => {
+    const visited = new Set<number>();
+    let id: number | null = sectionId;
+
+    while (id != null && !visited.has(id)) {
+      visited.add(id);
+      const section = sectionsById.value.get(id);
+      if (!section) return false;
+      if (section.book_root) return true;
+      id = section.parent;
+    }
+
+    return false;
+  };
+
+  /**
    * Возвращает цепочку названий разделов от ближайшего предка с `book_root = true`
    * до непосредственного родителя элемента (не включая сам элемент).
    * Если элемент не входит в раздел с `book_root = true`, возвращает пустой массив.
@@ -667,6 +686,7 @@ export const usePrayersStore = defineStore("prayers", () => {
     getItemLanguages,
     getItemById,
     getBookPath,
+    isBookSection,
     isSection,
     isItemInSection,
     isValaamArticle,

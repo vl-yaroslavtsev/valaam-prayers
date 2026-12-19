@@ -12,6 +12,7 @@ import { useDownloadsStore } from './downloads';
 import { useRemindersStore } from './reminders';
 import { downloadManager } from '@/services/download/DownloadManager';
 import { startAutoUpdate } from '@/services/download/AutoUpdate';
+import { runLegacyMigrationIfNeeded } from '@/services/migration/legacyMigration';
 
 export const pinia = createPinia()
 
@@ -45,6 +46,8 @@ export async function initStores() {
   ]
 
   await Promise.all(stores.map(store => store.initStore()));
+
+  await runLegacyMigrationIfNeeded();
 
   void downloadManager.resumeInterrupted();
   if (settingsStore.isAutoUpdateOfflineDataEnabled) {
