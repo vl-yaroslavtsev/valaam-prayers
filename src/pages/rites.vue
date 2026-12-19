@@ -249,8 +249,10 @@ import RitePopup, { type RitePopupMode } from "@/components/rites/RitePopup.vue"
 import RitesCartItem from "@/components/rites/RitesCartItem.vue";
 import RitesHistoryTab, { type HistoryNavState } from "@/components/rites/RitesHistoryTab.vue";
 import { useTheme } from "@/composables/useTheme";
+import { HttpError } from "@/services/loadError";
 import {
   getSavedEmail,
+  loadRiteByHash,
   rememberConfirmedEmail,
   saveEmail,
   type ApiErrors,
@@ -433,7 +435,42 @@ function onPageShown(): void {
   if (activeTab.value === "history") {
     historyTabRef.value?.refresh();
   }
+  void openPendingCopy();
 }
+
+/** Ссылка `?COPY={HASH}`: форма подачи открывается с данными записки по хэшу */
+async function openPendingCopy(): Promise<void> {
+  const hash = store.takePendingCopy();
+  if (!hash) return;
+  try {
+    openPopup("copy", await loadRiteByHash(hash), "cart");
+  } catch (ex) {
+    console.error("Не удалось загрузить записку для копирования:", ex);
+    showError(
+      ex instanceof HttpError && ex.status === 404
+        ? "Записка по ссылке не найдена"
+        : "Не удалось загрузить записку для копирования. Попробуйте ещё раз",
+    );
+  }
+}
+
+watch(
+  () => store.pendingCopyHash,
+  (hash) => {
+    if (hash && isActive.value) void openPendingCopy();
+  },
+);
+
+// Ссылка пришла, пока страница уже открыта: вкладка не переключается, поэтому обновляем данные сами
+watch(
+  () => store.linkVersion,
+  () => {
+    if (!isActive.value) return;
+    if (!email.value.trim()) email.value = getSavedEmail();
+    void refreshCart();
+    if (activeTab.value === "history") historyTabRef.value?.refresh();
+  },
+);
 
 function onPageHidden(): void {
   isActive.value = false;

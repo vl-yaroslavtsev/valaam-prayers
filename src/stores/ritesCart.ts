@@ -46,6 +46,25 @@ export const useRitesCartStore = defineStore("ritesCart", () => {
     activeTab.value = tab;
   }
 
+  /** Хэш записки из ссылки `?COPY=`: страница записок откроет по нему форму подачи */
+  const pendingCopyHash = ref<string | null>(null);
+  /** Растёт при каждой ссылке на записки: открытая страница обновляет данные под новую почту */
+  const linkVersion = ref(0);
+
+  function requestCopy(hash: string): void {
+    pendingCopyHash.value = hash;
+  }
+
+  function takePendingCopy(): string | null {
+    const hash = pendingCopyHash.value;
+    pendingCopyHash.value = null;
+    return hash;
+  }
+
+  function notifyLink(): void {
+    linkVersion.value++;
+  }
+
   /** Убраны из списка, но на сервере ещё есть: до таймаута можно вернуть */
   const pendingDeleted = ref<CartItem[]>([]);
   /** Текст последней ошибки удаления на сервере (записки при этом возвращаются в список) */
@@ -460,6 +479,11 @@ export const useRitesCartStore = defineStore("ritesCart", () => {
   return {
     activeTab,
     setActiveTab,
+    pendingCopyHash,
+    linkVersion,
+    requestCopy,
+    takePendingCopy,
+    notifyLink,
     items,
     isLoaded,
     isLoading,

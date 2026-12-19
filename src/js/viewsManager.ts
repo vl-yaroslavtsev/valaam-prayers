@@ -13,6 +13,8 @@ import { device } from "./device";
 
 const CALENDAR_DAY_URL_REGEXP = /^\/days\/(\d{8})\/?$/;
 const RITES_HISTORY_URL_REGEXP = /^\/(?:rites\/)?my\/?(?:\?|$)/;
+const RITES_DETAIL_URL_REGEXP = /^\/rites\/my\/([^/?#]+)\/?(?:\?|$)/;
+const RITES_COPY_URL_REGEXP = /^\/rites\/?\?/;
 const RITES_PATH_REGEXP = /^\/rites(?:\/|$)/;
 const CALENDAR_PATH_REGEXP = /^\/(?:calendar|days|saints)(?:\/|$)/;
 const PRAYERS_PATH_REGEXP = /^\/prayers(?:\/|$)/;
@@ -26,6 +28,18 @@ export function parseCalendarDayUrl(url: string): string | null {
 /** Проверяет, ведёт ли диплинк на вкладку «Мои записки» (`/my`, `/rites/my/`) */
 export function isRitesHistoryUrl(url: string): boolean {
   return RITES_HISTORY_URL_REGEXP.test(url);
+}
+
+/** Хэш записки из диплинка на её страницу `/rites/my/{HASH}/`, иначе null */
+export function parseRitesDetailHash(url: string): string | null {
+  return RITES_DETAIL_URL_REGEXP.exec(url)?.[1] ?? null;
+}
+
+/** Хэш записки из диплинка копирования `/rites/?COPY={HASH}`, иначе null */
+export function parseRitesCopyHash(url: string): string | null {
+  if (!RITES_COPY_URL_REGEXP.test(url)) return null;
+  const hash = new URLSearchParams(url.slice(url.indexOf("?") + 1)).get("COPY")?.trim();
+  return hash || null;
 }
 
 const viewsNames = [
@@ -103,11 +117,19 @@ function parseHash(): void {
 
   // Письмо: #/rites/my?EMAIL=addr|hash (и старый #rites:/my?EMAIL=...). Сохраняем до открытия вкладки.
   const openRitesHistory = viewName === "rites" && Boolean(url && isRitesHistoryUrl(url));
+  // Страница записки поверх списка и копирование: `#/rites/my/{HASH}/`, `#/rites/?COPY={HASH}`
+  const ritesCopyHash = viewName === "rites" && url ? parseRitesCopyHash(url) : null;
+  const ritesDetailHash = viewName === "rites" && url ? parseRitesDetailHash(url) : null;
   if (viewName === "rites" && url) {
     rememberConfirmedEmailFromUrl(url);
-    if (openRitesHistory) {
-      useRitesCartStore().setActiveTab("history");
+    const ritesStore = useRitesCartStore();
+    if (openRitesHistory || ritesDetailHash) {
+      ritesStore.setActiveTab("history");
+    } else if (ritesCopyHash) {
+      ritesStore.setActiveTab("cart");
+      ritesStore.requestCopy(ritesCopyHash);
     }
+    ritesStore.notifyLink();
   }
 
   // Диплинк на день (#/days/YYYYMMDD): открываем его прямо на корневой странице календаря
@@ -128,10 +150,20 @@ function parseHash(): void {
     return;
   }
 
-  if (calendarDayCode || openRitesHistory) {
+  if (calendarDayCode || openRitesHistory || ritesCopyHash) {
     if (view.router.history.length > 1) {
       returnToRootWhenReady(view.router);
     }
+    return;
+  }
+
+  // Страница записки уже открыта: подменяем её новой, а не копим стопку из страниц
+  if (
+    ritesDetailHash &&
+    view.router.allowPageChange &&
+    RITES_DETAIL_URL_REGEXP.test(view.router.currentRoute?.path ?? "")
+  ) {
+    view.router.navigate(url, { reloadCurrent: true });
     return;
   }
 

@@ -496,6 +496,28 @@ export async function loadHistoryFilter({
   };
 }
 
+/**
+ * Записка по хэшу из ссылки в письме (GET /rites/hash/{hash}). Хэш неверный или записки нет: HttpError 404.
+ * canChange у чужой записки сервер сбрасывает, поэтому clientId и confirmedEmail уходят вместе с запросом.
+ */
+export async function loadRiteByHash(hash: string): Promise<Rite> {
+  const query = new URLSearchParams({
+    clientId: getClientId(),
+    confirmedEmail: getConfirmedEmail(),
+  });
+  const result = await request<Rite>(`/rites/hash/${encodeURIComponent(hash)}?${query}`);
+  if (!result.ok) {
+    throw new HttpError(
+      result.status,
+      collectErrors(result.errors)[0]?.description ?? `HTTP ${result.status}`,
+    );
+  }
+  if (!result.data || typeof result.data.id !== "number") {
+    throw new HttpError(200, "Некорректный ответ сервера");
+  }
+  return result.data;
+}
+
 /** keepalive нужен, когда страница уходит в фон: запрос не должен оборваться */
 export function deleteRite(id: number, { keepalive = false } = {}): Promise<ApiResult<unknown>> {
   const query = new URLSearchParams({

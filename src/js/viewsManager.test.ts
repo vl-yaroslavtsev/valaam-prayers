@@ -19,6 +19,8 @@ import {
   openViewUrl,
   parseCalendarDayUrl,
   parseHashTarget,
+  parseRitesCopyHash,
+  parseRitesDetailHash,
   returnToRootWhenReady,
 } from "./viewsManager";
 
@@ -91,6 +93,50 @@ describe("isRitesHistoryUrl", () => {
   it("не путает с другими маршрутами раздела записок", () => {
     expect(isRitesHistoryUrl("/rites/")).toBe(false);
     expect(isRitesHistoryUrl("/rites/test/")).toBe(false);
+  });
+});
+
+describe("ссылки на записки", () => {
+  const HASH = "12345-0123456789ABCDEF0123456789ABCDEF";
+
+  it("страница записки: хэш берётся из /rites/my/{HASH}/", () => {
+    expect(parseRitesDetailHash(`/rites/my/${HASH}/`)).toBe(HASH);
+    expect(parseRitesDetailHash(`/rites/my/${HASH}`)).toBe(HASH);
+    expect(parseRitesDetailHash(`/rites/my/${HASH}/?EMAIL=a@b.ru|abc`)).toBe(HASH);
+    expect(parseRitesDetailHash("/rites/my/9876.ABCDEF/")).toBe("9876.ABCDEF");
+  });
+
+  it("страница записки: список, корзина и копирование не принимаются за неё", () => {
+    expect(parseRitesDetailHash("/rites/my/")).toBeNull();
+    expect(parseRitesDetailHash("/rites/my/?EMAIL=a@b.ru|abc")).toBeNull();
+    expect(parseRitesDetailHash("/rites/")).toBeNull();
+    expect(parseRitesDetailHash(`/rites/?COPY=${HASH}`)).toBeNull();
+  });
+
+  it("копирование: хэш берётся из /rites/?COPY={HASH}", () => {
+    expect(parseRitesCopyHash(`/rites/?COPY=${HASH}`)).toBe(HASH);
+    expect(parseRitesCopyHash(`/rites?COPY=${HASH}`)).toBe(HASH);
+  });
+
+  it("копирование: без хэша и на других путях его нет", () => {
+    expect(parseRitesCopyHash("/rites/")).toBeNull();
+    expect(parseRitesCopyHash("/rites/?COPY=")).toBeNull();
+    expect(parseRitesCopyHash(`/rites/my/?COPY=${HASH}`)).toBeNull();
+  });
+
+  it("hash-диплинки ведут во view записок", () => {
+    expect(parseHashTarget(`#/rites/my/${HASH}/`)).toEqual({
+      viewName: "rites",
+      url: `/rites/my/${HASH}/`,
+    });
+    expect(parseHashTarget(`#/rites/?COPY=${HASH}`)).toEqual({
+      viewName: "rites",
+      url: `/rites/?COPY=${HASH}`,
+    });
+    expect(parseHashTarget("#/rites/my/?EMAIL=user@valaam.ru|abc")).toEqual({
+      viewName: "rites",
+      url: "/rites/my/?EMAIL=user@valaam.ru|abc",
+    });
   });
 });
 

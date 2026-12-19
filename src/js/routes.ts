@@ -12,6 +12,7 @@ import DayPage from "../pages/day.vue";
 import SaintPage from "../pages/saint.vue";
 import SearchPage from "../pages/search.vue";
 import RitesPage from "../pages/rites.vue";
+import RiteDetailPage from "../pages/riteDetail.vue";
 import SettingsPage from "../pages/settings.vue";
 import SettingsOfflinePage from "../pages/settingsOffline.vue";
 import SettingsReadingPage from "../pages/settingsReading.vue";
@@ -116,6 +117,14 @@ const routes: Router.RouteParameters[] = [
     // Ссылка из письма: #rites:/my?EMAIL=addr|hash
     path: "/rites/my/",
     component: RitesPage,
+    options: {
+      transition: "fade-slide",
+    },
+  },
+  {
+    // Ссылка из письма: #/rites/my/{HASH}/ открывает одну поданную записку
+    path: "/rites/my/:hash/",
+    component: RiteDetailPage,
     options: {
       transition: "fade-slide",
     },

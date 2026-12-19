@@ -5,6 +5,7 @@ import {
   loadHistoryFilter,
   loadHistoryPages,
   loadHistoryRites,
+  loadRiteByHash,
   loadTypeRestrictions,
   rememberConfirmedEmailFromUrl,
   resetRitesStatusesCacheForTests,
@@ -151,6 +152,45 @@ describe("loadHistoryFilter", () => {
     expect(query.get("type")).toBe("7160");
     expect(query.get("status[0]")).toBe("18");
     expect(query.get("status[1]")).toBeNull();
+  });
+});
+
+describe("loadRiteByHash", () => {
+  const HASH = "12345-0123456789ABCDEF0123456789ABCDEF";
+
+  it("запрашивает /rites/hash/{hash} с clientId и подтверждённой почтой", async () => {
+    rememberConfirmedEmailFromUrl("/my?EMAIL=user@valaam.ru%7Cabc");
+    fetchMock.mockImplementationOnce(() => jsonResponse({ id: 12345, number: "АА123", names: [] }));
+
+    const rite = await loadRiteByHash(HASH);
+
+    expect(rite.number).toBe("АА123");
+    const url = new URL(String(fetchMock.mock.calls[0][0]));
+    expect(url.pathname.endsWith(`/rites/hash/${HASH}`)).toBe(true);
+    expect(url.searchParams.get("clientId")).toBeTruthy();
+    expect(url.searchParams.get("confirmedEmail")).toBe("user@valaam.ru|abc");
+  });
+
+  it("неверный хэш: HttpError 404 с текстом сервера", async () => {
+    fetchMock.mockImplementationOnce(() =>
+      Promise.resolve({
+        ok: false,
+        status: 404,
+        json: () => Promise.resolve({ fullErrors: [{ code: "notFound", description: "Записка не найдена" }] }),
+      }),
+    );
+
+    const error = await loadRiteByHash("bad").catch((ex: unknown) => ex);
+
+    expect(error).toBeInstanceOf(HttpError);
+    expect((error as HttpError).status).toBe(404);
+    expect((error as HttpError).message).toBe("Записка не найдена");
+  });
+
+  it("ответ без записки считается ошибкой", async () => {
+    fetchMock.mockImplementationOnce(() => jsonResponse({}));
+
+    await expect(loadRiteByHash(HASH)).rejects.toThrow("Некорректный ответ сервера");
   });
 });
 
