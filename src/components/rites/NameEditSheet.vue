@@ -13,26 +13,6 @@
   >
     <div class="swipe-handler"></div>
     <f7-toolbar class="rite-name-sheet__toolbar" :outline="false">
-      <div class="rite-name-sheet__nav">
-        <button
-          type="button"
-          class="rite-name-sheet__nav-button ripple-inset"
-          aria-label="Предыдущее имя"
-          :disabled="activeIndex === 0"
-          @click="step(-1)"
-        >
-          <SvgIcon class="is-prev" icon="arrow-circle" :size="32" color="black-primary" />
-        </button>
-        <button
-          type="button"
-          class="rite-name-sheet__nav-button ripple-inset"
-          aria-label="Следующее имя"
-          :disabled="activeIndex >= MAX_NAMES - 1"
-          @click="step(1)"
-        >
-          <SvgIcon icon="arrow-circle" :size="32" color="black-primary" />
-        </button>
-      </div>
       <span class="rite-name-sheet__counter">Имя {{ activeIndex + 1 }} из {{ MAX_NAMES }}</span>
       <f7-button fill round small type="button" class="rite-name-sheet__done" @click="close">Готово</f7-button>
     </f7-toolbar>
@@ -96,6 +76,33 @@
         </f7-block>
       </div>
     </div>
+
+    <div class="rite-name-sheet__footer">
+      <f7-button
+        tonal
+        round
+        type="button"
+        class="rite-name-sheet__nav-button rite-name-sheet__nav-button--prev"
+        :aria-label="prevAriaLabel"
+        :disabled="activeIndex === 0"
+        @click="step(-1)"
+      >
+        <SvgIcon class="rite-name-sheet__nav-icon" icon="chevron-left" :size="18" color="primary-accent-30" />
+        <span class="rite-name-sheet__nav-label">{{ prevLabel }}</span>
+      </f7-button>
+      <f7-button
+        tonal
+        round
+        type="button"
+        class="rite-name-sheet__nav-button rite-name-sheet__nav-button--next"
+        :aria-label="nextAriaLabel"
+        :disabled="activeIndex >= MAX_NAMES - 1"
+        @click="step(1)"
+      >
+        <span class="rite-name-sheet__nav-label">{{ nextLabel }}</span>
+        <SvgIcon class="rite-name-sheet__nav-icon" icon="chevron-right" :size="18" color="primary-accent-30" />
+      </f7-button>
+    </div>
   </f7-sheet>
 </template>
 
@@ -157,6 +164,17 @@ let explanationBaseline: string | null = null;
 let openingHints = false;
 
 const row = computed(() => rows[activeIndex.value] ?? { name: "", explanation: "" });
+
+function neighborName(index: number): string {
+  return rows[index]?.name.trim() ?? "";
+}
+
+const prevName = computed(() => (activeIndex.value > 0 ? neighborName(activeIndex.value - 1) : ""));
+const nextName = computed(() => (activeIndex.value < MAX_NAMES - 1 ? neighborName(activeIndex.value + 1) : ""));
+const prevLabel = computed(() => prevName.value || "Предыдущее имя");
+const nextLabel = computed(() => nextName.value || "Следующее имя");
+const prevAriaLabel = computed(() => (prevName.value ? `Предыдущее имя: ${prevName.value}` : "Предыдущее имя"));
+const nextAriaLabel = computed(() => (nextName.value ? `Следующее имя: ${nextName.value}` : "Следующее имя"));
 
 function inputOf(block: HTMLElement | null): HTMLInputElement | null {
   return block?.querySelector("input") ?? null;
@@ -319,8 +337,11 @@ function revealExplanation(): void {
       const input = inputOf(explanationBlock.value);
       if (!body || !input) return;
       const inputBottom = input.getBoundingClientRect().bottom;
-      const screenBottom = window.visualViewport?.height ?? window.innerHeight;
-      const room = screenBottom - inputBottom;
+      const visibleBottom = Math.min(
+        body.getBoundingClientRect().bottom,
+        window.visualViewport?.height ?? window.innerHeight,
+      );
+      const room = visibleBottom - inputBottom;
       if (room < 48) body.scrollTop += 48 - room;
     });
   });
@@ -495,41 +516,9 @@ html:has(.rite-name-sheet.modal-in) .rite-popup .rite-scroll {
     flex: none;
 
     .toolbar-inner {
-      display: grid;
-      grid-template-columns: 1fr auto 1fr;
-      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
       padding-top: 24px;
-    }
-  }
-
-  &__nav {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    justify-self: start;
-  }
-
-  &__nav-button {
-    position: relative;
-    isolation: isolate;
-    display: flex;
-    flex: none;
-    width: 32px;
-    height: 32px;
-    padding: 0;
-    border: 0;
-    border-radius: 50%;
-    overflow: hidden;
-    background: none;
-    cursor: pointer;
-
-    .is-prev {
-      transform: rotate(180deg);
-    }
-
-    &:disabled {
-      opacity: 0.35;
-      pointer-events: none;
     }
   }
 
@@ -537,15 +526,12 @@ html:has(.rite-name-sheet.modal-in) .rite-popup .rite-scroll {
     font-size: 16px;
     line-height: 20px;
     font-weight: 700;
-    text-align: center;
     color: var(--f7-toolbar-link-color);
   }
 
   &__done.button {
-    justify-self: end;
     width: auto;
     margin: 0;
-    // --f7-button-font-weight: 700;
   }
 
   // Не page-content: с этим классом Autocomplete ставит список в конец страницы и двигает его координатами
@@ -555,7 +541,59 @@ html:has(.rite-name-sheet.modal-in) .rite-popup .rite-scroll {
     height: auto;
     min-height: 0;
     overflow-y: auto;
-    padding: 8px 0 calc(12px + var(--f7-safe-area-bottom));
+    padding: 8px 0 12px;
+  }
+
+  &__footer {
+    flex: none;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 8px;
+    padding: 8px 16px calc(10px + var(--f7-safe-area-bottom));
+    background: var(--f7-sheet-bg-color);
+    border-top: 1px solid var(--content-color-black-10);
+  }
+
+  &__nav-button {
+    &.button {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      width: 100%;
+      min-width: 0;
+      height: 40px;
+      margin: 0;
+      padding: 0 12px;
+      font-size: 15px;
+      text-transform: none;
+    }
+
+    &--prev.button {
+      justify-content: flex-start;
+      padding-left: 8px;
+    }
+
+    &--next.button {
+      justify-content: flex-end;
+      padding-right: 8px;
+    }
+
+    &.button:disabled,
+    &.button.disabled {
+      opacity: 0.35;
+      pointer-events: none;
+    }
+  }
+
+  &__nav-icon {
+    flex: none;
+  }
+
+  &__nav-label {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
 
   .list {
