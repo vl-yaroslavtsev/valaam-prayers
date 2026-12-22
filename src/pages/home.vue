@@ -85,6 +85,7 @@ import { useFavoritesStore } from "@/stores/favorites";
 import { usePrayersStore, type PrayerElement, type PrayerSection } from "@/stores/prayers";
 import { useSaintsStore } from "@/stores/saints";
 import { useReadingHistoryStore } from "@/stores/readingHistory";
+import { useSettingsStore } from "@/stores/settings";
 import { useErrorToast } from "@/composables/useErrorToast";
 import {
   useHomeTutorial,
@@ -114,6 +115,7 @@ const favoritesStore = useFavoritesStore();
 const prayersStore = usePrayersStore();
 const saintsStore = useSaintsStore();
 const historyStore = useReadingHistoryStore();
+const settingsStore = useSettingsStore();
 
 /** Только фильтры, для которых есть избранное; при одной категории чипсы не показываются. */
 const chips = computed(() => getAvailableFavoriteChips(favoritesStore.favorites));
@@ -314,6 +316,7 @@ const tryStartHomeTutorial = async (kind: HomeTutorialKind = "favorites") => {
     tutorialItemId.value != null ||
     !isHomeVisible.value ||
     isLoading.value ||
+    settingsStore.shouldShowLegacyUpdateNotice ||
     currentFavorites.value.length === 0
   ) {
     return;
@@ -341,9 +344,10 @@ const tryStartHomeTutorial = async (kind: HomeTutorialKind = "favorites") => {
   }
 
   const stillWanted =
-    kind === "favorites"
+    !settingsStore.shouldShowLegacyUpdateNotice &&
+    (kind === "favorites"
       ? shouldShowFavoritesTutorial.value && !sortableEnabled.value
-      : shouldShowSortTutorial.value && sortableEnabled.value;
+      : shouldShowSortTutorial.value && sortableEnabled.value);
 
   if (
     !stillWanted ||
@@ -526,6 +530,7 @@ const toggleSortable = () => {
 watch(
   [
     shouldShowFavoritesTutorial,
+    () => settingsStore.shouldShowLegacyUpdateNotice,
     isHomeVisible,
     isLoading,
     currentFavorites,

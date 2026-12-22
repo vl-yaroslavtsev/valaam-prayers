@@ -202,4 +202,54 @@ describe("legacyMigration", () => {
     // При этом настройки всё равно уже применились
     expect(localStorage.getItem(SETTINGS_KEYS.FONT_SIZE)).toBe("22");
   });
+
+  it("не показывает экран обновления при чистой установке (status = empty, hasLegacyApp = false)", async () => {
+    const settingsStore = useSettingsStore();
+
+    await applyLegacySnapshot({ status: "empty", hasLegacyApp: false });
+    expect(settingsStore.legacyUpdateNotice).toBe("none");
+    expect(settingsStore.shouldShowLegacyUpdateNotice).toBe(false);
+  });
+
+  it("планирует показ экрана обновления при наличии следов старого приложения даже без избранного и настроек (только 3D-тур)", async () => {
+    const settingsStore = useSettingsStore();
+
+    const completed = await applyLegacySnapshot({
+      status: "ok",
+      hasLegacyApp: true,
+      settings: null,
+      favorites: null,
+      riteEmail: null,
+      readHistory: [],
+    });
+
+    expect(completed).toBe(true);
+    expect(settingsStore.legacyUpdateNotice).toBe("pending");
+    expect(settingsStore.shouldShowLegacyUpdateNotice).toBe(true);
+  });
+
+  it("показывает экран обновления сразу при офлайн-запуске (status = retry, hasLegacyApp = true) и не открывает повторно после закрытия", async () => {
+    const settingsStore = useSettingsStore();
+
+    const firstAttempt = await applyLegacySnapshot({
+      status: "retry",
+      hasLegacyApp: true,
+    });
+    expect(firstAttempt).toBe(false);
+    expect(settingsStore.shouldShowLegacyUpdateNotice).toBe(true);
+
+    // Пользователь закрыл шторку до завершения сетевой части миграции
+    settingsStore.markLegacyUpdateNoticeSeen();
+    expect(settingsStore.shouldShowLegacyUpdateNotice).toBe(false);
+
+    // На следующем запуске онлайн миграция дочитывает данные, но шторку повторно не открывает
+    const secondAttempt = await applyLegacySnapshot({
+      status: "ok",
+      hasLegacyApp: true,
+      settings: JSON.stringify({ slFontSize: 21 }),
+    });
+    expect(secondAttempt).toBe(true);
+    expect(settingsStore.legacyUpdateNotice).toBe("seen");
+    expect(settingsStore.shouldShowLegacyUpdateNotice).toBe(false);
+  });
 });

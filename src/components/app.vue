@@ -62,6 +62,7 @@
     <!-- Без класса sheet-backdrop: иначе Framework7 подставит эту прозрачную подложку другим окнам -->
     <div class="text-settings-sheet-backdrop"></div>
     <SharePopover ref="sharePopover" />
+    <LegacyUpdateSheet :ready="isAppVisible" />
   </f7-app>
 </template>
 
@@ -75,6 +76,7 @@ import { initStorageError } from "@/services/storage";
 import { device } from "@/js/device";
 import { useTheme } from "@/composables/useTheme";
 import { useTextSettings } from "@/composables/useTextSettings";
+import LegacyUpdateSheet from "./LegacyUpdateSheet.vue";
 import SharePopover from "./SharePopover.vue";
 import BottomTabBar from "./layout/BottomTabBar.vue";
 import LeftPanel from "./layout/LeftPanel.vue";
@@ -88,6 +90,7 @@ const { registerComponent } = useComponentsStore();
 
 const sharePopover = ref<InstanceType<typeof SharePopover> | null>(null);
 const bottomTabBar = ref<InstanceType<typeof BottomTabBar> | null>(null);
+const isAppVisible = ref(false);
 
 const needRefresh = ref(false);
 // В нативке статика лежит в приложении и обновляется вместе с ним: Service Worker не регистрируем
@@ -146,6 +149,7 @@ onMounted(() => {
     viewsManager();
     await waitForFontsLoaded();
     device.setWebViewVisible(true);
+    isAppVisible.value = true;
   });
 });
 </script>

@@ -450,10 +450,30 @@ export async function migrateLegacyReadHistory(
 }
 
 /**
+ * Определяет, было ли на устройстве установлено старое приложение:
+ * сначала по явному флагу нативки `hasLegacyApp`, а для старых сборок моста —
+ * по наличию любых непустых пользовательских данных в снимке.
+ */
+export function isLegacyAppDetected(snapshot: LegacyStorageSnapshot): boolean {
+  if (snapshot.hasLegacyApp === true) return true;
+  if (snapshot.hasLegacyApp === false) return false;
+  return Boolean(
+    snapshot.settings ||
+      (snapshot.favorites && snapshot.favorites !== "[]") ||
+      snapshot.riteEmail ||
+      (snapshot.readHistory && snapshot.readHistory.length > 0)
+  );
+}
+
+/**
  * Применяет снимок старых данных к текущим store.
  * Возвращает true, если миграцию можно считать завершённой.
  */
 export async function applyLegacySnapshot(snapshot: LegacyStorageSnapshot): Promise<boolean> {
+  if (isLegacyAppDetected(snapshot)) {
+    useSettingsStore().requestLegacyUpdateNotice();
+  }
+
   if (snapshot.status === "empty") return true;
   if (snapshot.status !== "ok") return false;
 

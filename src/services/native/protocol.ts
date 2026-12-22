@@ -195,6 +195,8 @@ export interface LegacyReadHistoryItem {
 /** Снимок пользовательских данных старого приложения (origin https://valaam.ru) */
 export interface LegacyStorageSnapshot {
   status: LegacyStorageReadStatus;
+  /** Найдены ли на устройстве следы установленного старого приложения (даже без сохранённых молитв или офлайн) */
+  hasLegacyApp?: boolean;
   /** Сырая JSON-строка из localStorage['ru.valaam.prayers_settings'] */
   settings?: string | null;
   /** Сырая JSON-строка из localStorage['ru.valaam.prayers_favorites'] */

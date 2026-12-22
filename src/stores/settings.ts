@@ -42,12 +42,15 @@ const SETTINGS_KEYS = {
   HAS_SEEN_BOOKMARK_NAV_HINT: `${SETTINGS_PREFIX}has-seen-bookmark-nav-hint`,
   HAS_SEEN_HOME_FAVORITES_TUTORIAL: `${SETTINGS_PREFIX}has-seen-home-favorites-tutorial`,
   HAS_SEEN_HOME_SORT_TUTORIAL: `${SETTINGS_PREFIX}has-seen-home-sort-tutorial`,
+  LEGACY_UPDATE_NOTICE: `${SETTINGS_PREFIX}legacy-update-notice`,
   CALENDAR_VIEW: `${SETTINGS_PREFIX}calendar-view`,
 } as const;
 
 type ReadingSystemBars = "normal" | "hide-status-bar" | "fullscreen";
 
 type CalendarView = "month" | "week" | "day";
+
+type LegacyUpdateNoticeState = "none" | "pending" | "seen";
 
 // Интерфейс настроек приложения
 interface AppSettings {
@@ -123,6 +126,9 @@ interface AppSettings {
   hasSeenHomeFavoritesTutorial: boolean;
   hasSeenHomeSortTutorial: boolean;
 
+  // Уведомление об обновлении со старого приложения («Валаам» с 3D-туром)
+  legacyUpdateNotice: LegacyUpdateNoticeState;
+
   // Вид календаря: запоминается между открытиями вкладки
   calendarView: CalendarView;
 }
@@ -162,6 +168,7 @@ const DEFAULT_SETTINGS: AppSettings = {
   hasSeenBookmarkNavHint: false,
   hasSeenHomeFavoritesTutorial: false,
   hasSeenHomeSortTutorial: false,
+  legacyUpdateNotice: "none",
   calendarView: "month",
 };
 
@@ -241,6 +248,7 @@ export const useSettingsStore = defineStore("settings", () => {
       hasSeenBookmarkNavHint: SETTINGS_KEYS.HAS_SEEN_BOOKMARK_NAV_HINT,
       hasSeenHomeFavoritesTutorial: SETTINGS_KEYS.HAS_SEEN_HOME_FAVORITES_TUTORIAL,
       hasSeenHomeSortTutorial: SETTINGS_KEYS.HAS_SEEN_HOME_SORT_TUTORIAL,
+      legacyUpdateNotice: SETTINGS_KEYS.LEGACY_UPDATE_NOTICE,
       calendarView: SETTINGS_KEYS.CALENDAR_VIEW,
     };
     return keyMap[key];
@@ -311,6 +319,10 @@ export const useSettingsStore = defineStore("settings", () => {
   );
   const hasSeenHomeSortTutorial = computed(
     () => settings.value.hasSeenHomeSortTutorial
+  );
+  const legacyUpdateNotice = computed(() => settings.value.legacyUpdateNotice);
+  const shouldShowLegacyUpdateNotice = computed(
+    () => settings.value.legacyUpdateNotice === "pending"
   );
   const calendarView = computed(() => settings.value.calendarView);
 
@@ -404,6 +416,8 @@ export const useSettingsStore = defineStore("settings", () => {
     hasSeenBookmarkNavHint,
     hasSeenHomeFavoritesTutorial,
     hasSeenHomeSortTutorial,
+    legacyUpdateNotice,
+    shouldShowLegacyUpdateNotice,
     calendarView,
 
     // Универсальный метод
@@ -480,6 +494,12 @@ export const useSettingsStore = defineStore("settings", () => {
       setSetting("hasSeenHomeFavoritesTutorial", seen),
     setHasSeenHomeSortTutorial: (seen: boolean) =>
       setSetting("hasSeenHomeSortTutorial", seen),
+    requestLegacyUpdateNotice: () => {
+      if (settings.value.legacyUpdateNotice === "none") {
+        setSetting("legacyUpdateNotice", "pending");
+      }
+    },
+    markLegacyUpdateNoticeSeen: () => setSetting("legacyUpdateNotice", "seen"),
     setCalendarView: (view: CalendarView) => setSetting("calendarView", view),
 
     // Утилиты
@@ -489,5 +509,5 @@ export const useSettingsStore = defineStore("settings", () => {
 });
 
 // Экспорт типов для использования в других файлах
-export type { AppSettings, ReadingSystemBars, CalendarView };
+export type { AppSettings, ReadingSystemBars, CalendarView, LegacyUpdateNoticeState };
 export { SETTINGS_KEYS };
