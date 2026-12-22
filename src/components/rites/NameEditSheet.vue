@@ -95,12 +95,18 @@
         round
         type="button"
         class="rite-name-sheet__nav-button rite-name-sheet__nav-button--next"
+        :class="{ 'rite-name-sheet__nav-button--done': isLast }"
         :aria-label="nextAriaLabel"
-        :disabled="activeIndex >= MAX_NAMES - 1"
-        @click="step(1)"
+        @click="onNextClick"
       >
         <span class="rite-name-sheet__nav-label">{{ nextLabel }}</span>
-        <SvgIcon class="rite-name-sheet__nav-icon" icon="chevron-right" :size="18" color="primary-accent-30" />
+        <SvgIcon
+          v-if="!isLast"
+          class="rite-name-sheet__nav-icon"
+          icon="chevron-right"
+          :size="18"
+          color="primary-accent-30"
+        />
       </f7-button>
     </div>
   </f7-sheet>
@@ -169,12 +175,15 @@ function neighborName(index: number): string {
   return rows[index]?.name.trim() ?? "";
 }
 
+const isLast = computed(() => activeIndex.value >= MAX_NAMES - 1);
 const prevName = computed(() => (activeIndex.value > 0 ? neighborName(activeIndex.value - 1) : ""));
-const nextName = computed(() => (activeIndex.value < MAX_NAMES - 1 ? neighborName(activeIndex.value + 1) : ""));
+const nextName = computed(() => (!isLast.value ? neighborName(activeIndex.value + 1) : ""));
 const prevLabel = computed(() => prevName.value || "Предыдущее имя");
-const nextLabel = computed(() => nextName.value || "Следующее имя");
+const nextLabel = computed(() => (isLast.value ? "Готово" : nextName.value || "Следующее имя"));
 const prevAriaLabel = computed(() => (prevName.value ? `Предыдущее имя: ${prevName.value}` : "Предыдущее имя"));
-const nextAriaLabel = computed(() => (nextName.value ? `Следующее имя: ${nextName.value}` : "Следующее имя"));
+const nextAriaLabel = computed(() =>
+  isLast.value ? "Готово" : nextName.value ? `Следующее имя: ${nextName.value}` : "Следующее имя",
+);
 
 function inputOf(block: HTMLElement | null): HTMLInputElement | null {
   return block?.querySelector("input") ?? null;
@@ -342,7 +351,7 @@ function revealExplanation(): void {
         window.visualViewport?.height ?? window.innerHeight,
       );
       const room = visibleBottom - inputBottom;
-      if (room < 48) body.scrollTop += 48 - room;
+      if (room < 112) body.scrollTop += 112 - room;
     });
   });
 }
@@ -412,6 +421,14 @@ function step(delta: number): void {
   if (next < 0 || next >= MAX_NAMES) return;
   leaveRow();
   activeIndex.value = next;
+}
+
+function onNextClick(): void {
+  if (isLast.value) {
+    close();
+    return;
+  }
+  step(1);
 }
 
 function close(): void {
@@ -490,7 +507,7 @@ html:has(.rite-name-sheet.modal-in) .rite-popup .rite-scroll {
   &.sheet-modal {
     // Высота не зависит от текста ошибки и списка подсказок
     bottom: var(--rite-keyboard-inset, 0px);
-    --f7-sheet-height: min(410px, calc(100% - var(--rite-keyboard-inset, 0px) - var(--f7-safe-area-top)));
+    --f7-sheet-height: min(480px, calc(100% - var(--rite-keyboard-inset, 0px) - var(--f7-safe-area-top)));
   }
 
   &.sheet-modal.modal-in {
@@ -576,6 +593,11 @@ html:has(.rite-name-sheet.modal-in) .rite-popup .rite-scroll {
     &--next.button {
       justify-content: flex-end;
       padding-right: 8px;
+    }
+
+    &--done.button {
+      justify-content: center;
+      padding: 0 12px;
     }
 
     &.button:disabled,
