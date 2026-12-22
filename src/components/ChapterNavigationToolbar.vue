@@ -88,7 +88,8 @@ defineExpose({
 
 <style scoped lang="less">
 .chapter-navigation-toolbar {
-  --f7-toolbar-height: calc(40px + var(--f7-safe-area-bottom));
+  // .toolbar-bottom в Framework7 сам прибавляет var(--f7-safe-area-bottom) к --f7-toolbar-height
+  --f7-toolbar-height: 40px;
   --f7-link-touch-ripple-color: rgba(255, 255, 255, 0.15);
   --chapter-counter-color: var(--reading-bar-subtitle-color);
 
