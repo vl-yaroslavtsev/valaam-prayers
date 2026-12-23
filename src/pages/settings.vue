@@ -6,7 +6,11 @@
       <f7-list-item
         title="Тема"
         smart-select
-        :smart-select-params="themeSmartSelectParams"
+        :smart-select-params="{
+          openIn: 'popover',
+          closeOnSelect: true,
+          cssClass: 'simple-select',
+        }"
       >
         <template #default>
           <select name="appTheme" v-model="selectedTheme">
@@ -67,17 +71,6 @@ import { testBrowser } from "@/js/device/browser-test";
 type AppTheme = "light" | "dark" | "auto";
 
 const { currentTheme, setTheme, isDarkMode } = useTheme();
-
-const themeSmartSelectParams = {
-  openIn: (typeof window !== "undefined" && window.innerWidth >= 768
-    ? "popover"
-    : "sheet") as "popover" | "sheet",
-  closeOnSelect: true,
-  cssClass: "simple-select",
-  sheetBackdrop: true,
-  sheetSwipeToClose: true,
-  sheetCloseLinkText: "",
-};
 
 const selectedTheme = computed({
   get: () => currentTheme.value,
