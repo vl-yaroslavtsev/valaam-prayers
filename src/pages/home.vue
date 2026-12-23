@@ -584,6 +584,12 @@ const onSorted = (id: string, prevId: string | null) => {
   }
 }
 
+.now-reading-title,
+.favorites-title {
+  --f7-block-title-font-size: 26px;
+  --f7-block-title-line-height: 34px;
+}
+
 .now-reading-title {
   --f7-block-margin-vertical: 16px;
   --f7-block-title-margin-bottom: -4px;

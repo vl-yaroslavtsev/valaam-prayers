@@ -4,8 +4,8 @@
   --f7-list-chevron-icon-area: 34px;
   // --f7-swipeout-button-padding-horizontal: 16px;
 
-  --f7-list-item-title-font-size: var(--mobile-detail-regular-d1);
-  --f7-list-item-title-line-height: var(--mobile-detail-regular-d1-line-height);
+  --f7-list-item-title-font-size: 20px;
+  --f7-list-item-title-line-height: 26px;
 
   --f7-list-item-title-text-color: var(--content-color-black-secondary);
   --f7-list-item-padding-vertical: 10px;
@@ -13,9 +13,6 @@
   --delete-handler-width: var(--f7-sortable-handler-width);
 
   margin-top: 20px;
-
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
 
   li {
     margin-bottom: 6px;
@@ -41,10 +38,10 @@
   .item-title {
     display: -webkit-box;
     -webkit-box-orient: vertical;
-    -webkit-line-clamp: 2;
-    line-clamp: 2;
+    -webkit-line-clamp: 3;
+    line-clamp: 3;
     white-space: normal;
-    max-height: calc(var(--f7-list-item-title-line-height) * 2);
+    max-height: calc(var(--f7-list-item-title-line-height) * 3);
     overflow: hidden;
 
     transition-property: transform;
@@ -80,9 +77,9 @@
     .item-title-text {
       display: -webkit-box;
       -webkit-box-orient: vertical;
-      -webkit-line-clamp: 2;
-      line-clamp: 2;
-      max-height: calc(var(--f7-list-item-title-line-height) * 2);
+      -webkit-line-clamp: 3;
+      line-clamp: 3;
+      max-height: calc(var(--f7-list-item-title-line-height) * 3);
       overflow: hidden;
     }
   }

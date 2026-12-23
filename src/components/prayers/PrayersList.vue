@@ -152,20 +152,18 @@ const getRowHeight = (item: PrayerListItem) => {
     return 62;
   }
 
-  const longName = item.name.length > 26;
+  const len = item.name.length;
+  const lines = len > 50 ? 3 : len > 24 ? 2 : 1;
   const hasProgress = !!item.progress;
 
-  if (longName && hasProgress) {
-    return 96;
+  if (lines === 3) {
+    return hasProgress ? 136 : 106;
   }
-  if (hasProgress) {
-    return 76;
-  }
-  if (longName) {
-    return 66;
+  if (lines === 2) {
+    return hasProgress ? 110 : 80;
   }
 
-  return 62;
+  return hasProgress ? 84 : 62;
 };
 
 watch(

@@ -3,7 +3,7 @@
     <f7-page :page-content="false">
       <f7-page-content class="page-left-panel">
         <f7-list class="list-panel">
-          <f7-list-item title="ПОИСК" link="/search/" view="current" panel-close>
+          <f7-list-item title="Поиск" link="/search/" view="current" panel-close>
             <template #media>
               <SvgIcon icon="search" :color="iconColor" />
             </template>
@@ -13,32 +13,32 @@
               <SvgIcon icon="pray" :color="iconColor" />
             </template>
           </f7-list-item> -->
-          <f7-list-item title="ПОДАННЫЕ ЗАПИСКИ" link="#" panel-close @click="openMyRites">
+          <f7-list-item title="Поданные записки" link="#" panel-close @click="openMyRites">
             <template #media>
               <SvgIcon icon="notes" :color="iconColor" />
             </template>
           </f7-list-item>
-          <f7-list-item title="ПРАЗДНИКИ И ПОСТЫ" link="/calendar/holidays/" view="current" panel-close>
+          <f7-list-item title="Праздники и посты" link="/calendar/holidays/" view="current" panel-close>
             <template #media>
               <SvgIcon icon="holiday-great" :color="iconColor" />
             </template>
           </f7-list-item>
-          <f7-list-item title="НАПОМИНАНИЯ" link="/reminders/" view="current" panel-close>
+          <f7-list-item title="Напоминания" link="/reminders/" view="current" panel-close>
             <template #media>
               <SvgIcon icon="alarm" :color="iconColor" />
             </template>
           </f7-list-item>
-          <f7-list-item title="НАСТРОЙКИ" link="/settings/" view="current" panel-close>
+          <f7-list-item title="Настройки" link="/settings/" view="current" panel-close>
             <template #media>
               <SvgIcon icon="settings" :color="iconColor" />
             </template>
           </f7-list-item>
-          <f7-list-item title="О МОНАСТЫРЕ" link="/prayers/1736" view="current" panel-close>
+          <f7-list-item title="О монастыре" link="/prayers/1736" view="current" panel-close>
             <template #media>
               <SvgIcon icon="about" :color="iconColor" />
             </template>
           </f7-list-item>
-          <f7-list-item title="О ПРИЛОЖЕНИИ" link="/prayers/text/71195" view="current" panel-close>
+          <f7-list-item title="О приложении" link="/prayers/text/71195" view="current" panel-close>
             <template #media>
               <SvgIcon icon="info" :color="iconColor" />
             </template>
@@ -112,13 +112,10 @@ const { version } = useSettingsStore();
 }
 
 .list-panel {
-  --f7-list-font-size: 14px;
+  --f7-list-font-size: 18px;
 
   margin: 0;
   padding: var(--list-panel-padding-top) 0 0 0;
-
-  letter-spacing: 0.05em;
-  text-transform: uppercase;
 }
 
 .logo {
