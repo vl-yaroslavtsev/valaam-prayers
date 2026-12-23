@@ -27,7 +27,6 @@ const SETTINGS_KEYS = {
   USE_SYSTEM_BRIGHTNESS: `${SETTINGS_PREFIX}use-system-brightness`,
   EDGE_BRIGHTNESS_SWIPE: `${SETTINGS_PREFIX}edge-brightness-swipe`,
   KEEP_SCREEN_ON: `${SETTINGS_PREFIX}keep-screen-on`,
-  IS_STATUS_BAR_VISIBLE: `${SETTINGS_PREFIX}is-status-bar-visible`, // устаревший, только для миграции
   READING_SYSTEM_BARS: `${SETTINGS_PREFIX}reading-system-bars`,
   PAGE_MODE: `${SETTINGS_PREFIX}page-mode`,
   VOLUME_BUTTONS_SCROLL: `${SETTINGS_PREFIX}volume-buttons-scroll`,
@@ -192,15 +191,6 @@ export const useSettingsStore = defineStore("settings", () => {
         }
       }
     });
-
-    // Миграция: булев isStatusBarVisible → readingSystemBars.
-    // Раньше false (статус-бар скрыт) включал полный экран, true — показывал панели.
-    if (localStorage.getItem(SETTINGS_KEYS.READING_SYSTEM_BARS) === null) {
-      const legacy = localStorage.getItem(SETTINGS_KEYS.IS_STATUS_BAR_VISIBLE);
-      if (legacy !== null) {
-        settings.value.readingSystemBars = legacy === "true" ? "normal" : "fullscreen";
-      }
-    }
 
     // Миграция: если пользователь ранее выставлял ручную яркость (readingBrightness !== -1),
     // сохраняем ручной режим вместо системной яркости по умолчанию.

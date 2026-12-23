@@ -73,7 +73,6 @@ interface LegacySettingsRaw {
   textAlign?: unknown;
   noPadding?: unknown;
   textHyphens?: unknown;
-  hideStatusbar?: unknown;
 }
 
 interface LegacyFavoriteRaw {
@@ -197,11 +196,6 @@ export function migrateLegacySettings(rawSettingsJson: string | null | undefined
 
   if (typeof raw.noPadding === "boolean" && isSettingUnset(SETTINGS_KEYS.TEXT_PAGE_PADDING)) {
     settingsStore.setIsTextPagePadding(!raw.noPadding);
-    migrated++;
-  }
-
-  if (typeof raw.hideStatusbar === "boolean" && isSettingUnset(SETTINGS_KEYS.READING_SYSTEM_BARS)) {
-    settingsStore.setReadingSystemBars(raw.hideStatusbar ? "hide-status-bar" : "normal");
     migrated++;
   }
 

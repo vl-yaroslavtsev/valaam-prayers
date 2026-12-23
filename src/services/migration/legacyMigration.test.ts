@@ -113,7 +113,7 @@ describe("legacyMigration", () => {
     expect(settingsStore.isTextAlignJustified).toBe(false);
     expect(settingsStore.isTextPagePadding).toBe(false);
     expect(settingsStore.isTextWordsBreak).toBe(false);
-    expect(settingsStore.readingSystemBars).toBe("normal");
+    expect(settingsStore.readingSystemBars).toBe("hide-status-bar"); // не меняется при миграции
   });
 
   it("переносит тёмную тему в appTheme = dark и textTheme = dark", () => {
