@@ -97,8 +97,6 @@ export function parseHashTarget(
   return { viewName: candidate as ViewName, url };
 }
 
-let backButtonAttempts = 0;
-
 function viewsManager(): void {
   device.onBackKey(handleBackKey);
   parseHash();
@@ -327,28 +325,6 @@ function handleBackKey() {
     f7.panel.close(".panel.panel-in");
     // e.preventDefault();
     return true;
-  }
-
-  if (!backButtonAttempts) {
-    f7.toast.show({
-      text: "Нажмите ещё раз для выхода",
-      closeTimeout: 3000,
-      destroyOnClose: true,
-      on: {
-        closed() {
-          backButtonAttempts = 0;
-        },
-      },
-    });
-    console.log("handleBackKey: f7.tab.show('f7.toast.show');");
-    backButtonAttempts++;
-
-    return true;
-  } else if (backButtonAttempts >= 1) {
-    //navigator.app.exitApp();
-    //app.phonegap.terminate();
-    console.log("handleBackKey: backButtonAttempts");
-    return false;
   }
 
   console.log("handleBackKey: end of function");
