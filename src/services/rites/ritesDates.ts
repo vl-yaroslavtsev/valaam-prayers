@@ -55,6 +55,12 @@ export function formatDateParam(ts: number): string {
 export const calculateMinDate = (nowTs: number, type: RiteType): number =>
   mskDayStart(nowTs) + (type.processing + 1) * DAY;
 
+/** Верхняя граница выбора даты: 31 декабря следующего года по Москве */
+export function calculateMaxDate(nowTs: number): number {
+  const { year } = mskParts(nowTs);
+  return Date.UTC(year + 1, 11, 31) / 1000 - MSK_OFFSET;
+}
+
 /** Дней в периоде «год»: как на сайте, конец такого периода считается по календарю */
 const PERIOD_ONE_YEAR_DAYS = 365;
 

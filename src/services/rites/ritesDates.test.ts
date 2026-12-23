@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Rite, RiteType, TypeRestriction } from "@/services/rites/ritesApi";
 import {
+  calculateMaxDate,
   calculateMinDate,
   dayTsToWallDate,
   findDateFixes,
@@ -70,6 +71,13 @@ describe("ritesDates", () => {
   it("минимальная дата это сегодня плюс дни обработки и ещё один", () => {
     expect(calculateMinDate(NOW, makeType({ processing: 1 }))).toBe(msk(2026, 11, 7));
     expect(calculateMinDate(NOW, makeType({ processing: 2 }))).toBe(msk(2026, 11, 8));
+  });
+
+  it("максимальная дата это конец следующего года по Москве", () => {
+    expect(calculateMaxDate(NOW)).toBe(msk(2027, 12, 31));
+    // Граница нового года по Москве: 20:59:59 UTC ещё 2026, 21:00:00 UTC уже 2027
+    expect(calculateMaxDate(Date.UTC(2026, 11, 31, 20, 59, 59) / 1000)).toBe(msk(2027, 12, 31));
+    expect(calculateMaxDate(Date.UTC(2026, 11, 31, 21, 0, 0) / 1000)).toBe(msk(2028, 12, 31));
   });
 
   it("конец периода: начало плюс дни периода минус один; при periodDays=0 — один день", () => {

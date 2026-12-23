@@ -71,6 +71,7 @@
               v-model="dateTs"
               :type="type"
               :min-date="minDate"
+              :max-date="maxDate"
               :restrictions="restrictions"
             />
 
@@ -234,6 +235,7 @@ import {
   type PopupCloseStyle,
 } from "@/services/rites/popupMorphTransition";
 import {
+  calculateMaxDate,
   calculateMinDate,
   findNextValidDate,
   formatDateParam,
@@ -335,6 +337,7 @@ const ready = computed(() => !loading.value && !loadErrorKind.value);
 const kind = computed<Kind>(() => type.value?.type ?? "health");
 const explanations = computed(() => explanationsByKind.value[kind.value]);
 const minDate = computed(() => (type.value ? calculateMinDate(now.value, type.value) : 0));
+const maxDate = computed(() => calculateMaxDate(now.value));
 
 /**
  * Записка не в корзине (оплачена и дальше): как на сайте, сумму менять нельзя,
