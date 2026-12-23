@@ -51,8 +51,13 @@
             <div class="slide-header">{{ item.name }}</div>
           </div>
           <div class="slide-info">
-            Страница {{ Math.ceil(item.progress * item.pages) || 1 }} из
-              {{ item.pages }}
+            <template v-if="item.pages > 0">
+              Страница {{ Math.ceil(item.progress * item.pages) || 1 }} из
+                {{ item.pages }}
+            </template>
+            <template v-else>
+              Прочитано {{ Math.round(item.progress * 100) }}%
+            </template>
           </div>
         </div>
         <div class="slide-footer">

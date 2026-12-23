@@ -1,17 +1,24 @@
+import { getPrayerItemKey } from "@/js/itemKey";
 import { ensureNativeBridge, nativeCall } from "@/services/native/nativeRpc";
 import type {
   LegacyReadHistoryItem,
   LegacyStorageSnapshot,
 } from "@/services/native/protocol";
 import { saveEmail } from "@/services/rites/ritesApi";
+import { readingHistoryStorage } from "@/services/storage";
+import defaultFavorites from "@/services/storage/data/defaultFavorites.json";
 import { useFavoritesStore } from "@/stores/favorites";
 import { usePrayersStore, type PrayerElement, type PrayerSection } from "@/stores/prayers";
 import { useReadingHistoryStore, type ReadingType } from "@/stores/readingHistory";
 import { SETTINGS_KEYS, useSettingsStore, type AppSettings } from "@/stores/settings";
 import type { TextTheme } from "@/types/common";
 
-export const LEGACY_MIGRATION_DONE_KEY = "valaam-prayers-legacy-migration-v1";
+export const LEGACY_MIGRATION_DONE_KEY = "valaam-prayers-legacy-migration-v2";
 const RITES_EMAIL_KEY = "rites-email";
+const BARE_NUMERIC_ID_RE = /^\d+$/;
+const DEFAULT_FAVORITE_IDS: ReadonlySet<string> = new Set(
+  defaultFavorites.map((item) => item.id)
+);
 
 const VALID_TEXT_THEMES: ReadonlySet<TextTheme> = new Set([
   "light",
@@ -303,8 +310,37 @@ function collectLeafIds(sectionId: number, lookup: PrayerTreeLookup): number[] {
 }
 
 /**
+ * Удаляет битые числовые ключи без префикса (`"101"` вместо `"prayer:101"`),
+ * которые могли остаться от первой тестовой версии миграции (v1).
+ */
+async function cleanupBareNumericIds(): Promise<void> {
+  const favoritesStore = useFavoritesStore();
+  const brokenFavIds = favoritesStore.favorites
+    .filter((f) => BARE_NUMERIC_ID_RE.test(f.id))
+    .map((f) => f.id);
+  for (const id of brokenFavIds) {
+    await favoritesStore.deleteFavorite(id);
+  }
+
+  const readingHistoryStore = useReadingHistoryStore();
+  const brokenHistoryIds = readingHistoryStore.history
+    .filter((h) => BARE_NUMERIC_ID_RE.test(h.id))
+    .map((h) => h.id);
+  if (brokenHistoryIds.length > 0) {
+    readingHistoryStore.history = readingHistoryStore.history.filter(
+      (h) => !BARE_NUMERIC_ID_RE.test(h.id)
+    );
+    for (const id of brokenHistoryIds) {
+      await readingHistoryStorage?.delete(id);
+    }
+  }
+}
+
+/**
  * Переносит избранное (`ru.valaam.prayers_favorites`).
  * Главы из книг с `compose = true` сворачиваются в саму составную книгу (без дубликатов).
+ * Если у пользователя есть избранное из старого приложения, стартовый набор по умолчанию
+ * заменяется пользовательским списком.
  */
 export async function migrateLegacyFavorites(
   rawFavoritesJson: string | null | undefined,
@@ -334,15 +370,29 @@ export async function migrateLegacyFavorites(
     resolvedIds.push(targetId);
   }
 
+  if (resolvedIds.length === 0) return 0;
+
+  // Если в избранном сейчас только стартовый набор по умолчанию — убираем его,
+  // чтобы не смешивать дефолтное избранное с пользовательским из старого приложения.
+  const onlyDefaults =
+    favoritesStore.favorites.length > 0 &&
+    favoritesStore.favorites.every((f) => DEFAULT_FAVORITE_IDS.has(f.id));
+  if (onlyDefaults) {
+    const defaultIdsToRemove = favoritesStore.favorites.map((f) => f.id);
+    for (const id of defaultIdsToRemove) {
+      await favoritesStore.deleteFavorite(id);
+    }
+  }
+
   // addFavorite вставляет элемент в начало списка (sort: -1), поэтому идём с конца,
   // чтобы сохранить привычный пользователю порядок избранного.
   let migrated = 0;
   for (let i = resolvedIds.length - 1; i >= 0; i--) {
     const targetId = resolvedIds[i];
-    const idStr = String(targetId);
-    if (favoritesStore.isFavorite(idStr)) continue;
+    const itemKey = getPrayerItemKey(targetId);
+    if (favoritesStore.isFavorite(itemKey)) continue;
     const type = prayersStore.getFavoriteType(targetId);
-    await favoritesStore.addFavorite(idStr, type);
+    await favoritesStore.addFavorite(itemKey, type);
     migrated++;
   }
 
@@ -386,7 +436,7 @@ export async function migrateLegacyReadHistory(
   const prayersStore = usePrayersStore();
   const readingHistoryStore = useReadingHistoryStore();
 
-  const regularItems: Array<{ id: number; progress: number; date: Date }> = [];
+  const regularItems: Array<{ id: number; progress: number; pages: number; date: Date }> = [];
   const composedBest = new Map<
     number,
     { chapterId: number; chapterProgress: number; date: Date }
@@ -401,6 +451,8 @@ export async function migrateLegacyReadHistory(
     const progress = parseLegacyProgress(raw);
     if (progress === null || progress <= 0) continue;
 
+    const rawPages = toFiniteNumber(raw.pages);
+    const pages = rawPages !== null && rawPages > 0 ? Math.round(rawPages) : 0;
     const date = parseLegacyDate(raw.date);
     const composedId = findComposedAncestorId(numId, lookup);
 
@@ -414,23 +466,30 @@ export async function migrateLegacyReadHistory(
         });
       }
     } else {
-      regularItems.push({ id: numId, progress, date });
+      regularItems.push({ id: numId, progress, pages, date });
     }
   }
 
   let migrated = 0;
 
   for (const entry of regularItems) {
-    const idStr = String(entry.id);
-    if (readingHistoryStore.getItem(idStr)) continue;
+    const itemKey = getPrayerItemKey(entry.id);
+    if (readingHistoryStore.getItem(itemKey)) continue;
     const type: ReadingType = prayersStore.isBook(entry.id) ? "books" : "prayers";
-    await readingHistoryStore.updateProgress(idStr, entry.progress, 0, type, undefined, entry.date);
+    await readingHistoryStore.updateProgress(
+      itemKey,
+      entry.progress,
+      entry.pages,
+      type,
+      undefined,
+      entry.date
+    );
     migrated++;
   }
 
   for (const [composedId, entry] of composedBest.entries()) {
-    const idStr = String(composedId);
-    if (readingHistoryStore.getItem(idStr)) continue;
+    const itemKey = getPrayerItemKey(composedId);
+    if (readingHistoryStore.getItem(itemKey)) continue;
 
     const leaves = collectLeafIds(composedId, lookup);
     if (leaves.length === 0) continue;
@@ -442,7 +501,7 @@ export async function migrateLegacyReadHistory(
         : entry.chapterProgress;
 
     const type: ReadingType = prayersStore.isBook(composedId) ? "books" : "prayers";
-    await readingHistoryStore.updateProgress(idStr, bookProgress, 0, type, undefined, entry.date);
+    await readingHistoryStore.updateProgress(itemKey, bookProgress, 0, type, undefined, entry.date);
     migrated++;
   }
 
@@ -489,6 +548,8 @@ export async function applyLegacySnapshot(snapshot: LegacyStorageSnapshot): Prom
       // Дерево молитв ещё не загружено — отложим перенос избранного/прогресса до следующего запуска
       return false;
     }
+
+    await cleanupBareNumericIds();
 
     const lookup = buildTreeLookup(prayersStore.sections, prayersStore.elements);
     await migrateLegacyFavorites(snapshot.favorites, lookup);

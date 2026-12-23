@@ -187,6 +187,7 @@ export interface LegacyReadHistoryItem {
   id: string | number;
   scroll?: number;
   progress?: string | number;
+  pages?: number;
   date?: string | number;
   parent_id?: string | number;
   book_id?: string | number;

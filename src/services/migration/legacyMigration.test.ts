@@ -10,8 +10,13 @@ import {
 import { useFavoritesStore } from "@/stores/favorites";
 import { BIBLE_SECTION_ID, BOOKS_SECTION_ID, usePrayersStore } from "@/stores/prayers";
 import { useReadingHistoryStore } from "@/stores/readingHistory";
-import { SETTINGS_KEYS, useSettingsStore } from "@/stores/settings";
+import { useSettingsStore, SETTINGS_KEYS } from "@/stores/settings";
 import { getSavedEmail } from "@/services/rites/ritesApi";
+import defaultFavorites from "@/services/storage/data/defaultFavorites.json";
+import {
+  buildLastReadingItems,
+  hydrateFavoriteItem,
+} from "@/components/home/favoritesFilter";
 import type { LegacyStorageSnapshot } from "@/services/native/protocol";
 
 const { rpcMocks } = vi.hoisted(() => ({
@@ -126,8 +131,15 @@ describe("legacyMigration", () => {
     expect(getSavedEmail()).toBe("user@example.com");
   });
 
-  it("переносит избранное, сворачивая главы compose-книг в книгу без дубликатов и с сохранением порядка", async () => {
+  it("переносит избранное с ключом prayer:<id>, заменяет дефолтное избранное и сворачивает compose-книги", async () => {
     seedPrayersTree();
+
+    // Имитируем стартовый набор по умолчанию + битую запись от v1 без префикса
+    const favoritesStore = useFavoritesStore();
+    favoritesStore.favorites = [
+      ...(defaultFavorites as typeof favoritesStore.favorites),
+      { id: "101", type: "prayers", sort: 99 },
+    ];
 
     const completed = await applyLegacySnapshot({
       status: "ok",
@@ -141,13 +153,48 @@ describe("legacyMigration", () => {
     });
 
     expect(completed).toBe(true);
-    const favoritesStore = useFavoritesStore();
-    expect(favoritesStore.getFavoritesByType("prayers").map((f) => f.id)).toEqual(["101", "102"]);
-    expect(favoritesStore.getFavoritesByType("bible").map((f) => f.id)).toEqual(["2000"]);
+    expect(favoritesStore.getFavoritesByType("prayers").map((f) => f.id)).toEqual([
+      "prayer:101",
+      "prayer:102",
+    ]);
+    expect(favoritesStore.getFavoritesByType("bible").map((f) => f.id)).toEqual([
+      "prayer:2000",
+    ]);
+
+    // Проверяем, что главная страница корректно гидрирует названия и ссылки
+    const prayersStore = usePrayersStore();
+    const hydrated = favoritesStore.favorites.map((f) =>
+      hydrateFavoriteItem(f, {
+        getPrayerById: prayersStore.getItemById,
+        getPrayerLanguages: () => ["ru"],
+        getSaintById: () => undefined,
+        getHistoryItem: () => undefined,
+      })
+    );
+    expect(hydrated.map((h) => h.name)).toEqual(["Молитва 1", "От Матфея", "Молитва 2"]);
+    expect(hydrated.every((h) => h.url.length > 0)).toBe(true);
   });
 
-  it("переносит прогресс чтения: обычный 1-в-1 и compose по последней прочитанной главе", async () => {
+  it("сохраняет дефолтное избранное, если в старом приложении избранное было пустым", async () => {
     seedPrayersTree();
+    const favoritesStore = useFavoritesStore();
+    favoritesStore.favorites = [...(defaultFavorites as typeof favoritesStore.favorites)];
+
+    await applyLegacySnapshot({
+      status: "ok",
+      favorites: JSON.stringify([]),
+    });
+
+    expect(favoritesStore.favorites).toHaveLength(defaultFavorites.length);
+  });
+
+  it("переносит прогресс чтения с ключом prayer:<id>, сохраняет pages для обычных текстов и чистит битые v1-записи", async () => {
+    seedPrayersTree();
+
+    const historyStore = useReadingHistoryStore();
+    historyStore.history = [
+      { id: "101", progress: 0.1, pages: 0, type: "prayers", lastReadAt: new Date() },
+    ];
 
     const olderDate = "2026-01-10T10:00:00.000Z";
     const newerDate = "2026-02-15T12:00:00.000Z";
@@ -155,24 +202,33 @@ describe("legacyMigration", () => {
     await applyLegacySnapshot({
       status: "ok",
       readHistory: [
-        { id: "101", scroll: 0.42, date: olderDate },
+        { id: "101", scroll: 0.42, pages: 22, date: olderDate },
         // Глава 1 (idx 0) читалась раньше
-        { id: "2001", scroll: 1, date: olderDate },
+        { id: "2001", scroll: 1, pages: 10, date: olderDate },
         // Глава 3 (idx 2 из 4) читалась позже на 50% -> (2 + 0.5) / 4 = 0.625
-        { id: "2003", scroll: 0.5, date: newerDate },
+        { id: "2003", scroll: 0.5, pages: 12, date: newerDate },
       ],
     });
 
-    const historyStore = useReadingHistoryStore();
-    const regular = historyStore.getItem("101");
+    expect(historyStore.getItem("101")).toBeUndefined();
+
+    const regular = historyStore.getItem("prayer:101");
     expect(regular?.progress).toBeCloseTo(0.42, 4);
+    expect(regular?.pages).toBe(22);
     expect(regular?.type).toBe("prayers");
     expect(regular?.lastReadAt.toISOString()).toBe(olderDate);
 
-    const composed = historyStore.getItem("2000");
+    const composed = historyStore.getItem("prayer:2000");
     expect(composed?.progress).toBeCloseTo(0.625, 4);
+    expect(composed?.pages).toBe(0);
     expect(composed?.type).toBe("books");
     expect(composed?.lastReadAt.toISOString()).toBe(newerDate);
+
+    // Проверяем, что «Сейчас читаю» гидрирует названия и ссылки
+    const prayersStore = usePrayersStore();
+    const cards = buildLastReadingItems(historyStore.history, prayersStore.getItemById);
+    expect(cards.map((c) => c.name)).toEqual(["Молитва 1", "От Матфея"]);
+    expect(cards.every((c) => c.url.length > 0)).toBe(true);
   });
 
   it("при status = retry не ставит флаг завершения, а при status = empty завершает миграцию", async () => {
