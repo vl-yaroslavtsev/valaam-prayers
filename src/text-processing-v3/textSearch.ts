@@ -189,10 +189,36 @@ export function searchInSentenceIndex(index: PageSentenceIndex[], query: string)
   return matches;
 }
 
+function getTextNodeGroups(container: HTMLElement): Text[][] {
+  const groups: Text[][] = [];
+  let currentBlock: Element | null | undefined = undefined;
+  let currentGroup: Text[] = [];
+
+  for (const textNode of getTextNodes(container)) {
+    const block = textNode.parentElement?.closest(BLOCK_SELECTOR) ?? null;
+    if (block !== currentBlock) {
+      if (currentGroup.length > 0) {
+        groups.push(currentGroup);
+      }
+      currentBlock = block;
+      currentGroup = [textNode];
+    } else {
+      currentGroup.push(textNode);
+    }
+  }
+
+  if (currentGroup.length > 0) {
+    groups.push(currentGroup);
+  }
+
+  return groups;
+}
+
 /**
  * Оборачивает найденные совпадения query в <mark> внутри HTML страницы, не трогая
- * структуру тегов. Совпадение, разорванное инлайновым тегом (<strong>) посередине
- * слова, не подсвечивается — редкий кейс для данного контента.
+ * структуру тегов. Поиск идёт по тексту внутри каждого блока, поэтому совпадения,
+ * разорванные инлайновыми тегами (например, буквицей <span class="dropcap"> или
+ * <strong>), подсвечиваются целиком как одно совпадение.
  *
  * activeOrdinalOnPage — если задан, совпадение с этим порядковым номером на странице
  * получает дополнительный класс search-highlight-active.
@@ -206,36 +232,63 @@ export function highlightPageHtml(html: string, query: string, activeOrdinalOnPa
 
   let ordinal = 0;
 
-  getTextNodes(container).forEach((textNode) => {
-    const text = textNode.textContent || '';
-    const nodeMatches = findAllMatches(text, trimmedQuery);
-    if (nodeMatches.length === 0) return;
+  for (const group of getTextNodeGroups(container)) {
+    let combined = '';
+    const segments: { node: Text; start: number; end: number }[] = [];
 
-    const frag = document.createDocumentFragment();
-    let cursor = 0;
-
-    nodeMatches.forEach(({ start, length }) => {
-      if (start > cursor) {
-        frag.appendChild(document.createTextNode(text.slice(cursor, start)));
-      }
-
-      const mark = document.createElement('mark');
-      mark.className = ordinal === activeOrdinalOnPage
-        ? 'search-highlight search-highlight-active'
-        : 'search-highlight';
-      mark.textContent = text.slice(start, start + length);
-      frag.appendChild(mark);
-
-      cursor = start + length;
-      ordinal += 1;
-    });
-
-    if (cursor < text.length) {
-      frag.appendChild(document.createTextNode(text.slice(cursor)));
+    for (const node of group) {
+      const text = node.textContent || '';
+      const start = combined.length;
+      combined += text;
+      segments.push({ node, start, end: combined.length });
     }
 
-    textNode.parentNode?.replaceChild(frag, textNode);
-  });
+    const groupMatches = findAllMatches(combined, trimmedQuery);
+    if (groupMatches.length === 0) continue;
+
+    const numberedMatches = groupMatches.map((m) => ({
+      start: m.start,
+      end: m.start + m.length,
+      ordinal: ordinal++,
+    }));
+
+    for (const { node, start: nodeStart, end: nodeEnd } of segments) {
+      if (nodeStart === nodeEnd) continue;
+
+      const text = node.textContent || '';
+      const overlapping = numberedMatches.filter(
+        (m) => m.start < nodeEnd && m.end > nodeStart,
+      );
+      if (overlapping.length === 0) continue;
+
+      const frag = document.createDocumentFragment();
+      let cursor = 0;
+
+      for (const m of overlapping) {
+        const localStart = Math.max(0, m.start - nodeStart);
+        const localEnd = Math.min(text.length, m.end - nodeStart);
+
+        if (localStart > cursor) {
+          frag.appendChild(document.createTextNode(text.slice(cursor, localStart)));
+        }
+
+        const mark = document.createElement('mark');
+        mark.className = m.ordinal === activeOrdinalOnPage
+          ? 'search-highlight search-highlight-active'
+          : 'search-highlight';
+        mark.textContent = text.slice(localStart, localEnd);
+        frag.appendChild(mark);
+
+        cursor = localEnd;
+      }
+
+      if (cursor < text.length) {
+        frag.appendChild(document.createTextNode(text.slice(cursor)));
+      }
+
+      node.parentNode?.replaceChild(frag, node);
+    }
+  }
 
   return container.innerHTML;
 }
