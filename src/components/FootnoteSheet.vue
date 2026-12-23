@@ -10,18 +10,33 @@
   >
     <div class="swipe-handler"></div>
     <!-- eslint-disable-next-line vue/no-v-html -->
-    <div class="footnote-sheet__body" v-html="html" @click="onBodyClick"></div>
+    <div
+      class="footnote-sheet__body"
+      :class="bodyClasses"
+      v-html="html"
+      @click="onBodyClick"
+    ></div>
   </f7-sheet>
 </template>
 
 <script setup lang="ts">
+import { computed } from "vue";
+import type { Language } from "@/types/common";
 import { textActionFromEvent } from "@/text-processing-v3/readingAnnotations";
 
 const opened = defineModel<boolean>("opened", { default: false });
 
-defineProps<{
-  html: string;
-}>();
+const props = withDefaults(
+  defineProps<{
+    html: string;
+    lang?: Language | null;
+  }>(),
+  {
+    lang: null,
+  }
+);
+
+const bodyClasses = computed(() => (props.lang ? ["prayer-text", `lang-${props.lang}`] : []));
 
 const emit = defineEmits<{
   anchor: [id: string];
@@ -42,6 +57,7 @@ const onBodyClick = (event: MouseEvent) => {
   --f7-sheet-height: auto;
   --footnote-sheet-bg: var(--content-color-baige-100);
   --footnote-sheet-text: var(--content-color-black-primary);
+  --footnote-sheet-kinovar: var(--reading-text-kinovar-color);
   --f7-sheet-bg-color: var(--footnote-sheet-bg);
   background: var(--footnote-sheet-bg);
   color: var(--footnote-sheet-text);
@@ -77,11 +93,27 @@ const onBodyClick = (event: MouseEvent) => {
     a {
       color: var(--brand-color-primary-accent-50);
     }
+
+    &.prayer-text {
+      strong,
+      b {
+        font-weight: inherit;
+        color: var(--footnote-sheet-kinovar);
+      }
+    }
+
+    &.lang-cs {
+      font-family: var(--reading-text-font-family-cs, "Triodion Unicode");
+      font-size: 20px;
+      line-height: 26px;
+      font-weight: 400;
+    }
   }
 }
 
 .dark .footnote-sheet {
   --footnote-sheet-bg: var(--content-color-black-primary);
   --footnote-sheet-text: var(--content-color-baige-90);
+  --footnote-sheet-kinovar: #cc8f8f;
 }
 </style>

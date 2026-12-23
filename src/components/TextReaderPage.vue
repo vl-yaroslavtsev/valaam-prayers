@@ -166,6 +166,7 @@
     <FootnoteSheet
       v-model:opened="isFootnoteSheetOpened"
       :html="footnoteHtml"
+      :lang="currentLanguage"
       @anchor="onFootnoteAnchor"
     />
     <ReadingBasicsTutorial
