@@ -84,7 +84,6 @@ import type { Router } from "framework7/types";
 import { isDarkTextTheme, type Language } from "@/types/common";
 
 import { useFavoritesStore, type FavoriteType } from "@/stores/favorites";
-import { useInfoToast } from "@/composables/useInfoToast";
 
 import SvgIcon from "@/components/SvgIcon.vue";
 import LanguageSelector from "@/components/LanguageSelector.vue";
@@ -171,24 +170,14 @@ watch(() => props.isHidden, (isHidden) => {
 }, { flush: "post" });
 
 // Управление избранными
-const { showInfoToast: showAddedToFavoritesToast } = useInfoToast({
-  text: "Добавлено в избранное",
-});
-
-const { showInfoToast: showRemovedFromFavoritesToast } = useInfoToast({
-  text: "Удалено из избранного",
-});
-
 const isElementFavorite = computed(() => isFavorite(props.itemId));
 
 const toggleFavorite = async () => {
   if (!props.favorite || props.isFavoriteDisabled) return;
   if (isFavorite(props.itemId)) {
     await deleteFavorite(props.itemId);
-    showRemovedFromFavoritesToast();
   } else {
     await addFavorite(props.itemId, props.favorite.type, props.favorite.meta);
-    showAddedToFavoritesToast();
   }
 };
 

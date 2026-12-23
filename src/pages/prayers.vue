@@ -77,7 +77,6 @@ import { PrayersList } from "@/components/prayers";
 import SvgIcon from "@/components/SvgIcon.vue";
 import SeparatorLine from "@/components/SeparatorLine.vue";
 
-import { useInfoToast } from "@/composables/useInfoToast";
 import { useTheme } from "@/composables/useTheme";
 import { getPrayerItemKey } from "@/js/itemKey";
 import { useComponentsStore } from "@/stores/components";
@@ -115,21 +114,12 @@ const sectionFavoriteKey = getPrayerItemKey(sectionId);
 const canFavorite = computed(() => prayersStore.isBookSection(sectionId));
 const isSectionFavorite = computed(() => isFavorite(sectionFavoriteKey));
 
-const { showInfoToast: showAddedToFavoritesToast } = useInfoToast({
-  text: "Добавлено в избранное",
-});
-const { showInfoToast: showRemovedFromFavoritesToast } = useInfoToast({
-  text: "Удалено из избранного",
-});
-
 const toggleFavorite = async () => {
   if (!section.value || !canFavorite.value) return;
   if (isFavorite(sectionFavoriteKey)) {
     await deleteFavorite(sectionFavoriteKey);
-    showRemovedFromFavoritesToast();
   } else {
     await addFavorite(sectionFavoriteKey, prayersStore.getFavoriteType(sectionId));
-    showAddedToFavoritesToast();
   }
 };
 

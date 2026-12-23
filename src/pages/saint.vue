@@ -111,7 +111,6 @@ import SvgIcon from "@/components/SvgIcon.vue";
 import { buildSrcset, htmlToText, resolveImageUrl } from "@/components/calendar/dayFormat";
 import { buildMemoDay, getServiceDateLabel, type SaintMemoDay } from "@/components/saint/memoDays";
 import { getSaintLifeUrl } from "@/components/saint/saintText";
-import { useInfoToast } from "@/composables/useInfoToast";
 import { useTheme } from "@/composables/useTheme";
 import { getSaintKey } from "@/js/itemKey";
 import type { LoadErrorKind } from "@/services/loadError";
@@ -148,21 +147,12 @@ const navIconColor = computed(() => (isDarkMode.value ? "baige-90" : "black-prim
 const saintFavoriteKey = getSaintKey(saintId);
 const isSaintFavorite = computed(() => isFavorite(saintFavoriteKey));
 
-const { showInfoToast: showAddedToFavoritesToast } = useInfoToast({
-  text: "Добавлено в избранное",
-});
-const { showInfoToast: showRemovedFromFavoritesToast } = useInfoToast({
-  text: "Удалено из избранного",
-});
-
 const toggleFavorite = async () => {
   if (!Number.isFinite(saintId)) return;
   if (isFavorite(saintFavoriteKey)) {
     await deleteFavorite(saintFavoriteKey);
-    showRemovedFromFavoritesToast();
   } else {
     await addFavorite(saintFavoriteKey, "saints");
-    showAddedToFavoritesToast();
   }
 };
 

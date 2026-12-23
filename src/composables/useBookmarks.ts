@@ -159,7 +159,7 @@ export function useBookmarks(
   const showAddedToast = (onEdit: () => void) => {
     closeToasts();
     addedToast = f7.toast.create({
-      text: "Закладка добавлена.",
+      text: "Закладка добавлена",
       closeButton: true,
       closeButtonText: "Изменить",
       closeTimeout: 4000,
@@ -174,7 +174,7 @@ export function useBookmarks(
   const showDeletedToast = (onUndo: () => void) => {
     closeToasts();
     deletedToast = f7.toast.create({
-      text: "Закладка удалена.",
+      text: "Закладка удалена",
       closeButton: true,
       closeButtonText: "Отменить",
       closeTimeout: 5000,
