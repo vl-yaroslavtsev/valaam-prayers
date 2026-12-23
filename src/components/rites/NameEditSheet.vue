@@ -43,7 +43,7 @@
             f7="exclamationmark_circle_fill"
             aria-hidden="true"
           />
-          <span>{{ nameError?.full || NAME_HINT }}</span>
+          <span>{{ nameError?.full || NAME_HINT[kind] }}</span>
         </f7-block>
       </div>
 
@@ -141,7 +141,8 @@ const MAX_HINTS = 15;
 const opened = defineModel<boolean>("opened", { default: false });
 const activeIndex = defineModel<number>("activeIndex", { required: true });
 
-const { rows, names, explanations, nameError = null, explanationError = null } = defineProps<{
+const { kind, rows, names, explanations, nameError = null, explanationError = null } = defineProps<{
+  kind: "health" | "repose";
   rows: NoteRowItem[];
   names: string[];
   explanations: string[];
@@ -351,7 +352,7 @@ function revealExplanation(): void {
         window.visualViewport?.height ?? window.innerHeight,
       );
       const room = visibleBottom - inputBottom;
-      if (room < 112) body.scrollTop += 112 - room;
+      if (room < 84) body.scrollTop += 84 - room;
     });
   });
 }
@@ -507,7 +508,7 @@ html:has(.rite-name-sheet.modal-in) .rite-popup .rite-scroll {
   &.sheet-modal {
     // Высота не зависит от текста ошибки и списка подсказок
     bottom: var(--rite-keyboard-inset, 0px);
-    --f7-sheet-height: min(480px, calc(100% - var(--rite-keyboard-inset, 0px) - var(--f7-safe-area-top)));
+    --f7-sheet-height: min(392px, calc(100% - var(--rite-keyboard-inset, 0px) - var(--f7-safe-area-top)));
   }
 
   &.sheet-modal.modal-in {
@@ -665,7 +666,7 @@ html:has(.rite-name-sheet.modal-in) .rite-popup .rite-scroll {
   &__error-icon.icon {
     flex: none;
     margin-top: 2px;
-    font-size: 22px; //16px;
+    font-size: 22px;
     color: var(--red-r-100);
   }
 

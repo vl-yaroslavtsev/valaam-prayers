@@ -151,6 +151,7 @@
     <NameEditSheet
       v-model:opened="nameSheetOpened"
       v-model:active-index="activeRowIndex"
+      :kind="kind"
       :rows="rows"
       :names="saintsNames"
       :explanations="explanations"
