@@ -18,10 +18,16 @@
 
       <ul class="legacy-update-sheet__list">
         <li>
-          <strong>Молитвослов, Библия и книги</strong> — тексты на церковнославянском и русском языках, богослужебные книги и духовная литература с закладками и гибкой настройкой чтения.
+          <strong>«Сейчас читаю» и умное Избранное</strong> — недочитанные тексты всегда сверху на главном экране, а в избранное теперь можно добавлять молитвы, книги, святых, чтения дня, притчи и указания с фильтрами по категориям.
         </li>
         <li>
-          <strong>Календарь и напоминания</strong> — праздники, посты, жития святых, чтения на каждый день и виджеты на экран телефона.
+          <strong>Молитвослов, Библия и книги</strong> — тексты на церковнославянском и русском языках, богослужебные книги и духовная литература в удобном режиме электронной книги с закладками и поиском.
+        </li>
+        <li>
+          <strong>Православный календарь</strong> — праздники, посты, жития святых, Евангельские чтения, богослужебные указания и душеполезное слово на каждый день.
+        </li>
+        <li>
+          <strong>Виджеты и напоминания</strong> — виджет календаря на экран телефона и напоминания о праздниках, постах и молитвенном правиле.
         </li>
         <li>
           <strong>Доступ без интернета</strong> — основной молитвослов и календарь работают сразу офлайн, остальные разделы можно скачать в настройках.
@@ -34,13 +40,19 @@
       <div class="legacy-update-sheet__tour-card">
         <h3 class="legacy-update-sheet__tour-title">Куда делся 3D-тур?</h3>
         <p class="legacy-update-sheet__tour-text">
-          Виртуальный 3D-тур больше не входит в приложение, но все его панорамы сохранены и доступны на
+          Виртуальный 3D-тур больше не входит в приложение, но все его панорамы сохранены на
           <a
             class="external"
             href="https://yandex.ru/maps/-/CXsSa4~q"
             target="_blank"
             rel="noopener noreferrer"
-          >Яндекс Картах</a>. Материалы об обители доступны в разделе «О монастыре» и на сайте
+          >Яндекс Картах</a>. Материалы об обители доступны в разделе
+          <a
+            href="#"
+            class="legacy-update-sheet__inline-link"
+            @click.prevent.stop="openAboutMonastery"
+          >«О монастыре»</a>
+          и на сайте
           <a
             class="external"
             href="https://valaam.ru/"
@@ -49,14 +61,20 @@
           >valaam.ru</a>.
         </p>
       </div>
+
+      <p class="legacy-update-sheet__more">
+        Подробнее обо всех возможностях — на странице
+        <a
+          href="#"
+          class="legacy-update-sheet__inline-link"
+          @click.prevent.stop="openAboutApp"
+        >«О приложении»</a>.
+      </p>
     </div>
 
     <div class="legacy-update-sheet__footer">
       <f7-button fill large class="legacy-update-sheet__btn" @click="close">
         Понятно
-      </f7-button>
-      <f7-button tonal large class="legacy-update-sheet__btn" @click="openAbout">
-        Подробнее о приложении
       </f7-button>
     </div>
   </f7-sheet>
@@ -66,7 +84,7 @@
 import { ref, watch } from "vue";
 import { f7 } from "framework7-vue";
 import { navigateWhenReady } from "@/js/viewsManager";
-import { ABOUT_APP_ELEMENT_ID } from "@/stores/prayers";
+import { ABOUT_APP_ELEMENT_ID, VALAAM_SECTION_ID } from "@/stores/prayers";
 import { useSettingsStore } from "@/stores/settings";
 
 const props = defineProps<{
@@ -90,12 +108,20 @@ function close(): void {
   opened.value = false;
 }
 
-function openAbout(): void {
+function navigateInternal(path: string): void {
   opened.value = false;
   const router = f7.views?.current?.router;
   if (router) {
-    navigateWhenReady(router, `/prayers/text/${ABOUT_APP_ELEMENT_ID}`);
+    navigateWhenReady(router, path);
   }
+}
+
+function openAboutMonastery(): void {
+  navigateInternal(`/prayers/${VALAAM_SECTION_ID}`);
+}
+
+function openAboutApp(): void {
+  navigateInternal(`/prayers/text/${ABOUT_APP_ELEMENT_ID}`);
 }
 
 function onSheetClosed(): void {
@@ -199,10 +225,22 @@ function onSheetClosed(): void {
     }
   }
 
+  &__more {
+    margin: 14px 0 0;
+    font-size: 14px;
+    line-height: 1.4;
+    color: var(--legacy-sheet-muted);
+  }
+
+  &__inline-link {
+    color: var(--legacy-sheet-link);
+    text-decoration: underline;
+    text-underline-offset: 0.15em;
+  }
+
   &__footer {
     display: flex;
     flex-direction: column;
-    gap: 8px;
     padding: 12px 20px calc(16px + var(--f7-safe-area-bottom));
     border-top: 1px solid var(--legacy-sheet-divider);
     background: var(--legacy-sheet-bg);

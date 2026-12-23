@@ -387,7 +387,7 @@ const caretStyle = computed(() => {
   font-weight: 700;
   letter-spacing: 0.05em;
   color: var(--content-color-black-40);
-  text-transform: uppercase;
+  // text-transform: uppercase;
   margin-bottom: 4px;
 }
 
