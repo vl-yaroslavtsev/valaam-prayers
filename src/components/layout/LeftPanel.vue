@@ -3,7 +3,7 @@
     <f7-page :page-content="false">
       <f7-page-content class="page-left-panel">
         <f7-list class="list-panel">
-          <f7-list-item title="Поиск" link="/search/" view="current" panel-close>
+          <f7-list-item title="Поиск" link="#" panel-close @click="openMenuPage('/search/')">
             <template #media>
               <SvgIcon icon="search" :color="iconColor" />
             </template>
@@ -18,27 +18,27 @@
               <SvgIcon icon="notes" :color="iconColor" />
             </template>
           </f7-list-item>
-          <f7-list-item title="Праздники и посты" link="/calendar/holidays/" view="current" panel-close>
+          <f7-list-item title="Праздники и посты" link="#" panel-close @click="openMenuPage('/calendar/holidays/')">
             <template #media>
               <SvgIcon icon="holiday-great" :color="iconColor" />
             </template>
           </f7-list-item>
-          <f7-list-item title="Напоминания" link="/reminders/" view="current" panel-close>
+          <f7-list-item title="Напоминания" link="#" panel-close @click="openMenuPage('/reminders/')">
             <template #media>
               <SvgIcon icon="alarm" :color="iconColor" />
             </template>
           </f7-list-item>
-          <f7-list-item title="Настройки" link="/settings/" view="current" panel-close>
+          <f7-list-item title="Настройки" link="#" panel-close @click="openMenuPage('/settings/')">
             <template #media>
               <SvgIcon icon="settings" :color="iconColor" />
             </template>
           </f7-list-item>
-          <f7-list-item title="О монастыре" link="/prayers/1736" view="current" panel-close>
+          <f7-list-item title="О монастыре" link="#" panel-close @click="openMenuPage('/prayers/1736')">
             <template #media>
               <SvgIcon icon="about" :color="iconColor" />
             </template>
           </f7-list-item>
-          <f7-list-item title="О приложении" link="/prayers/text/71195" view="current" panel-close>
+          <f7-list-item title="О приложении" link="#" panel-close @click="openMenuPage('/prayers/text/71195')">
             <template #media>
               <SvgIcon icon="info" :color="iconColor" />
             </template>
@@ -76,6 +76,11 @@ const props = defineProps<{
   needRefresh: boolean;
   updateSW: () => void;
 }>();
+
+const openMenuPage = (url: string): void => {
+  // Страницу переключаем мгновенно под плавно уезжающей панелью, без наложения анимаций
+  f7.views.current.router.navigate(url, { animate: false });
+};
 
 const openMyRites = (): void => {
   useRitesCartStore().setActiveTab("history");
