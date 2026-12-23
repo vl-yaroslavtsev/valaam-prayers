@@ -193,9 +193,9 @@ async function payNative({ ids, amount, email, onProcessing }: RitesPayOptions):
         case "success":
           return { status: "success" };
         case "cancelled":
-          return { status: "failed", message: "Платёж не завершён. Попробуйте ещё раз" };
+          return { status: "failed", message: "Пожертвование не завершено. Попробуйте ещё раз" };
         case "error":
-          return { status: "failed", message: confirmResult.message || "Ошибка оплаты" };
+          return { status: "failed", message: confirmResult.message || "Ошибка пожертвования" };
         default:
           return await waitPaid();
       }
@@ -269,7 +269,7 @@ async function payWidget({ ids, email, onProcessing }: RitesPayOptions): Promise
         finish(
           status === "success"
             ? { status: "success" }
-            : { status: "failed", message: "Платёж не завершён. Попробуйте ещё раз" },
+            : { status: "failed", message: "Пожертвование не завершено. Попробуйте ещё раз" },
         ),
       );
       checkout.on("modal_close", () => finish({ status: "cancelled" }));

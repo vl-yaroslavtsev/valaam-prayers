@@ -105,7 +105,7 @@ describe("оплата записок: нативный ЮKassa SDK", () => {
 
     const result = await payRites(OPTIONS);
 
-    expect(result).toEqual({ status: "failed", message: "Платёж не завершён. Попробуйте ещё раз" });
+    expect(result).toEqual({ status: "failed", message: "Пожертвование не завершено. Попробуйте ещё раз" });
   });
 
   it("без ответа о статусе ждёт, пока записки уйдут из корзины", async () => {
@@ -209,7 +209,7 @@ describe("оплата записок: виджет ЮKassa (без нативн
 
     expect(await promise).toEqual({
       status: "failed",
-      message: "Платёж не завершён. Попробуйте ещё раз",
+      message: "Пожертвование не завершено. Попробуйте ещё раз",
     });
   });
 
