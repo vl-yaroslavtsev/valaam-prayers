@@ -13,11 +13,6 @@
               <SvgIcon icon="pray" :color="iconColor" />
             </template>
           </f7-list-item> -->
-          <f7-list-item title="Поданные записки" link="#" panel-close @click="openMyRites">
-            <template #media>
-              <SvgIcon icon="notes" :color="iconColor" />
-            </template>
-          </f7-list-item>
           <f7-list-item title="Праздники и посты" link="#" panel-close @click="openMenuPage('/calendar/holidays/')">
             <template #media>
               <SvgIcon icon="holiday-great" :color="iconColor" />
@@ -67,9 +62,7 @@ import SeparatorLine from "../SeparatorLine.vue";
 
 import { f7 } from "framework7-vue";
 import { computed } from "vue";
-import { returnToRootWhenReady } from "@/js/viewsManager";
 import { useTheme } from "@/composables/useTheme";
-import { useRitesCartStore } from "@/stores/ritesCart";
 import { useSettingsStore } from "@/stores/settings";
 
 const props = defineProps<{
@@ -80,15 +73,6 @@ const props = defineProps<{
 const openMenuPage = (url: string): void => {
   // Страницу переключаем мгновенно под плавно уезжающей панелью, без наложения анимаций
   f7.views.current.router.navigate(url, { animate: false });
-};
-
-const openMyRites = (): void => {
-  useRitesCartStore().setActiveTab("history");
-  f7.tab.show("#view-rites");
-  const view = f7.view.get("#view-rites");
-  if (view && view.router.history.length > 1) {
-    returnToRootWhenReady(view.router);
-  }
 };
 
 const updateApp = (): void => {
