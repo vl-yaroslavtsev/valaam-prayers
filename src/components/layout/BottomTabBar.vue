@@ -30,7 +30,7 @@
 
     <f7-link tab-link="#view-rites">
       <span class="tab-icon" aria-hidden="true">
-        <SvgIcon icon="rites" :color="getColor('rites')" :size="48" />
+        <SvgIcon icon="rites-note" :color="getColor('rites')" :size="48" />
       </span>
       <span class="tabbar-label">Записки</span>
     </f7-link>
