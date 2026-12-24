@@ -8,38 +8,37 @@ import {
 } from "./weekCard";
 
 describe("getWeekCardStyle", () => {
-  it("день без маркеров - без фона и контура", () => {
-    expect(getWeekCardStyle(null)).toEqual({ background: "none", outline: null });
-    expect(getWeekCardStyle("")).toEqual({ background: "none", outline: null });
+  it("день без маркеров - без акцента", () => {
+    expect(getWeekCardStyle(null)).toEqual({ background: "none" });
+    expect(getWeekCardStyle("")).toEqual({ background: "none" });
   });
 
   it.each([
     ["f", "fast"],
     ["w", "week"],
     ["l", "week"],
+    ["v", "valaam"],
+    ["c", "memorial"],
     ["g", "great"],
     ["h", "holiday"],
     ["e", "easter"],
-  ])("маркер %s -> фон %s", (marker, background) => {
+  ])("маркер %s -> акцент %s", (marker, background) => {
     expect(getWeekCardStyle(marker).background).toBe(background);
   });
 
-  it("при нескольких фонах побеждает самый приоритетный, а при сочетании поста и седмицы карточка постная", () => {
-    expect(getWeekCardStyle("fw")).toEqual({ background: "fast", outline: null });
-    expect(getWeekCardStyle("fwv")).toEqual({ background: "fast", outline: "valaam" });
-    expect(getWeekCardStyle("fg")).toEqual({ background: "great", outline: null });
-    expect(getWeekCardStyle("fh").background).toBe("holiday");
-    expect(getWeekCardStyle("fwh").background).toBe("holiday");
-    expect(getWeekCardStyle("fe").background).toBe("easter");
-  });
-
-  it("контур не отменяет фон; на великих и двунадесятых контур Валаама скрывается", () => {
-    expect(getWeekCardStyle("fc")).toEqual({ background: "fast", outline: "memorial" });
-    expect(getWeekCardStyle("fv")).toEqual({ background: "fast", outline: "valaam" });
-    expect(getWeekCardStyle("cg")).toEqual({ background: "great", outline: "memorial" });
-    expect(getWeekCardStyle("cv")).toEqual({ background: "none", outline: "memorial" });
-    expect(getWeekCardStyle("wvg")).toEqual({ background: "great", outline: null });
-    expect(getWeekCardStyle("hv")).toEqual({ background: "holiday", outline: null });
+  it("при совмещении маркеров побеждает один главный акцент по приоритету бейджа дня", () => {
+    expect(getWeekCardStyle("fw")).toEqual({ background: "fast" });
+    expect(getWeekCardStyle("fwv")).toEqual({ background: "valaam" });
+    expect(getWeekCardStyle("fv")).toEqual({ background: "valaam" });
+    expect(getWeekCardStyle("fc")).toEqual({ background: "memorial" });
+    expect(getWeekCardStyle("cv")).toEqual({ background: "memorial" });
+    expect(getWeekCardStyle("fg")).toEqual({ background: "great" });
+    expect(getWeekCardStyle("cg")).toEqual({ background: "great" });
+    expect(getWeekCardStyle("wvg")).toEqual({ background: "great" });
+    expect(getWeekCardStyle("fh")).toEqual({ background: "holiday" });
+    expect(getWeekCardStyle("fwh")).toEqual({ background: "holiday" });
+    expect(getWeekCardStyle("hv")).toEqual({ background: "holiday" });
+    expect(getWeekCardStyle("fe")).toEqual({ background: "easter" });
   });
 });
 

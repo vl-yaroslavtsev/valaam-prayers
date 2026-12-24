@@ -260,10 +260,7 @@ const legendBadgeHref = computed(() => {
   const category = legendBadge.value ? BADGE_CATEGORY_MAP[legendBadge.value.kind] : undefined;
   return category ? `/calendar/holidays/${day.code.slice(0, 4)}/${category}` : undefined;
 });
-const tintedCardClasses = computed(() => [
-  `is-${tint.value.background}`,
-  tint.value.outline && `is-outline-${tint.value.outline}`,
-]);
+const tintedCardClasses = computed(() => [`is-${tint.value.background}`]);
 
 const fastingIcon = computed(() => FASTING_ICONS[day.fasting.rules.monastic?.code ?? "none"]);
 
@@ -499,16 +496,29 @@ const onContentClick = (event: MouseEvent) => {
 
   .day-card {
     &.is-fast {
-      background-image: linear-gradient(rgba(204, 230, 250, 0.17), rgba(204, 230, 250, 0.17));
+      --day-card-bar: #4e7391;
+      background-image: linear-gradient(rgba(90, 138, 176, 0.1), rgba(90, 138, 176, 0.1));
     }
 
     &.is-holiday,
     &.is-great {
-      background-image: linear-gradient(rgba(235, 87, 87, 0.2), rgba(235, 87, 87, 0.2));
+      --day-card-bar: #a85252;
+      background-image: linear-gradient(rgba(200, 88, 88, 0.1), rgba(200, 88, 88, 0.1));
     }
 
     &.is-week {
-      background-image: linear-gradient(rgba(244, 221, 171, 0.18), rgba(244, 221, 171, 0.18));
+      --day-card-bar: #9e8652;
+      background-image: linear-gradient(rgba(214, 184, 120, 0.09), rgba(214, 184, 120, 0.09));
+    }
+
+    &.is-valaam {
+      --day-card-bar: #4f7a4d;
+      background-image: linear-gradient(rgba(92, 145, 89, 0.1), rgba(92, 145, 89, 0.1));
+    }
+
+    &.is-memorial {
+      --day-card-bar: rgba(245, 238, 228, 0.35);
+      background-image: linear-gradient(rgba(255, 255, 255, 0.04), rgba(255, 255, 255, 0.04));
     }
 
     &.is-easter {
@@ -527,36 +537,54 @@ const onContentClick = (event: MouseEvent) => {
     }
 
     &.is-fast {
-      background-color: rgba(204, 230, 250, 0.45);
+      background-color: rgba(90, 138, 176, 0.65);
     }
   }
 }
 
 .day-card {
+  position: relative;
   display: flex;
   flex-direction: column;
+  overflow: hidden;
   border-radius: 16px;
   background-color: var(--day-card-bg);
+  --day-card-bar: transparent;
 
   &.is-fast,
   &.is-holiday,
   &.is-great,
-  &.is-week {
+  &.is-week,
+  &.is-valaam,
+  &.is-memorial {
     box-shadow: inset 0 0 0 1px var(--day-line);
   }
 
-  // Полупрозрачный слой поверх фона карточки, чтобы в светлой теме тинт не серел от #f1f1f1
+  // Лёгкий тинт поверх фона карточки + цветная полоска сверху
   &.is-fast {
-    background-image: linear-gradient(rgba(204, 230, 250, 0.4), rgba(204, 230, 250, 0.4)); //linear-gradient(rgba(204, 230, 250, 0.45), rgba(204, 230, 250, 0.45));
+    --day-card-bar: #8fbce0;
+    background-image: linear-gradient(rgba(143, 188, 224, 0.07), rgba(143, 188, 224, 0.07));
   }
 
   &.is-holiday,
   &.is-great {
-    background-image: linear-gradient(rgba(235, 87, 87, 0.22), rgba(235, 87, 87, 0.22));
+    --day-card-bar: #df7373;
+    background-image: linear-gradient(rgba(223, 115, 115, 0.06), rgba(223, 115, 115, 0.06));
   }
 
   &.is-week {
-    background-image: linear-gradient(rgba(244, 230, 199, 0.72), rgba(244, 230, 199, 0.72));
+    --day-card-bar: #d6b97b;
+    background-image: linear-gradient(rgba(244, 230, 199, 0.24), rgba(244, 230, 199, 0.24));
+  }
+
+  &.is-valaam {
+    --day-card-bar: #92be94;
+    background-image: linear-gradient(rgba(146, 190, 148, 0.08), rgba(146, 190, 148, 0.08));
+  }
+
+  &.is-memorial {
+    --day-card-bar: rgba(31, 27, 26, 0.45);
+    background-image: linear-gradient(rgba(31, 27, 26, 0.03), rgba(31, 27, 26, 0.03));
   }
 
   &.is-easter {
@@ -579,14 +607,6 @@ const onContentClick = (event: MouseEvent) => {
       background-color: var(--content-color-white-100);
       border-color: var(--content-color-white-100);
     }
-  }
-
-  &.is-outline-memorial {
-    box-shadow: inset 0 0 0 1px var(--calendar-outline-memorial);
-  }
-
-  &.is-outline-valaam {
-    box-shadow: inset 0 0 0 1.5px var(--calendar-outline-valaam);
   }
 }
 
@@ -661,6 +681,26 @@ const onContentClick = (event: MouseEvent) => {
   gap: 14px;
   padding: 10px 14px;
   overflow: hidden;
+
+  &.is-fast,
+  &.is-holiday,
+  &.is-great,
+  &.is-week,
+  &.is-valaam,
+  &.is-memorial {
+    padding-top: 14px;
+
+    &::before {
+      content: "";
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: 4px;
+      background-color: var(--day-card-bar);
+      pointer-events: none;
+    }
+  }
 
   &.is-festive-date {
     .day-number-date,

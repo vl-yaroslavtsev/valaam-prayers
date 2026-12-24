@@ -40,7 +40,13 @@ describe("getDayHeader", () => {
     expect(header.weekday).toBe("Вторник");
     expect(header.oldStyle).toBe("30 сентября по старому стилю");
     expect(header.fullDate).toBe("30 сентября / 13 октября 2026 г. Вторник.");
-    expect(header.longDate).toBe("13 октября 2026 г. Вторник");
+    expect(header.longDate).toBe("13 октября, вторник");
+  });
+
+  it("показывает год в longDate только 1 января", () => {
+    expect(getDayHeader("20270101").longDate).toBe("1 января 2027, пятница");
+    expect(getDayHeader("20270102").longDate).toBe("2 января, суббота");
+    expect(getDayHeader("20261231").longDate).toBe("31 декабря, четверг");
   });
 
   it("старый стиль переходит в предыдущий месяц", () => {

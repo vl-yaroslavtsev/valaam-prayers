@@ -3,7 +3,6 @@
     :class="[
       'week-card',
       `is-${tint.background}`,
-      tint.outline && `is-outline-${tint.outline}`,
       {
         'is-festive-date': isFestiveDate && !isEaster,
         'is-major-feast': isMajorFeast && !isEaster,
@@ -30,21 +29,12 @@
 
       <div class="week-card-body">
         <p v-if="titleHtml" class="week-card-title" v-html="titleHtml"></p>
-        <div v-if="saintLines.length" class="week-card-saints">
-          <div v-for="(line, index) in saintLines" :key="index" class="week-card-saint">
-            <SvgIcon
-              v-if="line.sign"
-              :class="[
-                'week-card-saint-sign',
-                { 'is-red-sign': isMajorFeast && !isEaster && line.sign !== 'six' },
-              ]"
-              :icon="HOLIDAY_SIGN_ICONS[line.sign]"
-              :size="26"
-              :color="signColor(line.sign)"
-            />
-            <span v-html="line.html"></span>
-          </div>
-        </div>
+        <div
+          v-for="(line, index) in saintLines"
+          :key="index"
+          class="week-card-saint"
+          v-html="line.html"
+        ></div>
       </div>
     </f7-card-content>
   </f7-card>
@@ -55,13 +45,7 @@ import { computed } from "vue";
 import { useTheme } from "@/composables/useTheme";
 import SvgIcon from "@/components/SvgIcon.vue";
 import type { CalendarDayApiElement } from "@/services/api/DaysApi";
-import {
-  FASTING_ICONS,
-  HOLIDAY_SIGN_ICONS,
-  getDayHeader,
-  parseDayCode,
-  type HolidaySign,
-} from "./dayFormat";
+import { FASTING_ICONS, getDayHeader, parseDayCode } from "./dayFormat";
 import {
   buildWeekSaintsLines,
   buildWeekTitleHtml,
@@ -99,13 +83,6 @@ const mutedColor = computed(() =>
 const arrowColor = computed(() =>
   isEaster.value ? "baige-90" : isDarkMode.value ? "baige-40" : "black-40"
 );
-
-// Шестеричная служба - чёрный знак, остальные - акцентным цветом; на Пасхе все знаки белые
-const signColor = (sign: HolidaySign) => {
-  if (isEaster.value) return "white";
-  if (sign === "six") return isDarkMode.value ? "baige-90" : "black-primary";
-  return isDarkMode.value ? "primary-accent-70" : "primary-accent-50";
-};
 </script>
 
 <style scoped lang="less">
@@ -114,15 +91,17 @@ const signColor = (sign: HolidaySign) => {
   --week-card-date: var(--content-color-black-primary);
   --week-card-faint: var(--content-color-black-40);
   --week-card-muted: var(--content-color-black-60);
-  --week-card-accent: var(--brand-color-primary-accent-50);
-  --week-card-feast: var(--week-card-accent);
+  --week-card-feast: var(--week-card-text);
   --week-card-outline: transparent;
+  --week-card-bar: transparent;
 
   --f7-card-margin-horizontal: 0;
   --f7-card-margin-vertical: 0;
-  --f7-card-bg-color: #f1f1f1;
+  --f7-card-bg-color: var(--content-color-white-100);
   --f7-card-text-color: var(--week-card-text);
 
+  position: relative;
+  overflow: hidden;
   box-shadow: inset 0 0 0 1px var(--week-card-outline);
   font-family: var(--font-family);
   cursor: pointer;
@@ -131,21 +110,59 @@ const signColor = (sign: HolidaySign) => {
     margin: 0;
   }
 
+  &.is-fast,
+  &.is-holiday,
+  &.is-great,
+  &.is-week,
+  &.is-valaam,
+  &.is-memorial {
+    --week-card-outline: rgba(31, 27, 26, 0.07);
+
+    &::before {
+      content: "";
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      left: 0;
+      width: 3px;
+      background-color: var(--week-card-bar);
+      pointer-events: none;
+    }
+
+    :deep(.card-content) {
+      padding-left: 17px;
+    }
+  }
+
   &.is-fast {
-    --f7-card-bg-color: rgba(204, 230, 250, 0.4);
+    --week-card-bar: #8fbce0;
+    background-image: linear-gradient(rgba(143, 188, 224, 0.07), rgba(143, 188, 224, 0.07));
   }
 
   &.is-holiday,
   &.is-great {
-    --f7-card-bg-color: var(--calendar-holiday);
+    --week-card-bar: #df7373;
+    background-image: linear-gradient(rgba(223, 115, 115, 0.06), rgba(223, 115, 115, 0.06));
   }
 
   &.is-week {
-    --f7-card-bg-color: rgba(244, 230, 199, 0.8);
+    --week-card-bar: #d6b97b;
+    background-image: linear-gradient(rgba(244, 230, 199, 0.24), rgba(244, 230, 199, 0.24));
+  }
+
+  &.is-valaam {
+    --week-card-bar: #92be94;
+    background-image: linear-gradient(rgba(146, 190, 148, 0.08), rgba(146, 190, 148, 0.08));
+  }
+
+  &.is-memorial {
+    --week-card-bar: rgba(31, 27, 26, 0.45);
+    background-image: linear-gradient(rgba(31, 27, 26, 0.03), rgba(31, 27, 26, 0.03));
   }
 
   &.is-easter {
     --f7-card-bg-color: var(--calendar-easter);
+    background-image: none;
     --week-card-text: var(--content-color-white-100);
     --week-card-date: var(--content-color-white-100);
     --week-card-faint: rgba(255, 255, 255, 0.72);
@@ -154,24 +171,12 @@ const signColor = (sign: HolidaySign) => {
     --week-card-feast: var(--content-color-white-100);
   }
 
-  &.is-outline-valaam {
-    --week-card-outline: var(--calendar-outline-valaam);
-  }
-
-  &.is-outline-memorial {
-    --week-card-outline: var(--content-color-black-primary);
-  }
-
   &.is-festive-date {
     --week-card-date: var(--calendar-red);
   }
 
   &.is-major-feast {
     --week-card-feast: var(--calendar-red);
-
-    .week-card-saint-sign.is-red-sign {
-      color: var(--calendar-red);
-    }
   }
 }
 
@@ -180,26 +185,49 @@ const signColor = (sign: HolidaySign) => {
   --week-card-date: var(--content-color-white-100);
   --week-card-faint: var(--content-color-baige-40);
   --week-card-muted: var(--content-color-baige-60);
-  --week-card-accent: var(--brand-color-primary-accent-70);
-  --week-card-feast: var(--week-card-accent);
+  --week-card-feast: var(--week-card-text);
 
   --f7-card-bg-color: var(--content-color-baige-10);
 
+  &.is-fast,
+  &.is-holiday,
+  &.is-great,
+  &.is-week,
+  &.is-valaam,
+  &.is-memorial {
+    --f7-card-bg-color: var(--content-color-baige-10);
+    --week-card-outline: rgba(255, 255, 255, 0.07);
+  }
+
   &.is-fast {
-    --f7-card-bg-color: rgba(204, 230, 250, 0.2);
+    --week-card-bar: #4e7391;
+    background-image: linear-gradient(rgba(90, 138, 176, 0.1), rgba(90, 138, 176, 0.1));
   }
 
   &.is-holiday,
   &.is-great {
-    --f7-card-bg-color: rgba(235, 87, 87, 0.2);
+    --week-card-bar: #a85252;
+    background-image: linear-gradient(rgba(200, 88, 88, 0.1), rgba(200, 88, 88, 0.1));
   }
 
   &.is-week {
-    --f7-card-bg-color: rgba(244, 221, 171, 0.2);
+    --week-card-bar: #9e8652;
+    background-image: linear-gradient(rgba(214, 184, 120, 0.09), rgba(214, 184, 120, 0.09));
+  }
+
+  &.is-valaam {
+    --week-card-bar: #4f7a4d;
+    background-image: linear-gradient(rgba(92, 145, 89, 0.1), rgba(92, 145, 89, 0.1));
+  }
+
+  &.is-memorial {
+    --week-card-bar: rgba(245, 238, 228, 0.35);
+    background-image: linear-gradient(rgba(255, 255, 255, 0.04), rgba(255, 255, 255, 0.04));
   }
 
   &.is-easter {
     --f7-card-bg-color: var(--calendar-easter);
+    background-image: none;
     --week-card-text: var(--content-color-white-100);
     --week-card-date: var(--content-color-white-100);
     --week-card-faint: rgba(255, 255, 255, 0.72);
@@ -208,35 +236,26 @@ const signColor = (sign: HolidaySign) => {
     --week-card-feast: var(--content-color-white-100);
   }
 
-  &.is-outline-memorial {
-    --week-card-outline: var(--content-color-white-100);
-  }
-
   &.is-festive-date {
     --week-card-date: var(--calendar-red);
   }
 
   &.is-major-feast {
     --week-card-feast: var(--calendar-red);
-
-    .week-card-saint-sign.is-red-sign {
-      color: var(--calendar-red);
-    }
   }
 }
 
 .week-card :deep(.card-content) {
   display: flex;
   flex-direction: column;
-  gap: 12px;
-  padding: 12px 14px;
+  gap: 14px;
+  padding: 16px 14px;
 }
 
 .week-card-header {
   display: flex;
   align-items: center;
   gap: 10px;
-  padding: 10px 0;
 }
 
 .week-card-date {
@@ -275,35 +294,23 @@ const signColor = (sign: HolidaySign) => {
   color: var(--week-card-muted);
 }
 
+// Пять строк суммарно (седмица + святые), остальное обрезается многоточием
 .week-card-body {
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-  padding-bottom: 10px;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 5;
+  line-clamp: 5;
+  overflow: hidden;
   font-size: var(--mobile-main-text-regular-b2);
   line-height: var(--mobile-main-text-regular-b2-line-height);
+  color: var(--week-card-muted);
 
-  // Ссылки только окрашены: нажатие по карточке открывает день
+  // В неделе кликается вся карточка, поэтому имена святых — спокойным основным цветом текста
   :deep(a) {
-    color: var(--week-card-accent);
+    color: var(--week-card-text);
     text-decoration: none;
     pointer-events: none;
   }
-}
-
-.week-card-title {
-  color: var(--week-card-text);
-}
-
-// Шесть строк святых, остальное обрезается многоточием
-.week-card-saints {
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 6;
-  line-clamp: 6;
-  min-height: 80px;
-  overflow: hidden;
-  color: var(--week-card-muted);
 
   :deep(strong),
   :deep(b) {
@@ -321,13 +328,15 @@ const signColor = (sign: HolidaySign) => {
   }
 }
 
-.week-card-saint + .week-card-saint {
-  padding-top: 12px; //8px;
+.week-card-title {
+  color: var(--week-card-text);
 }
 
-.week-card-saint .week-card-saint-sign {
-  display: inline-flex;
-  vertical-align: top;
-  margin-right: 6px;
+.week-card-title + .week-card-saint {
+  padding-top: 14px;
+}
+
+.week-card-saint + .week-card-saint {
+  padding-top: 12px; //8px;
 }
 </style>

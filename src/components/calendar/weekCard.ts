@@ -1,27 +1,20 @@
 import type { CalendarDayApiElement } from "@/services/api/DaysApi";
-import { parseMarkers, type DayBackground, type DayOutline } from "./calendarMarkers";
+import { getDayLegendBadge, type DayLegendBadgeKind } from "./calendarMarkers";
 import { formatSaintsBlock, type SaintLine } from "./dayFormat";
 
-/** Фон карточки дня в видах «неделя» и «день»: тот же набор цветов, что у раскраски месяца */
-export type WeekCardBackground = DayBackground | "none";
+/** Акцент карточки дня в видах «неделя» и «день»: единый приоритет с бейджем дня */
+export type WeekCardBackground = DayLegendBadgeKind | "none";
 
 export interface WeekCardStyle {
   background: WeekCardBackground;
-  outline: DayOutline | null;
 }
 
 /**
- * Раскраска карточки по маркерам дня (/days/calendar). Фон - самый приоритетный маркер,
- * как у круга в месяце; контур - поминовение усопших или праздник Валаама
- * (на Пасхе, двунадесятых и великих праздниках контур Валаама не рисуем).
+ * Акцент карточки по маркерам дня (/days/calendar).
+ * Единый приоритет с бейджем дня: Пасха > двунадесятый > великий > поминовение > Валаам > пост > седмица.
  */
 export function getWeekCardStyle(rawMarkers: string | null | undefined): WeekCardStyle {
-  const { backgrounds, outlines } = parseMarkers(rawMarkers);
-  const background = backgrounds[0] ?? "none";
-  const isMajor =
-    background === "easter" || background === "holiday" || background === "great";
-  const outline = outlines.find((item) => !(isMajor && item === "valaam")) ?? null;
-  return { background, outline };
+  return { background: getDayLegendBadge(rawMarkers)?.kind ?? "none" };
 }
 
 /** Пасха, двунадесятый или великий праздник: дата и заголовок праздника выделяются красным */

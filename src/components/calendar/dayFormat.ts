@@ -35,15 +35,18 @@ export interface DayHeader {
   oldStyle: string;
   /** «9 сентября / 22 сентября 2026 г. Среда.» - подпись к богослужебным указаниям */
   fullDate: string;
-  /** «22 сентября 2026 г. Среда» - заголовок карточки в виде «неделя» */
+  /** «22 сентября, среда» (1 января — с годом: «1 января 2027, пятница») - заголовок карточки в виде «неделя» */
   longDate: string;
 }
 
 export function getDayHeader(code: string): DayHeader {
   const date = parseDayCode(code);
   const old = new Date(date.getFullYear(), date.getMonth(), date.getDate() - OLD_STYLE_OFFSET_DAYS);
-  const weekday = capitalize(formatDate(date, "EEEE"));
+  const weekdayLower = formatDate(date, "EEEE");
+  const weekday = capitalize(weekdayLower);
   const oldShort = formatDate(old, "d MMMM");
+  const isNewYearDay = date.getMonth() === 0 && date.getDate() === 1;
+  const dateLabel = formatDate(date, isNewYearDay ? "d MMMM yyyy" : "d MMMM");
 
   return {
     day: formatDate(date, "d"),
@@ -51,7 +54,7 @@ export function getDayHeader(code: string): DayHeader {
     weekday,
     oldStyle: `${oldShort} по старому стилю`,
     fullDate: `${oldShort} / ${formatDate(date, "d MMMM yyyy")} г. ${weekday}.`,
-    longDate: `${formatDate(date, "d MMMM yyyy")} г. ${weekday}`,
+    longDate: `${dateLabel}, ${weekdayLower}`,
   };
 }
 

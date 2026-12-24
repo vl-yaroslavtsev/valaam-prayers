@@ -341,12 +341,6 @@ onBeforeUnmount(() => {
 .calendar-week-view {
   // Опора для скрытого блока замера высот
   position: relative;
-  // В макете страница белая, иначе серая карточка дня без раскраски слилась бы с фоном
-  background: var(--content-color-white-100);
-}
-
-.dark .calendar-week-view {
-  background: none;
 }
 
 .week-list {
