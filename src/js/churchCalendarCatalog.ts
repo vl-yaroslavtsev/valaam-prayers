@@ -294,7 +294,7 @@ export const HOLIDAY_CATEGORIES: readonly HolidayCategoryMeta[] = [
   },
   {
     id: "solid",
-    shortTitle: "Седмицы",
+    shortTitle: "Сплошные",
     title: "Сплошные седмицы",
     description: "Седмица — неделя с понедельника по воскресенье. В эти дни нет поста в среду и пятницу.",
     markClass: "is-week",

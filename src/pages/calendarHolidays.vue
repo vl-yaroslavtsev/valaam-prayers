@@ -1,6 +1,6 @@
 <template>
   <f7-page name="calendar-holidays">
-    <f7-navbar title="Праздники и посты" back-link />
+    <f7-navbar large transparent title="Праздники и посты" back-link />
 
     <div class="holidays-content">
       <section class="holidays-card holidays-year-card">
@@ -211,19 +211,21 @@ onMounted(() => {
   --holidays-text: var(--calendar-text);
   --holidays-muted: var(--calendar-text-muted);
   --holidays-line: var(--content-color-black-10);
-  --holidays-accent: var(--brand-color-primary-accent-50);
 
   display: flex;
   flex-direction: column;
-  gap: 16px;
-  padding: 12px var(--f7-block-padding-horizontal) 28px;
+  gap: 24px;
+  padding: 16px var(--f7-block-padding-horizontal) 40px;
   font-family: var(--font-family);
   color: var(--holidays-text);
 }
 
 .dark .holidays-content {
   --holidays-line: var(--content-color-baige-10);
-  --holidays-accent: var(--brand-color-primary-accent-70);
+
+  .holidays-year-btn {
+    --f7-touch-ripple-color: var(--f7-touch-ripple-white);
+  }
 }
 
 .holidays-card {
@@ -236,19 +238,23 @@ onMounted(() => {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 12px 16px;
+  padding: 14px 16px;
 }
 
 .holidays-year-btn {
+  position: relative;
+  z-index: 0;
+  overflow: hidden;
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 36px;
-  height: 36px;
+  width: 40px;
+  height: 40px;
   padding: 0;
   border: 0;
   border-radius: 50%;
   background: transparent;
+  --f7-touch-ripple-color: var(--f7-touch-ripple-black);
   cursor: pointer;
 
   &:disabled {
@@ -274,8 +280,8 @@ onMounted(() => {
 .holidays-easter-row {
   display: flex;
   align-items: center;
-  gap: 14px;
-  padding: 14px 16px 14px 18px;
+  gap: 16px;
+  padding: 18px 16px 18px 20px;
   color: inherit;
   text-decoration: none;
 
@@ -285,14 +291,18 @@ onMounted(() => {
 }
 
 .holidays-chips {
+  --f7-chip-height: 38px;
+  --f7-chip-font-size: var(--mobile-main-text-regular-b3);
+  --f7-chip-padding-horizontal: 14px;
+
   display: flex;
   flex-wrap: nowrap;
   overflow-x: auto;
   -webkit-overflow-scrolling: touch;
   scrollbar-width: none;
-  gap: 8px;
+  gap: 10px;
   margin: 0 calc(-1 * var(--f7-block-padding-horizontal));
-  padding: 2px var(--f7-block-padding-horizontal);
+  padding: 4px var(--f7-block-padding-horizontal);
 
   &::-webkit-scrollbar {
     display: none;
@@ -306,8 +316,8 @@ onMounted(() => {
   :deep(.chip-media) {
     width: auto;
     height: auto;
-    margin-left: 0;//8px;
-    margin-right: 3px;//-2px;
+    margin-left: 0;
+    margin-right: 6px;
     background: transparent;
   }
 }
@@ -375,48 +385,52 @@ onMounted(() => {
 .holidays-intro {
   display: flex;
   flex-direction: column;
-  gap: 6px;
-  padding: 0 2px;
+  gap: 10px;
+  padding: 4px 4px 0;
 }
 
 .holidays-category-title {
   margin: 0;
-  font-size: var(--mobile-subtitle-bold-s2);
+  font-size: var(--mobile-main-text-bold-b1);
   font-weight: 700;
-  line-height: var(--mobile-subtitle-bold-s2-line-height);
+  line-height: var(--mobile-main-text-bold-b1-line-height);
 }
 
 .holidays-category-desc {
   margin: 0;
   font-size: var(--mobile-main-text-regular-b3);
-  line-height: var(--mobile-main-text-regular-b3-line-height);
+  line-height: 1.45;
   color: var(--holidays-muted);
 }
 
 .holidays-group {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 12px;
+
+  & + & {
+    margin-top: 8px;
+  }
 }
 
 .holidays-group-header {
   display: flex;
   flex-direction: column;
-  gap: 4px;
-  padding: 0 2px;
+  gap: 6px;
+  padding: 0 4px;
 }
 
 .holidays-group-title {
   margin: 0;
-  font-size: var(--mobile-main-text-bold-b3);
+  font-size: var(--mobile-main-text-bold-b2);
   font-weight: 700;
-  line-height: var(--mobile-main-text-bold-b3-line-height);
+  line-height: var(--mobile-main-text-bold-b2-line-height);
 }
 
 .holidays-group-desc {
   margin: 0;
-  font-size: 14px;
-  line-height: 1.35;
+  font-size: var(--mobile-main-text-regular-b3);
+  line-height: 1.45;
   color: var(--holidays-muted);
 }
 
@@ -429,8 +443,8 @@ onMounted(() => {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
-  padding: 13px 14px 13px 18px;
+  gap: 14px;
+  padding: 16px 16px 16px 20px;
   color: inherit;
   text-decoration: none;
 
@@ -442,27 +456,27 @@ onMounted(() => {
 .holidays-row-text {
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: 5px;
   min-width: 0;
   flex: 1;
 }
 
 .holidays-row-date {
-  font-size: 14px;
-  line-height: 1.3;
-  color: var(--holidays-accent);
+  font-size: 15px;
+  line-height: 1.35;
+  color: var(--holidays-muted);
   font-weight: 700;
 }
 
 .holidays-row-title {
-  font-size: var(--mobile-main-text-regular-b3);
-  line-height: var(--mobile-main-text-regular-b3-line-height);
+  font-size: var(--mobile-main-text-regular-b2);
+  line-height: var(--mobile-main-text-regular-b2-line-height);
 }
 
 .holidays-row-desc {
-  font-size: 14px;
-  line-height: 1.35;
+  font-size: var(--mobile-main-text-regular-b3);
+  line-height: 1.4;
   color: var(--holidays-muted);
-  margin-top: 2px;
+  margin-top: 4px;
 }
 </style>
