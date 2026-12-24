@@ -107,7 +107,7 @@ describe("buildDayStyles", () => {
     });
 
     expect(styles.get("20260706")).toEqual(["cal-band-fast", "cal-fast-start"]);
-    expect(styles.get("20260707")).toEqual(["cal-band-fast", "cal-great"]);
+    expect(styles.get("20260707")).toEqual(["cal-band-fast", "cal-holiday"]);
     expect(styles.get("20260708")).toEqual(["cal-band-fast", "cal-fast-end"]);
   });
 
@@ -209,7 +209,7 @@ describe("buildDayStyles", () => {
       "cal-band-week",
       "cal-week-start",
       "cal-week-end",
-      "cal-great",
+      "cal-holiday",
     ]);
     expect(styles.get("20260715")).toEqual(["cal-holiday"]);
   });

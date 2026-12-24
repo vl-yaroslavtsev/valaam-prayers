@@ -135,12 +135,9 @@ const signColor = (sign: HolidaySign) => {
     --f7-card-bg-color: rgba(204, 230, 250, 0.4);
   }
 
-  &.is-holiday {
-    --f7-card-bg-color: var(--calendar-holiday);
-  }
-
+  &.is-holiday,
   &.is-great {
-    --f7-card-bg-color: var(--calendar-great);
+    --f7-card-bg-color: var(--calendar-holiday);
   }
 
   &.is-week {
@@ -192,12 +189,9 @@ const signColor = (sign: HolidaySign) => {
     --f7-card-bg-color: rgba(204, 230, 250, 0.2);
   }
 
-  &.is-holiday {
-    --f7-card-bg-color: rgba(235, 87, 87, 0.2);
-  }
-
+  &.is-holiday,
   &.is-great {
-    --f7-card-bg-color: var(--calendar-great);
+    --f7-card-bg-color: rgba(235, 87, 87, 0.2);
   }
 
   &.is-week {

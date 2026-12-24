@@ -14,9 +14,9 @@ describe("churchCalendarCatalog", () => {
     expect(resolveEasterItem(2027).code).toBe("20270502");
   });
 
-  it("вычисляет двунадесятые праздники по старому стилю и от Пасхи в хронологическом порядке", () => {
+  it("вычисляет двунадесятые и великие праздники по старому стилю и от Пасхи в хронологическом порядке", () => {
     const data = getHolidayCategoryData("twelve", 2026);
-    expect(data.groups).toHaveLength(2);
+    expect(data.groups).toHaveLength(3);
     expect(data.groups[0].items.map((item) => item.code)).toEqual([
       "20260405", // Вход Господень в Иерусалим
       "20260521", // Вознесение Господне
@@ -33,11 +33,7 @@ describe("churchCalendarCatalog", () => {
       "20260927", // Воздвижение (J0914)
       "20261204", // Введение во храм (J1121)
     ]);
-  });
-
-  it("вычисляет великие праздники (5 штук)", () => {
-    const data = getHolidayCategoryData("grand", 2026);
-    expect(data.groups[0].items.map((item) => item.code)).toEqual([
+    expect(data.groups[2].items.map((item) => item.code)).toEqual([
       "20260114",
       "20260707",
       "20260712",

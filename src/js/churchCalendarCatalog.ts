@@ -3,7 +3,6 @@ import { toDateCode } from "@/components/calendar/calendarMarkers";
 
 export type HolidayCategoryId =
   | "twelve"
-  | "grand"
   | "valaam"
   | "fasting"
   | "solid"
@@ -42,7 +41,7 @@ export interface HolidayCategoryMeta {
   title: string;
   /** Описание категории */
   description: string;
-  /** CSS-класс маркера легенды (`is-holiday`, `is-great`, ...) */
+  /** CSS-класс маркера легенды (`is-holiday`, `is-valaam`, ...) */
   markClass: string;
 }
 
@@ -263,19 +262,11 @@ const LENTEN_SATURDAY_EXCLUSIONS = ["J0224", "J0309", "J0324", "J0325"] as const
 export const HOLIDAY_CATEGORIES: readonly HolidayCategoryMeta[] = [
   {
     id: "twelve",
-    shortTitle: "Двунадесятые",
-    title: "Двунадесятые праздники",
+    shortTitle: "Двунадесятые и великие",
+    title: "Двунадесятые и великие праздники",
     description:
-      "Двунадесятые праздники — двенадцать важнейших после Пасхи церковных праздников. Посвящены событиям земной жизни Спасителя и Богородицы. В богослужебных книгах отмечаются знаком красного креста в круге. У каждого из них существует предпразднство, попразднство и отдание.",
+      "Двунадесятые — двенадцать важнейших после Пасхи праздников, посвящённых событиям земной жизни Спасителя и Богородицы; у каждого есть предпразднство, попразднство и отдание. Великие недвунадесятые праздники также отмечаются Всенощным бдением и знаком красного креста в круге, но предпразднства и попразднства не имеют.",
     markClass: "is-holiday",
-  },
-  {
-    id: "grand",
-    shortTitle: "Великие",
-    title: "Великие праздники",
-    description:
-      "В день великого праздника совершается Всенощное бдение. В богослужебных книгах отмечаются знаком красного креста в круге. У великих недвунадесятых праздников предпразднства, попразднства и отдания нет.",
-    markClass: "is-great",
   },
   {
     id: "valaam",
@@ -410,14 +401,13 @@ export function getHolidayCategoryData(
               "Всегда приходятся на строго определённое число месяца вне зависимости от дня недели.",
             items: resolveEntries(TWELVE_FIXED_FEASTS, year),
           },
+          {
+            name: "Великие недвунадесятые праздники",
+            description:
+              "Великие праздники, не входящие в число двенадцати двунадесятых.",
+            items: resolveEntries(GRAND_FEASTS, year),
+          },
         ],
-      };
-
-    case "grand":
-      return {
-        meta,
-        year,
-        groups: [{ items: resolveEntries(GRAND_FEASTS, year) }],
       };
 
     case "valaam":

@@ -522,11 +522,6 @@ onBeforeUnmount(destroyCalendar);
     background-color: var(--calendar-holiday);
   }
 
-  &.is-great {
-    background-color: var(--calendar-great);
-    box-shadow: inset 0 0 0 1px rgba(235, 87, 87, 0.35);
-  }
-
   &.is-valaam {
     border: 1.5px solid var(--calendar-outline-valaam);
   }

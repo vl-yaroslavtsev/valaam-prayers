@@ -248,7 +248,7 @@ const isMajorFeast = computed(() => isMajorFeastStyle(tint.value));
 const isFestiveDate = computed(() => isSunday.value || isMajorFeast.value);
 const BADGE_CATEGORY_MAP: Partial<Record<DayLegendBadgeKind, HolidayCategoryId>> = {
   holiday: "twelve",
-  great: "grand",
+  great: "twelve",
   valaam: "valaam",
   memorial: "commemoration",
   fast: "fasting",
@@ -502,12 +502,9 @@ const onContentClick = (event: MouseEvent) => {
       background-image: linear-gradient(rgba(204, 230, 250, 0.17), rgba(204, 230, 250, 0.17));
     }
 
-    &.is-holiday {
-      background-image: linear-gradient(rgba(235, 87, 87, 0.2), rgba(235, 87, 87, 0.2));
-    }
-
+    &.is-holiday,
     &.is-great {
-      background-image: linear-gradient(var(--calendar-great), var(--calendar-great));
+      background-image: linear-gradient(rgba(235, 87, 87, 0.2), rgba(235, 87, 87, 0.2));
     }
 
     &.is-week {
@@ -553,12 +550,9 @@ const onContentClick = (event: MouseEvent) => {
     background-image: linear-gradient(rgba(204, 230, 250, 0.4), rgba(204, 230, 250, 0.4)); //linear-gradient(rgba(204, 230, 250, 0.45), rgba(204, 230, 250, 0.45));
   }
 
-  &.is-holiday {
-    background-image: linear-gradient(rgba(235, 87, 87, 0.22), rgba(235, 87, 87, 0.22));
-  }
-
+  &.is-holiday,
   &.is-great {
-    background-image: linear-gradient(var(--calendar-great), var(--calendar-great));
+    background-image: linear-gradient(rgba(235, 87, 87, 0.22), rgba(235, 87, 87, 0.22));
   }
 
   &.is-week {
@@ -631,13 +625,9 @@ const onContentClick = (event: MouseEvent) => {
     background-color: var(--calendar-easter);
   }
 
-  &.is-holiday {
-    background-color: rgba(235, 87, 87, 0.45);
-  }
-
+  &.is-holiday,
   &.is-great {
-    background-color: var(--calendar-great);
-    box-shadow: inset 0 0 0 1px rgba(235, 87, 87, 0.35);
+    background-color: rgba(235, 87, 87, 0.45);
   }
 
   &.is-valaam {

@@ -54,9 +54,6 @@ const OUTLINE_PRIORITY: ReadonlyArray<[marker: string, outline: DayOutline]> = [
 /** Плашки по возрастанию приоритета: пост рисуется поверх седмицы */
 const BANDS: readonly DayBand[] = ["week", "fast"];
 
-/** Круги по возрастанию приоритета. Пасха ниже контуров в CSS, чтобы белый текст Пасхи не перебивался */
-const CIRCLES: readonly DayBackground[] = ["great", "holiday"];
-
 /** Все CSS-классы, которые могут быть у дня (для rangesClasses календаря) */
 export const DAY_CLASSES = [
   "cal-band-week",
@@ -65,7 +62,6 @@ export const DAY_CLASSES = [
   "cal-band-fast",
   "cal-fast-start",
   "cal-fast-end",
-  "cal-great",
   "cal-holiday",
   "cal-outline-valaam",
   "cal-outline-memorial",
@@ -172,13 +168,10 @@ export function buildDayStyles(days: Record<string, string | null>): DayStylesMa
       if (!continuesAfter) classes.push(`cal-${band}-end`);
     }
 
-    for (const circle of CIRCLES) {
-      if (backgrounds.includes(circle)) classes.push(`cal-${circle}`);
-    }
-    const isMajorFeast =
-      backgrounds.includes("easter") ||
-      backgrounds.includes("holiday") ||
-      backgrounds.includes("great");
+    const isHolidayOrGreat =
+      backgrounds.includes("holiday") || backgrounds.includes("great");
+    if (isHolidayOrGreat) classes.push("cal-holiday");
+    const isMajorFeast = backgrounds.includes("easter") || isHolidayOrGreat;
     if (outlines.includes("valaam") && !isMajorFeast) classes.push("cal-outline-valaam");
     if (outlines.includes("memorial")) classes.push("cal-outline-memorial");
     if (backgrounds.includes("easter")) classes.push("cal-easter");

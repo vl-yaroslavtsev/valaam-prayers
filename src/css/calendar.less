@@ -5,7 +5,6 @@
   --calendar-easter: #c93838;
   --calendar-red: var(--red-r-100);
   --calendar-holiday: rgba(235, 87, 87, 0.3);
-  --calendar-great: rgba(235, 87, 87, 0.1); //rgba(235, 87, 87, 0.13);
   --calendar-fast-band: rgba(204, 230, 250, 0.5);
   --calendar-week-band: #f4e6c7;
   --calendar-outline-valaam: #3d8b40;//#2e7d32;
@@ -19,7 +18,6 @@
 .dark {
   --calendar-easter: #a92d2d;
   --calendar-red: #f26b6b;
-  --calendar-great: rgba(235, 87, 87, 0.13);
   --calendar-fast-band: rgba(204, 230, 250, 0.2);
   --calendar-week-band: rgba(244, 221, 171, 0.2);
   --calendar-outline-valaam: #7cc473;
@@ -235,12 +233,6 @@
   }
 
   // Круги. Полупрозрачный цвет лежит на фоне карточки, чтобы плашка под кругом не просвечивала.
-  .cal-great .calendar-day-number {
-    background-color: var(--calendar-card-bg);
-    background-image: linear-gradient(var(--calendar-great), var(--calendar-great));
-    color: var(--calendar-red);
-  }
-
   .cal-holiday .calendar-day-number {
     background-color: var(--calendar-card-bg);
     background-image: linear-gradient(var(--calendar-holiday), var(--calendar-holiday));
