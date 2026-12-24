@@ -354,7 +354,6 @@ onBeforeUnmount(() => {
 .sheet-modal.calendar.calendar-sheet.rite-calendar {
   --f7-sheet-bg-color: #fff;
   --f7-toolbar-bg-color: #fff;
-  --calendar-side-padding: calc(var(--f7-block-padding-horizontal, 16px) + 24px);
   height: auto;
   padding-bottom: calc(20px + var(--f7-safe-area-bottom));
   background: #fff;
@@ -425,7 +424,7 @@ onBeforeUnmount(() => {
       top: auto;
       height: auto;
       min-height: 0;
-      padding: 20px 24px;
+      padding: 20px var(--calendar-side-padding);
       justify-content: space-between;
       overflow: visible;
       border-bottom: 1px solid var(--content-color-black-20);

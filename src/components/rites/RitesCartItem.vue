@@ -48,8 +48,7 @@
       <div v-if="period" class="rite-card__row rite-card__row--period">
         <span class="rite-card__label">Период</span>
         <span class="rite-card__value">
-          {{ period.from }}<template v-if="period.to">&nbsp;-<br class="rite-card__period-break" />
-            {{ period.to }}</template>
+          <span class="rite-card__period-part">{{ period.from }}<template v-if="period.to">&nbsp;-</template></span><template v-if="period.to"><br class="rite-card__period-break" />{{ " " }}<span class="rite-card__period-part">{{ period.to }}</span></template>
         </span>
       </div>
     </div>
@@ -214,6 +213,10 @@ const shortName = computed(() => (item.type ? formatShortName(item.type.shortNam
     flex: 1;
     min-width: 0;
     color: var(--rites-text-secondary);
+  }
+
+  &__period-part {
+    white-space: nowrap;
   }
 
   &__period-break {

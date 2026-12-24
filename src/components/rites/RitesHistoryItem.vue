@@ -30,7 +30,7 @@
             {{ period.to ? "Период поминовения" : "Дата поминовения" }}
           </span>
           <span class="history-item__value">
-            {{ period.from }}<template v-if="period.to"> — {{ period.to }}</template>
+            <span class="history-item__period-part">{{ period.from }}<template v-if="period.to">&nbsp;—</template></span><template v-if="period.to"> <span class="history-item__period-part">{{ period.to }}</span></template>
           </span>
         </div>
       </div>
@@ -174,6 +174,10 @@ const shortName = computed(() => (item.type ? formatShortName(item.type.shortNam
     font-size: 16px;
     line-height: 20px;
     color: var(--history-value);
+  }
+
+  &__period-part {
+    white-space: nowrap;
   }
 
   .history-item__button.button {

@@ -404,7 +404,7 @@ export function getHolidayCategoryData(
           {
             name: "Великие недвунадесятые праздники",
             description:
-              "Великие праздники, не входящие в число двенадцати двунадесятых.",
+              "Великие праздники, не входящие в число двунадесятых.",
             items: resolveEntries(GRAND_FEASTS, year),
           },
         ],
