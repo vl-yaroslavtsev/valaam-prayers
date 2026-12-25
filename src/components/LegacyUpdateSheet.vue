@@ -266,11 +266,6 @@ const swiperRef = useTemplateRef<SwiperContainer>("swiperRef");
 
 const isLastSlide = computed(() => activeSlide.value >= SLIDE_COUNT - 1);
 
-const TEMP_FORCE_SHOW_FOR_TEST = true; // TODO: убрать после теста
-if (TEMP_FORCE_SHOW_FOR_TEST) {
-  settingsStore.setSetting("legacyUpdateNotice", "pending");
-}
-
 watch(
   [() => props.ready, () => settingsStore.shouldShowLegacyUpdateNotice],
   ([isReady, shouldShow]) => {
