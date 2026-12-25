@@ -160,4 +160,34 @@ describe("useDownloadsStore", () => {
     expect(downloadManager.getEstimatedSize).toHaveBeenCalledWith("molitvoslov");
     expect(downloadManager.saveEstimatedSize).toHaveBeenCalledWith("molitvoslov", 40);
   });
+
+  it("перечитывает прогресс при возврате вкладки в видимое состояние (visibilitychange)", async () => {
+    vi.mocked(downloadManager.subscribe).mockReturnValue(() => {});
+    vi.mocked(downloadManager.getProgress).mockResolvedValue(null);
+
+    const store = useDownloadsStore();
+    await store.initStore();
+
+    vi.mocked(downloadManager.getProgress).mockImplementation(async (moduleId) =>
+      moduleId === "liturgicalBooks"
+        ? {
+            moduleId,
+            status: "completed",
+            downloadedBytes: 100,
+            totalBytes: 100,
+            updatedAt: 2,
+          }
+        : null
+    );
+
+    Object.defineProperty(document, "visibilityState", {
+      value: "visible",
+      configurable: true,
+    });
+    document.dispatchEvent(new Event("visibilitychange"));
+
+    await vi.waitFor(() => {
+      expect(store.progress.liturgicalBooks?.status).toBe("completed");
+    });
+  });
 });

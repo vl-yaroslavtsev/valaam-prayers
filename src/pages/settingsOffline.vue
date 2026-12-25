@@ -60,6 +60,7 @@
             <div class="offline-footer">
               <span v-if="pendingAction[item.moduleId] === 'cancel'">Отменяем загрузку...</span>
               <span v-else-if="pendingAction[item.moduleId] === 'delete'">Удаляем данные...</span>
+              <span v-else-if="isWaitingForNetwork(item.moduleId)">Ожидание сети...</span>
               <span v-else-if="showProgress(item.moduleId)" class="offline-accent">
                 <span class="offline-digits">{{ progressNumbers(item.moduleId).current }}</span>
                 МБ из
@@ -300,6 +301,11 @@ function formatMbNumber(bytes: number): string {
 
 function isDownloading(moduleId: DownloadModuleId): boolean {
   return downloadsStore.progress[moduleId]?.status === "downloading";
+}
+
+function isWaitingForNetwork(moduleId: DownloadModuleId): boolean {
+  const progress = downloadsStore.progress[moduleId];
+  return progress?.status === "downloading" && !!progress.waitingForNetwork;
 }
 
 function isPending(moduleId: DownloadModuleId): boolean {

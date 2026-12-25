@@ -1,5 +1,5 @@
 import { defineStore } from "pinia";
-import { reactive } from "vue";
+import { onScopeDispose, reactive } from "vue";
 import { downloadManager } from "@/services/download/DownloadManager";
 import { ALL_MODULE_IDS } from "@/services/download/types";
 import type { DownloadModuleId, DownloadProgress } from "@/services/download/types";
@@ -10,6 +10,7 @@ import type { DownloadModuleId, DownloadProgress } from "@/services/download/typ
  */
 export const useDownloadsStore = defineStore("downloads", () => {
   const progress = reactive<Partial<Record<DownloadModuleId, DownloadProgress>>>({});
+  let visibilityListenerAttached = false;
 
   const refreshProgress = async (moduleId: DownloadModuleId): Promise<void> => {
     const state = await downloadManager.getProgress(moduleId);
@@ -20,13 +21,34 @@ export const useDownloadsStore = defineStore("downloads", () => {
     }
   };
 
+  const refreshAllProgress = async (): Promise<void> => {
+    await Promise.all(ALL_MODULE_IDS.map(refreshProgress));
+  };
+
+  const onVisibilityChange = (): void => {
+    if (document.visibilityState === "visible") {
+      void refreshAllProgress();
+    }
+  };
+
+  onScopeDispose(() => {
+    if (visibilityListenerAttached && typeof document !== "undefined") {
+      document.removeEventListener("visibilitychange", onVisibilityChange);
+      visibilityListenerAttached = false;
+    }
+  });
+
   const initStore = async (): Promise<void> => {
     // Прогресс докачки после перезапуска и автообновления идёт мимо колбэков стора -
     // подписываемся на менеджер, чтобы progress отражал любые скачивания
     downloadManager.subscribe((p) => {
       progress[p.moduleId] = p;
     });
-    await Promise.all(ALL_MODULE_IDS.map(refreshProgress));
+    if (!visibilityListenerAttached && typeof document !== "undefined") {
+      document.addEventListener("visibilitychange", onVisibilityChange);
+      visibilityListenerAttached = true;
+    }
+    await refreshAllProgress();
   };
 
   const getModuleSize = (moduleId: DownloadModuleId, since?: Date): Promise<number> =>

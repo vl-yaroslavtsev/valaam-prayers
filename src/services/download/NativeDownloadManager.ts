@@ -12,6 +12,8 @@ interface Waiter {
   resolve: () => void;
   reject: (error: Error) => void;
   callbacks: Set<ProgressCallback>;
+  startedAt: number;
+  sawDownloading: boolean;
 }
 
 interface ProgressLog {
@@ -79,7 +81,9 @@ export class NativeDownloadManager implements IDownloadManager {
   }
 
   async getProgress(moduleId: DownloadModuleId): Promise<DownloadProgress | null> {
-    return nativeCall("download.getProgress", { moduleId });
+    const progress = await nativeCall("download.getProgress", { moduleId });
+    this.reconcileWaiter(moduleId, progress);
+    return progress;
   }
 
   async isDownloaded(moduleId: DownloadModuleId): Promise<boolean> {
@@ -148,9 +152,41 @@ export class NativeDownloadManager implements IDownloadManager {
       resolve = res;
       reject = rej;
     });
-    const waiter: Waiter = { promise, resolve, reject, callbacks: new Set(onProgress ? [onProgress] : []) };
+    const waiter: Waiter = {
+      promise,
+      resolve,
+      reject,
+      callbacks: new Set(onProgress ? [onProgress] : []),
+      startedAt: Date.now(),
+      sawDownloading: false,
+    };
     this.waiters.set(moduleId, waiter);
     return waiter;
+  }
+
+  /**
+   * Если финальное событие потерялось, пока WebView был в фоне, закрываем зависший waiter
+   * при перечитывании прогресса из нативки (не путая со старым completed до начала checkForUpdate).
+   */
+  private reconcileWaiter(moduleId: DownloadModuleId, progress: DownloadProgress | null): void {
+    const waiter = this.waiters.get(moduleId);
+    if (!waiter || !progress) return;
+
+    if (progress.status === "downloading") {
+      waiter.sawDownloading = true;
+      return;
+    }
+
+    const belongsToThisWaiter = waiter.sawDownloading || progress.updatedAt >= waiter.startedAt;
+    if (!belongsToThisWaiter) return;
+
+    if (progress.status === "completed") {
+      this.settle(moduleId);
+      this.stopProgressLog(moduleId);
+    } else if (progress.status === "error") {
+      this.settle(moduleId, new Error(progress.error ?? "Не удалось скачать"));
+      this.stopProgressLog(moduleId);
+    }
   }
 
   /** Закрывает ожидание модуля: успехом или, если передана ошибка, отказом */
@@ -203,7 +239,11 @@ export class NativeDownloadManager implements IDownloadManager {
   private handleProgress(progress: DownloadProgress): void {
     const log = this.ensureProgressLog(progress.moduleId);
     log.events += 1;
-    this.waiters.get(progress.moduleId)?.callbacks.forEach((callback) => callback(progress));
+    const waiter = this.waiters.get(progress.moduleId);
+    if (waiter && progress.status === "downloading") {
+      waiter.sawDownloading = true;
+    }
+    waiter?.callbacks.forEach((callback) => callback(progress));
     this.listeners.forEach((listener) => listener(progress));
     log.uiUpdates += 1;
 

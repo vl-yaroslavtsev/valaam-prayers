@@ -194,6 +194,44 @@ describe("NativeDownloadManager", () => {
       expect(await manager.getEstimatedSize("saints")).toBe(999);
     });
 
+    it("getProgress закрывает зависший waiter, если финальное событие потерялось в фоне", async () => {
+      backend.on("download.start", () => ({ accepted: true }));
+      const first = manager.startDownload("saints");
+      await vi.waitFor(() => expect(backend.callsOf("download.start")).toHaveLength(1));
+
+      backend.on("download.getProgress", () =>
+        progress("saints", { status: "error", error: "Network lost", updatedAt: Date.now() + 10 })
+      );
+      await manager.getProgress("saints");
+      await expect(first).rejects.toThrow("Network lost");
+
+      // После закрытия waiter повторный startDownload снова зовёт нативку
+      const second = manager.startDownload("saints");
+      await vi.waitFor(() => expect(backend.callsOf("download.start")).toHaveLength(2));
+      backend.emit("download.progress", progress("saints", { status: "completed" }));
+      await expect(second).resolves.toBeUndefined();
+    });
+
+    it("getProgress не закрывает waiter обновления по старому completed до старта checkForUpdate", async () => {
+      backend.on("download.checkForUpdate", () => ({ accepted: true, started: true }));
+      const oldCompletedAt = Date.now() - 60_000;
+      let done = false;
+
+      const promise = manager.checkForUpdate("saints").then(() => {
+        done = true;
+      });
+      await vi.waitFor(() => expect(backend.callsOf("download.checkForUpdate")).toHaveLength(1));
+
+      backend.on("download.getProgress", () => progress("saints", { status: "completed", updatedAt: oldCompletedAt }));
+      await manager.getProgress("saints");
+      await Promise.resolve();
+      expect(done).toBe(false);
+
+      backend.emit("download.progress", progress("saints", { status: "completed", updatedAt: Date.now() + 10 }));
+      await promise;
+      expect(done).toBe(true);
+    });
+
     it("getProgress отдаёт null, если нативка ничего не знает о модуле", async () => {
       backend.on("download.getProgress", () => null);
 
