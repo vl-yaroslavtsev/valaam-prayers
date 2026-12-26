@@ -243,33 +243,44 @@ export function useBookmarks(
         },
       ],
       on: {
+        open: () => {
+          window.visualViewport?.addEventListener("resize", updateDialogPosition);
+          window.visualViewport?.addEventListener("scroll", updateDialogPosition);
+          updateDialogPosition();
+        },
         opened: (dlg) => {
-          console.log("opened", dlg);
           const input = dlg.$el.find("input.bookmark-name-input")[0] as HTMLInputElement | undefined;
           if (!input) {
             return;
           }
-          input.focus();
+          input.focus({ preventScroll: true });
           requestAnimationFrame(() => {
             const end = input.value.length;
             input.setSelectionRange(end, end);
+            updateDialogPosition();
           });
-          
-          if (f7.device.android) {
-            f7.$(window).on("resize", resizeHandler);
-          } else {
-            resizeHandler();
-          }
         },
         close: () => {
-          f7.$(window).off("resize", resizeHandler);
+          window.visualViewport?.removeEventListener("resize", updateDialogPosition);
+          window.visualViewport?.removeEventListener("scroll", updateDialogPosition);
         },
       },
     });
 
-    const resizeHandler = () => {
-      console.log("centerDialog", dialog);
-      dialog.$el[0].scrollIntoView({block: "nearest", behavior: "smooth"});
+    const updateDialogPosition = () => {
+      const el = dialog.el;
+      const viewport = window.visualViewport;
+      if (!el || !viewport) return;
+      if (viewport.offsetTop > 0) {
+        window.scrollTo(0, 0);
+      }
+      const keyboardHeight = Math.max(0, Math.round(window.innerHeight - viewport.height));
+      if (keyboardHeight > 0) {
+        const centerY = Math.round(viewport.offsetTop + viewport.height / 2);
+        el.style.top = `${centerY}px`;
+      } else {
+        el.style.removeProperty("top");
+      }
     };
 
     currentDialog = dialog;
