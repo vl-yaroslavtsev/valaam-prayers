@@ -1178,6 +1178,7 @@ async function submit(): Promise<void> {
 
   .rite-sheet-backdrop {
     overscroll-behavior: none;
+    touch-action: none;
   }
 }
 </style>

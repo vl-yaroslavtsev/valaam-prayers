@@ -244,6 +244,11 @@ function onEnter(event: KeyboardEvent): void {
 </script>
 
 <style lang="less">
+// Шторка при открытии переносится в корень приложения, поэтому селектор от html
+html:has(.rite-amount-sheet.modal-in) .rite-popup .rite-scroll {
+  overflow: hidden;
+}
+
 .rite-amount-sheet {
   --f7-sheet-height: auto;
   --f7-toolbar-height: 60px;
@@ -251,6 +256,7 @@ function onEnter(event: KeyboardEvent): void {
   --f7-toolbar-inner-padding-right: 16px;
   color: var(--content-color-black-primary);
   font-family: "PT Sans", sans-serif;
+  overscroll-behavior: none;
 
   &.sheet-modal {
     bottom: var(--rite-keyboard-inset, 0px);
@@ -277,6 +283,7 @@ function onEnter(event: KeyboardEvent): void {
 
   &__toolbar {
     flex: none;
+    touch-action: none;
 
     .toolbar-inner {
       justify-content: space-between;

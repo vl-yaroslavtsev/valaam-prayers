@@ -532,6 +532,7 @@ html:has(.rite-name-sheet.modal-in) .rite-popup .rite-scroll {
 
   &__toolbar {
     flex: none;
+    touch-action: none;
 
     .toolbar-inner {
       justify-content: space-between;
@@ -564,6 +565,7 @@ html:has(.rite-name-sheet.modal-in) .rite-popup .rite-scroll {
 
   &__footer {
     flex: none;
+    touch-action: none;
     display: grid;
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
     gap: 8px;

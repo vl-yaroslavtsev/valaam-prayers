@@ -211,6 +211,7 @@ export function useBookmarks(
 
     const dialog = f7.dialog.create({
       title: "Изменить закладку",
+      cssClass: "bookmark-edit-dialog",
       destroyOnClose: true,
       closeByBackdropClick: true,
       content: `

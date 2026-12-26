@@ -284,6 +284,7 @@ onMounted(() => {
     inputEl: inputEl.value,
     openIn: "auto",
     cssClass: "rite-calendar",
+    scrollToInput: false,
     // На телефоне календарь открывается листом. Подложка как у остальных листов;
     // закрытие по ней уже включено у календаря по умолчанию
     backdrop: true,
