@@ -2,9 +2,12 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createPinia, setActivePinia } from "pinia";
 import {
   applyLegacySnapshot,
+  consumeLegacyComposedAnchor,
   LEGACY_MIGRATION_DONE_KEY,
   migrateLegacyEmail,
   migrateLegacySettings,
+  peekLegacyComposedAnchor,
+  resolveAnchorPage,
   runLegacyMigrationIfNeeded,
 } from "@/services/migration/legacyMigration";
 import { useFavoritesStore } from "@/stores/favorites";
@@ -220,15 +223,45 @@ describe("legacyMigration", () => {
 
     const composed = historyStore.getItem("prayer:2000");
     expect(composed?.progress).toBeCloseTo(0.625, 4);
-    expect(composed?.pages).toBe(0);
+    // Среднее по главам (10 и 12) = 11 страниц * 4 главы = 44
+    expect(composed?.pages).toBe(44);
     expect(composed?.type).toBe("books");
     expect(composed?.lastReadAt.toISOString()).toBe(newerDate);
+
+    // Сохранился точный якорь главы для первого открытия
+    expect(peekLegacyComposedAnchor("prayer:2000")).toEqual({
+      chapterName: "Глава 3",
+      chapterScroll: 0.5,
+    });
+    expect(consumeLegacyComposedAnchor("prayer:2000")?.chapterName).toBe("Глава 3");
+    expect(peekLegacyComposedAnchor("prayer:2000")).toBeNull();
 
     // Проверяем, что «Сейчас читаю» гидрирует названия и ссылки
     const prayersStore = usePrayersStore();
     const cards = buildLastReadingItems(historyStore.history, prayersStore.getItemById);
     expect(cards.map((c) => c.name)).toEqual(["Молитва 1", "От Матфея"]);
     expect(cards.every((c) => c.url.length > 0)).toBe(true);
+  });
+
+  it("resolveAnchorPage находит точную страницу главы с учётом родительского раздела (От Марка -> Глава 4)", () => {
+    const headers = [
+      { text: "От Матфея", level: 2, page: 1 },
+      { text: "Глава 4", level: 3, page: 15 },
+      { text: "Глава 5", level: 3, page: 25 },
+      { text: "От Марка", level: 2, page: 120 },
+      { text: "Глава 3", level: 3, page: 130 },
+      { text: "Глава 4", level: 3, page: 140 },
+      { text: "Глава 5", level: 3, page: 160 },
+    ];
+
+    const page = resolveAnchorPage(headers, 400, {
+      parentSectionName: "От Марка",
+      chapterName: "Глава 4",
+      chapterScroll: 0.25,
+    });
+
+    // 140 + round(0.25 * (160 - 140)) = 145
+    expect(page).toBe(145);
   });
 
   it("при status = retry не ставит флаг завершения, а при status = empty завершает миграцию", async () => {

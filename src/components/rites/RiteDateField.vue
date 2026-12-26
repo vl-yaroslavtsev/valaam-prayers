@@ -28,7 +28,7 @@
               class="calendar-picker-tile"
               :class="{ 'is-active': index === viewMonth }"
               :disabled="!isMonthAvailable(index)"
-              @click="selectMonth(index)"
+              @click.stop="selectMonth(index)"
             >
               {{ name }}
             </button>
@@ -40,7 +40,7 @@
               type="button"
               class="calendar-picker-tile"
               :class="{ 'is-active': year === viewYear }"
-              @click="selectYear(year)"
+              @click.stop="selectYear(year)"
             >
               {{ year }}
             </button>
@@ -641,6 +641,7 @@ onBeforeUnmount(() => {
 
   .calendar-picker-tile {
     position: relative;
+    isolation: isolate;
     overflow: hidden;
     display: flex;
     align-items: center;

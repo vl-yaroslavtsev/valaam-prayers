@@ -127,7 +127,7 @@ const {
 
 const shouldShowResetButton = (item: FavoriteListItem) =>
   item.canResetProgress !== false &&
-  Boolean((item.progress && item.pages) || item.id === tutorialItemId);
+  Boolean(item.progress || item.id === tutorialItemId);
 
 // Events
 const emit = defineEmits<{

@@ -203,6 +203,11 @@ import { useReadingDevice } from "@/composables/useReadingDevice";
 import { useEdgeBrightnessSwipe } from "@/composables/useEdgeBrightnessSwipe";
 import { useReaderText } from "@/composables/useReaderText";
 import { useReaderSearch } from "@/composables/useReaderSearch";
+import {
+  consumeLegacyComposedAnchor,
+  peekLegacyComposedAnchor,
+  resolveAnchorPage,
+} from "@/services/migration/legacyMigration";
 
 import PrayersTextContentPopup from "@/components/PrayersTextContentPopup.vue";
 import PrayersTextSearchPage from "@/components/PrayersTextSearchPage.vue";
@@ -374,6 +379,22 @@ const { initialProgress, flushProgress, resetProgress } = useReadingProgress({
     textPaginator.value?.setProgress(restoredProgress);
   },
 });
+
+// Точное восстановление позиции для составных книг (compose = true) после миграции
+watch(
+  [isTextCalculating, totalPages, headers],
+  ([calculating, pages, list]) => {
+    if (calculating || pages <= 0 || list.length === 0) return;
+    const anchor = peekLegacyComposedAnchor(props.itemId);
+    if (!anchor) return;
+    consumeLegacyComposedAnchor(props.itemId);
+    const targetPage = resolveAnchorPage(list, pages, anchor);
+    if (targetPage != null) {
+      textPaginator.value?.goToPage(targetPage, false);
+    }
+  },
+  { flush: "post" }
+);
 
 // Главы и подзаголовок
 const subtitlePage = computed(() => scrubPreviewPage.value ?? currentPage.value);

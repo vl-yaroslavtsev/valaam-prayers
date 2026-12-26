@@ -11,10 +11,18 @@ import { useFavoritesStore } from "@/stores/favorites";
 import { usePrayersStore, type PrayerElement, type PrayerSection } from "@/stores/prayers";
 import { useReadingHistoryStore, type ReadingType } from "@/stores/readingHistory";
 import { SETTINGS_KEYS, useSettingsStore, type AppSettings } from "@/stores/settings";
+import type { PaginationCacheItemHeader } from "@/services/storage/PaginationCacheStorage";
 import type { TextTheme } from "@/types/common";
 
-export const LEGACY_MIGRATION_DONE_KEY = "valaam-prayers-legacy-migration-v2";
+export const LEGACY_MIGRATION_DONE_KEY = "valaam-prayers-legacy-migration-v3";
+export const LEGACY_COMPOSED_ANCHORS_KEY = "valaam-prayers-legacy-composed-anchors";
 const RITES_EMAIL_KEY = "rites-email";
+
+export interface LegacyComposedAnchor {
+  chapterName: string;
+  parentSectionName?: string;
+  chapterScroll: number;
+}
 const BARE_NUMERIC_ID_RE = /^\d+$/;
 const DEFAULT_FAVORITE_IDS: ReadonlySet<string> = new Set(
   defaultFavorites.map((item) => item.id)
@@ -416,10 +424,101 @@ function parseLegacyDate(value: unknown): Date {
   return new Date();
 }
 
+function readComposedAnchors(): Record<string, LegacyComposedAnchor> {
+  if (typeof localStorage === "undefined") return {};
+  const parsed = safeParseJson<Record<string, LegacyComposedAnchor>>(
+    localStorage.getItem(LEGACY_COMPOSED_ANCHORS_KEY)
+  );
+  return parsed && typeof parsed === "object" ? parsed : {};
+}
+
+function writeComposedAnchors(anchors: Record<string, LegacyComposedAnchor>): void {
+  if (typeof localStorage === "undefined") return;
+  if (Object.keys(anchors).length === 0) {
+    localStorage.removeItem(LEGACY_COMPOSED_ANCHORS_KEY);
+  } else {
+    localStorage.setItem(LEGACY_COMPOSED_ANCHORS_KEY, JSON.stringify(anchors));
+  }
+}
+
+export function peekLegacyComposedAnchor(itemId: string): LegacyComposedAnchor | null {
+  return readComposedAnchors()[itemId] ?? null;
+}
+
+export function consumeLegacyComposedAnchor(itemId: string): LegacyComposedAnchor | null {
+  const anchors = readComposedAnchors();
+  const anchor = anchors[itemId] ?? null;
+  if (anchor) {
+    delete anchors[itemId];
+    writeComposedAnchors(anchors);
+  }
+  return anchor;
+}
+
+function normalizeHeaderText(text: string): string {
+  return text.trim().replace(/\s+/g, " ").toLowerCase();
+}
+
+/**
+ * По заголовкам пагинатора находит точную страницу главы и смещение внутри неё
+ * для составной книги (`compose = true`), перенесённой из старого приложения.
+ */
+export function resolveAnchorPage(
+  headers: readonly PaginationCacheItemHeader[],
+  totalPages: number,
+  anchor: LegacyComposedAnchor
+): number | null {
+  if (headers.length === 0 || totalPages <= 0) return null;
+
+  const targetChapter = normalizeHeaderText(anchor.chapterName);
+  const targetParent = anchor.parentSectionName
+    ? normalizeHeaderText(anchor.parentSectionName)
+    : null;
+
+  let chapterIdx = -1;
+
+  if (targetParent) {
+    for (let i = 0; i < headers.length; i++) {
+      if (normalizeHeaderText(headers[i].text) !== targetParent) continue;
+      const parentLevel = headers[i].level;
+      for (let j = i + 1; j < headers.length; j++) {
+        if (headers[j].level <= parentLevel) break;
+        if (normalizeHeaderText(headers[j].text) === targetChapter) {
+          chapterIdx = j;
+          break;
+        }
+      }
+      if (chapterIdx >= 0) break;
+    }
+  }
+
+  if (chapterIdx < 0) {
+    chapterIdx = headers.findIndex((h) => normalizeHeaderText(h.text) === targetChapter);
+  }
+
+  if (chapterIdx < 0) return null;
+
+  const chapterHeader = headers[chapterIdx];
+  const startPage = Math.max(1, chapterHeader.page);
+
+  let endPage = totalPages;
+  for (let j = chapterIdx + 1; j < headers.length; j++) {
+    if (headers[j].level <= chapterHeader.level) {
+      endPage = Math.max(startPage, headers[j].page);
+      break;
+    }
+  }
+
+  const scroll = clamp(anchor.chapterScroll, 0, 1);
+  return clamp(startPage + Math.round(scroll * (endPage - startPage)), 1, totalPages);
+}
+
 /**
  * Переносит прогресс чтения (`IndexedDB 'phonegap' → 'read_history'`).
- * Для составных книг (`compose = true`) берётся последняя по дате прочитанная глава
- * и вычисляется приближённый прогресс по книге: `(chapterIndex + chapterScroll) / totalChapters`.
+ * Для составных книг (`compose = true`) берётся последняя по дате прочитанная глава:
+ * - оценивается прогресс и общее число страниц для отображения на главной до первого открытия;
+ * - сохраняется точный якорь (глава + scroll внутри главы), по которому читалка
+ *   при первом открытии книги перейдёт на точное место и запишет реальные страницы.
  */
 export async function migrateLegacyReadHistory(
   items: LegacyReadHistoryItem[] | undefined,
@@ -435,6 +534,7 @@ export async function migrateLegacyReadHistory(
     number,
     { chapterId: number; chapterProgress: number; date: Date }
   >();
+  const composedPageSamples = new Map<number, number[]>();
 
   for (const raw of items) {
     if (!raw || typeof raw !== "object") continue;
@@ -451,6 +551,11 @@ export async function migrateLegacyReadHistory(
     const composedId = findComposedAncestorId(numId, lookup);
 
     if (composedId !== null) {
+      if (pages > 0) {
+        const samples = composedPageSamples.get(composedId) ?? [];
+        samples.push(pages);
+        composedPageSamples.set(composedId, samples);
+      }
       const prev = composedBest.get(composedId);
       if (!prev || date.getTime() > prev.date.getTime()) {
         composedBest.set(composedId, {
@@ -481,9 +586,15 @@ export async function migrateLegacyReadHistory(
     migrated++;
   }
 
+  const anchors = readComposedAnchors();
+  let anchorsChanged = false;
+
   for (const [composedId, entry] of composedBest.entries()) {
     const itemKey = getPrayerItemKey(composedId);
-    if (readingHistoryStore.getItem(itemKey)) continue;
+    const existing = readingHistoryStore.getItem(itemKey);
+    // Если книга уже открывалась в новом приложении (pages > 0), не перезаписываем её прогресс.
+    // Если запись осталась от v2 с pages === 0, обновляем оценку страниц и сохраняем точный якорь.
+    if (existing && existing.pages > 0) continue;
 
     const leaves = collectLeafIds(composedId, lookup);
     if (leaves.length === 0) continue;
@@ -494,9 +605,46 @@ export async function migrateLegacyReadHistory(
         ? clamp((chapterIdx + entry.chapterProgress) / leaves.length, 0, 1)
         : entry.chapterProgress;
 
+    const samples = composedPageSamples.get(composedId);
+    const estimatedPages =
+      samples && samples.length > 0
+        ? Math.max(
+            1,
+            Math.round(
+              (samples.reduce((sum, p) => sum + p, 0) / samples.length) * leaves.length
+            )
+          )
+        : 0;
+
     const type: ReadingType = prayersStore.isBook(composedId) ? "books" : "prayers";
-    await readingHistoryStore.updateProgress(itemKey, bookProgress, 0, type, undefined, entry.date);
+    await readingHistoryStore.updateProgress(
+      itemKey,
+      bookProgress,
+      estimatedPages,
+      type,
+      undefined,
+      entry.date
+    );
+
+    const chapterEl = lookup.elementsById.get(entry.chapterId);
+    if (chapterEl) {
+      const parentSectionName =
+        chapterEl.parent !== null && chapterEl.parent !== composedId
+          ? lookup.sectionsById.get(chapterEl.parent)?.name
+          : undefined;
+      anchors[itemKey] = {
+        chapterName: chapterEl.name,
+        ...(parentSectionName ? { parentSectionName } : {}),
+        chapterScroll: entry.chapterProgress,
+      };
+      anchorsChanged = true;
+    }
+
     migrated++;
+  }
+
+  if (anchorsChanged) {
+    writeComposedAnchors(anchors);
   }
 
   return migrated;

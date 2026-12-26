@@ -1,13 +1,16 @@
 <template>
   <Transition name="fade">
-    <div class="item-progress" v-if="progress && pages">
+    <div class="item-progress" v-if="progress">
       <f7-progressbar :progress="Math.round(progress * 100)" v-if="!loading" />
       <div class="skeleton-text" v-if="loading">
         _____________________
       </div>
-      <div class="progress-text" v-else>
+      <div class="progress-text" v-else-if="pages">
         {{ Math.ceil(progress * pages) || 1 }} из
         {{ pages }} страниц
+      </div>
+      <div class="progress-text" v-else>
+        прочитано {{ Math.round(progress * 100) }}%
       </div>
     </div>
   </Transition>

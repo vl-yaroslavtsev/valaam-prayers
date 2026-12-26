@@ -411,6 +411,7 @@ onBeforeUnmount(destroyCalendar);
 
 .calendar-picker-tile {
   position: relative;
+  isolation: isolate;
   overflow: hidden;
   display: flex;
   align-items: center;
