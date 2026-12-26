@@ -1,5 +1,6 @@
 import { getNativePlatform } from "@/services/native/nativeRpc";
 import { HttpError, NetworkError } from "@/services/loadError";
+import { appStorage } from "@/services/storage/appStorage";
 
 // В production (npm run build) ходим на боевой API, в dev / debug / test — на dev.valaam.ru.
 // Переопределить можно через VITE_PAYMENT_API_URL.
@@ -160,19 +161,19 @@ const randomId = (): string =>
   window.crypto.getRandomValues(new Uint32Array(4)).reduce((acc, el) => acc + el.toString(16), "");
 
 export function getClientId(): string {
-  let id = localStorage.getItem(CLIENT_ID_KEY);
+  let id = appStorage.getItem(CLIENT_ID_KEY);
   if (!id) {
     id = CLIENT_ID_PREFIX + randomId();
-    localStorage.setItem(CLIENT_ID_KEY, id);
+    appStorage.setItem(CLIENT_ID_KEY, id);
   } else if (!id.startsWith(CLIENT_ID_PREFIX)) {
     id = CLIENT_ID_PREFIX + id;
-    localStorage.setItem(CLIENT_ID_KEY, id);
+    appStorage.setItem(CLIENT_ID_KEY, id);
   }
   return id;
 }
 
 export function getConfirmedEmail(): string {
-  return localStorage.getItem(CONFIRMED_EMAIL_KEY) || "";
+  return appStorage.getItem(CONFIRMED_EMAIL_KEY) || "";
 }
 
 /** Адрес без хэша: в ссылке из письма хранится `addr|hash`, в поле почты нужен только addr */
@@ -182,15 +183,15 @@ function emailAddress(value: string): string {
 }
 
 export function getSavedEmail(): string {
-  return localStorage.getItem(EMAIL_KEY) || emailAddress(getConfirmedEmail());
+  return appStorage.getItem(EMAIL_KEY) || emailAddress(getConfirmedEmail());
 }
 
 /** Подтверждённая почта из письма: `addr|hash`. Дальше уходит в запросы вместе с clientId */
 export function rememberConfirmedEmail(email: string | null | undefined): boolean {
   const value = email?.trim();
   if (!value) return false;
-  const prev = localStorage.getItem(CONFIRMED_EMAIL_KEY) || "";
-  localStorage.setItem(CONFIRMED_EMAIL_KEY, value);
+  const prev = appStorage.getItem(CONFIRMED_EMAIL_KEY) || "";
+  appStorage.setItem(CONFIRMED_EMAIL_KEY, value);
   return value !== prev;
 }
 
@@ -202,7 +203,7 @@ export function rememberConfirmedEmailFromUrl(url: string): boolean {
 }
 
 export function saveEmail(email: string): void {
-  localStorage.setItem(EMAIL_KEY, email.trim());
+  appStorage.setItem(EMAIL_KEY, email.trim());
 }
 
 async function request<T>(
@@ -213,7 +214,7 @@ async function request<T>(
   let controller: AbortController | null = null;
   let timer: ReturnType<typeof setTimeout> | null = null;
   let timedOut = false;
-  let fetchInit = init;
+  let fetchInit: RequestInit = { cache: "no-store", ...init };
 
   if (!init.signal && !init.keepalive && timeoutMs > 0) {
     controller = new AbortController();
@@ -221,7 +222,7 @@ async function request<T>(
       timedOut = true;
       controller?.abort();
     }, timeoutMs);
-    fetchInit = { ...init, signal: controller.signal };
+    fetchInit = { ...fetchInit, signal: controller.signal };
   }
 
   try {
@@ -372,7 +373,7 @@ async function loadRitesPage(
 
   const { items, nav, confirmedEmail } = result.data;
   if (confirmedEmail) {
-    localStorage.setItem(CONFIRMED_EMAIL_KEY, confirmedEmail);
+    appStorage.setItem(CONFIRMED_EMAIL_KEY, confirmedEmail);
   }
   const rawTotalPages = nav?.totalPages;
   const totalPages =

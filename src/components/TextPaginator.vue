@@ -61,6 +61,7 @@ import { usePaginationCache } from "@/composables/usePaginationCache";
 import { useDelayed } from "@/composables/useDelayed";
 
 import type { PaginationCacheItemHeader } from "@/services/storage/PaginationCacheStorage";
+import { appStorage } from "@/services/storage/appStorage";
 import type { Swiper } from "swiper";
 import type { Language } from "@/types/common";
 import { paginateText, type SearchMatch } from "@/text-processing-v3";
@@ -175,12 +176,12 @@ const PROGRESS_MODE_KEY = "valaam-prayers-reading-progress-mode";
 const readProgressMode = (value: string | null): ReadingProgressMode =>
   value === "page" || value === "percent" ? value : "fraction";
 
-const progressMode = ref<ReadingProgressMode>(readProgressMode(localStorage.getItem(PROGRESS_MODE_KEY)));
+const progressMode = ref<ReadingProgressMode>(readProgressMode(appStorage.getItem(PROGRESS_MODE_KEY)));
 
 const cycleProgressMode = () => {
   const next = PROGRESS_MODES[(PROGRESS_MODES.indexOf(progressMode.value) + 1) % PROGRESS_MODES.length];
   progressMode.value = next;
-  localStorage.setItem(PROGRESS_MODE_KEY, next);
+  appStorage.setItem(PROGRESS_MODE_KEY, next);
 };
 const calculatingProgress = ref<number>(0);
 let calculatingTarget = 0;

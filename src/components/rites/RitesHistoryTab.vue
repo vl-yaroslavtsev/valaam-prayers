@@ -189,6 +189,7 @@ import LoadErrorState from "@/components/LoadErrorState.vue";
 import SvgIcon from "@/components/SvgIcon.vue";
 import { useTheme } from "@/composables/useTheme";
 import { classifyLoadError, type LoadErrorKind } from "@/services/loadError";
+import { appStorage } from "@/services/storage/appStorage";
 import {
   getConfirmedEmail,
   loadHistoryFilter,
@@ -224,22 +225,14 @@ const iconColor = computed(() => (isDarkMode.value ? "white" : "black-primary"))
 const HISTORY_EDIT_HINT_DISMISSED_KEY = "rites_history_edit_hint_dismissed";
 
 function readEditHintDismissed(): boolean {
-  try {
-    return localStorage.getItem(HISTORY_EDIT_HINT_DISMISSED_KEY) === "1";
-  } catch {
-    return false;
-  }
+  return appStorage.getItem(HISTORY_EDIT_HINT_DISMISSED_KEY) === "1";
 }
 
 const editHintDismissed = ref(readEditHintDismissed());
 
 function dismissEditHint(): void {
   editHintDismissed.value = true;
-  try {
-    localStorage.setItem(HISTORY_EDIT_HINT_DISMISSED_KEY, "1");
-  } catch {
-    // Игнорируем ограничения хранилища
-  }
+  appStorage.setItem(HISTORY_EDIT_HINT_DISMISSED_KEY, "1");
 }
 
 // Планшетная вёрстка как в корзине: от 744px

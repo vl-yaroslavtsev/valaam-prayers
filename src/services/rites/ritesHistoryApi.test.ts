@@ -73,6 +73,8 @@ describe("loadHistoryRites", () => {
     expect(query.get("orderBy")).toBe("paymentDate");
     expect(query.get("page")).toBe("1");
     expect(query.get("perPage")).toBe("20");
+    const lastCall = [...fetchMock.mock.calls].reverse().find(([url]) => !String(url).includes("/statuses"));
+    expect(lastCall?.[1]?.cache).toBe("no-store");
   });
 
   it("выбранные статус, требы и порядок попадают в запрос", async () => {

@@ -1,6 +1,7 @@
 import { defineStore } from "pinia";
 import { ref, readonly } from "vue";
 import { scheduleReminderSync, type ReminderSyncMode } from "@/services/native/reminderCalendar";
+import { appStorage } from "@/services/storage/appStorage";
 
 export const REMINDERS_STORAGE_KEY = "valaam-prayers-reminders";
 
@@ -89,7 +90,7 @@ export const useRemindersStore = defineStore("reminders", () => {
   const state = ref<RemindersState>(createDefaultState());
 
   const save = () => {
-    localStorage.setItem(REMINDERS_STORAGE_KEY, JSON.stringify(state.value));
+    appStorage.setItem(REMINDERS_STORAGE_KEY, JSON.stringify(state.value));
   };
 
   const sync = (mode: ReminderSyncMode) => {
@@ -97,7 +98,7 @@ export const useRemindersStore = defineStore("reminders", () => {
   };
 
   const load = () => {
-    const raw = localStorage.getItem(REMINDERS_STORAGE_KEY);
+    const raw = appStorage.getItem(REMINDERS_STORAGE_KEY);
     if (raw === null) return;
     try {
       const saved = JSON.parse(raw) as Partial<RemindersState>;

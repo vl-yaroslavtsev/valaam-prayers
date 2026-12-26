@@ -32,6 +32,7 @@
 - `favorites`: `id` (строка); колонки `type`, `sort` (User DB).
 - `bookmarks`: `id` (строка); колонка `itemId` (строка) (User DB).
 - `reading-history`: `id` (строка); колонка `lastReadAt` (ISO, хранится как миллисекунды) (User DB).
+- `user-kv`: `key` (строка); пользовательские настройки, напоминания, `rites-client-id` / `rites-confirmedEmail` (User DB). **В `localStorage` напрямую ничего писать нельзя** — в Android SDK ЮKassa `AdditionalInfoWebViewActivity.onDestroy()` вызывает `WebStorage.getInstance().deleteAllData()` и стирает `localStorage` и `IndexedDB` приложения; используйте `appStorage` (`src/services/storage/appStorage.ts`).
 - `metadata`: `key` (строка).
 
 Методы (все асинхронные, значения хранятся как JSON-строка payload без потерь неизвестных полей):

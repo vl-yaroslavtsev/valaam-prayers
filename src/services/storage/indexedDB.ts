@@ -176,6 +176,8 @@ const DB_VERSION: number = 10;
 
 let db: IDBPDatabase<ValaamDB> | null = null;
 let initPromise: Promise<void> | null = null;
+/** Растёт при явном closeDB() (например, resetIndexedDB в тестах), чтобы старые инстансы не писали в новую БД */
+let dbGeneration = 0;
 
 async function initIndexedDB() {
   db = await openDB<ValaamDB>(DB_NAME, DB_VERSION, {
@@ -352,6 +354,8 @@ async function initIndexedDB() {
       }
     },
     terminated () {
+      db = null;
+      initPromise = null;
     }
   });
 }
@@ -381,19 +385,59 @@ function getDB(): IDBPDatabase<ValaamDB> {
   return db;
 }
 
+function getDBGeneration(): number {
+  return dbGeneration;
+}
+
+/**
+ * Гарантирует открытое соединение с БД (переоткрывает, если соединение было разорвано извне)
+ */
+async function ensureDB(expectedGeneration?: number): Promise<IDBPDatabase<ValaamDB>> {
+  if (expectedGeneration !== undefined && expectedGeneration !== dbGeneration) {
+    throw new DOMException("Database connection was closed", "InvalidStateError");
+  }
+  await initDB();
+  return getDB();
+}
+
 /**
  * Закрыть соединение с базой данных
  */
 function closeDB(): void {
+  dbGeneration++;
   if (db) {
-    db.close();
+    try {
+      db.close();
+    } catch {
+      // Соединение могло быть уже закрыто системой
+    }
     db = null;
   }
   initPromise = null;
 }
 
+/**
+ * Принудительно переоткрывает БД после внешнего сброса WebStorage (без смены поколения)
+ */
+async function reopenDB(expectedGeneration?: number): Promise<IDBPDatabase<ValaamDB>> {
+  if (expectedGeneration !== undefined && expectedGeneration !== dbGeneration) {
+    throw new DOMException("Database connection was closed", "InvalidStateError");
+  }
+  if (db) {
+    try {
+      db.close();
+    } catch {
+      // Соединение могло быть уже закрыто системой
+    }
+    db = null;
+  }
+  initPromise = null;
+  await initDB();
+  return getDB();
+}
 
-export { initDB, getDB, closeDB }
+
+export { initDB, getDB, getDBGeneration, ensureDB, closeDB, reopenDB }
 
 // Экспортируем тип схемы для использования в других модулях
 export type { ValaamDB }; 

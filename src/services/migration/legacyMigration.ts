@@ -6,6 +6,7 @@ import type {
 } from "@/services/native/protocol";
 import { saveEmail } from "@/services/rites/ritesApi";
 import { readingHistoryStorage } from "@/services/storage";
+import { appStorage } from "@/services/storage/appStorage";
 import defaultFavorites from "@/services/storage/data/defaultFavorites.json";
 import { useFavoritesStore } from "@/stores/favorites";
 import { usePrayersStore, type PrayerElement, type PrayerSection } from "@/stores/prayers";
@@ -111,7 +112,7 @@ function clamp(value: number, min: number, max: number): number {
 }
 
 function isSettingUnset(storageKey: string): boolean {
-  return localStorage.getItem(storageKey) === null;
+  return appStorage.getItem(storageKey) === null;
 }
 
 /**
@@ -214,7 +215,7 @@ export function migrateLegacySettings(rawSettingsJson: string | null | undefined
  * Переносит сохранённый email для записок (`ru.valaam.prayers_rite-email` → `rites-email`).
  */
 export function migrateLegacyEmail(rawEmailJson: string | null | undefined): boolean {
-  if (!rawEmailJson || localStorage.getItem(RITES_EMAIL_KEY)) return false;
+  if (!rawEmailJson || appStorage.getItem(RITES_EMAIL_KEY)) return false;
   const parsed = safeParseJson<unknown>(rawEmailJson);
   const candidate = typeof parsed === "string" ? parsed.trim() : rawEmailJson.trim();
   if (!candidate || !candidate.includes("@")) return false;
@@ -425,19 +426,17 @@ function parseLegacyDate(value: unknown): Date {
 }
 
 function readComposedAnchors(): Record<string, LegacyComposedAnchor> {
-  if (typeof localStorage === "undefined") return {};
   const parsed = safeParseJson<Record<string, LegacyComposedAnchor>>(
-    localStorage.getItem(LEGACY_COMPOSED_ANCHORS_KEY)
+    appStorage.getItem(LEGACY_COMPOSED_ANCHORS_KEY)
   );
   return parsed && typeof parsed === "object" ? parsed : {};
 }
 
 function writeComposedAnchors(anchors: Record<string, LegacyComposedAnchor>): void {
-  if (typeof localStorage === "undefined") return;
   if (Object.keys(anchors).length === 0) {
-    localStorage.removeItem(LEGACY_COMPOSED_ANCHORS_KEY);
+    appStorage.removeItem(LEGACY_COMPOSED_ANCHORS_KEY);
   } else {
-    localStorage.setItem(LEGACY_COMPOSED_ANCHORS_KEY, JSON.stringify(anchors));
+    appStorage.setItem(LEGACY_COMPOSED_ANCHORS_KEY, JSON.stringify(anchors));
   }
 }
 
@@ -706,8 +705,7 @@ export async function applyLegacySnapshot(snapshot: LegacyStorageSnapshot): Prom
  * через нативный мост (`legacy.readStorage`).
  */
 export async function runLegacyMigrationIfNeeded(): Promise<void> {
-  if (typeof localStorage === "undefined") return;
-  if (localStorage.getItem(LEGACY_MIGRATION_DONE_KEY) === "done") return;
+  if (appStorage.getItem(LEGACY_MIGRATION_DONE_KEY) === "done") return;
 
   const supported = await ensureNativeBridge("legacyMigration");
   if (!supported) return;
@@ -716,7 +714,7 @@ export async function runLegacyMigrationIfNeeded(): Promise<void> {
     const snapshot = await nativeCall("legacy.readStorage");
     const completed = await applyLegacySnapshot(snapshot);
     if (completed) {
-      localStorage.setItem(LEGACY_MIGRATION_DONE_KEY, "done");
+      appStorage.setItem(LEGACY_MIGRATION_DONE_KEY, "done");
     }
   } catch (err) {
     console.warn("Legacy migration failed, will retry on next launch:", err);

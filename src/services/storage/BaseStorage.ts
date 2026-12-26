@@ -1,46 +1,69 @@
 import { toRaw } from "vue";
 import { IDBPDatabase, StoreNames } from "idb";
-import { getDB, ValaamDB } from "./indexedDB";
+import { ensureDB, getDB, getDBGeneration, reopenDB, ValaamDB } from "./indexedDB";
 import type { TableStorage } from "./types";
+
+function isClosedDbError(error: unknown): boolean {
+  if (!error || typeof error !== "object") return false;
+  const name = (error as { name?: unknown }).name;
+  return name === "InvalidStateError" || name === "AbortError";
+}
 
 export class BaseStorage<T extends StoreNames<ValaamDB>> implements TableStorage<ValaamDB[T]['key'], ValaamDB[T]['value']> {
   protected name: T;
-  protected db: IDBPDatabase<ValaamDB>;
+  private readonly generation: number;
 
   constructor(name: T) {
     this.name = name;
-    this.db = getDB();
-  } 
+    this.generation = getDBGeneration();
+  }
+
+  protected get db(): IDBPDatabase<ValaamDB> {
+    return getDB();
+  }
+
+  protected async withDb<R>(op: (db: IDBPDatabase<ValaamDB>) => Promise<R>): Promise<R> {
+    const current = await ensureDB(this.generation);
+    try {
+      return await op(current);
+    } catch (error) {
+      if (!isClosedDbError(error)) throw error;
+      const fresh = await reopenDB(this.generation);
+      return op(fresh);
+    }
+  }
 
   async get(id: ValaamDB[T]['key']) {
-    return this.db.get(this.name, id);
+    return this.withDb((db) => db.get(this.name, id));
   }
 
   async getMany(ids: ValaamDB[T]['key'][]) {
-    const tx = this.db.transaction(this.name, "readonly");
-    const results = await Promise.all(ids.map((id) => tx.store.get(id)));
-    await tx.done;
-    return results;
+    return this.withDb(async (db) => {
+      const tx = db.transaction(this.name, "readonly");
+      const results = await Promise.all(ids.map((id) => tx.store.get(id)));
+      await tx.done;
+      return results;
+    });
   }
 
   async getAll() {
-    return this.db.getAll(this.name);
+    return this.withDb((db) => db.getAll(this.name));
   }
 
   async put(item: ValaamDB[T]['value']) {
-    return this.db.put(this.name, toRaw(item));
+    return this.withDb((db) => db.put(this.name, toRaw(item)));
   }
 
   async putAll(items: ValaamDB[T]['value'][]) {
-    return Promise.all(items.map(item => this.db.put(this.name, toRaw(item))));
+    return this.withDb((db) => Promise.all(items.map((item) => db.put(this.name, toRaw(item)))));
   }
 
-  async delete(id: ValaamDB[T]['key']) {    
-    return this.db.delete(this.name, id);
+  async delete(id: ValaamDB[T]['key']) {
+    return this.withDb((db) => db.delete(this.name, id));
   }
 
   async clear() {
-    return this.db.clear(this.name);
+    return this.withDb((db) => db.clear(this.name));
   }
 
 }

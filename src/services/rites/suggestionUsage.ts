@@ -1,3 +1,5 @@
+import { appStorage } from "@/services/storage/appStorage";
+
 /** Сколько раз в форме записки вводили имя или пометку. Ключ — текст без учёта регистра */
 
 const STORAGE_KEY = "rite-suggestion-usage";
@@ -24,7 +26,7 @@ function isCountMap(value: unknown): value is Record<string, number> {
 
 export function readSuggestionUsage(): SuggestionUsage {
   try {
-    const raw = localStorage.getItem(STORAGE_KEY);
+    const raw = appStorage.getItem(STORAGE_KEY);
     if (!raw) return emptyUsage();
     const data = JSON.parse(raw) as Partial<SuggestionUsage>;
     return {
@@ -45,6 +47,6 @@ export function rememberSuggestion(kind: SuggestionKind, value: string): Suggest
     ...usage,
     [kind]: { ...usage[kind], [key]: (usage[kind][key] ?? 0) + 1 },
   };
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
+  appStorage.setItem(STORAGE_KEY, JSON.stringify(next));
   return next;
 }

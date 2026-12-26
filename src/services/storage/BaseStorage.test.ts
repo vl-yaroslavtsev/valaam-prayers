@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { MetadataStorage } from "@/services/storage/MetadataStorage";
+import { getDB } from "@/services/storage/indexedDB";
 import { resetIndexedDB } from "@/test/helpers";
 
 describe("BaseStorage", () => {
@@ -39,5 +40,14 @@ describe("BaseStorage", () => {
     expect(results[0]).toMatchObject({ key: "c", value: 3 });
     expect(results[1]).toBeUndefined();
     expect(results[2]).toMatchObject({ key: "a", value: 1 });
+  });
+
+  it("автоматически переоткрывает БД, если соединение было закрыто извне", async () => {
+    await storage.put({ key: "before", value: 1, updatedAt: new Date() });
+
+    getDB().close();
+
+    await storage.put({ key: "after", value: 2, updatedAt: new Date() });
+    expect(await storage.get("after")).toMatchObject({ key: "after", value: 2 });
   });
 });

@@ -16,6 +16,7 @@ import { CalendarDaysStorage } from "./CalendarDaysStorage";
 import { CalendarMarkersStorage } from "./CalendarMarkersStorage";
 import { CALENDAR_ICONS_CACHE, IconCacheStorage, MONASTERY_IMAGES_CACHE, SAINT_ICONS_CACHE } from "./IconCacheStorage";
 import { DownloadProgressStorage } from "./DownloadProgressStorage";
+import { appStorage, initAppStorage, resetAppStorageToBrowser } from "./appStorage";
 import {
   NativeCalendarMarkersStorage,
   NativeMetadataStorage,
@@ -51,7 +52,12 @@ let downloadProgressStorage: DownloadProgressStorage | null = null;
 /** Ключ в metadata: избранное по умолчанию уже засеяно (в IDB это делает upgrade() в indexedDB.ts) */
 const FAVORITES_SEEDED_KEY = "native_favorites_seeded";
 
-/** Нативная БД: контент и данные пользователя. В IDB остаются pagination-cache, thoughts-* и (в браузере) всё остальное. */
+/**
+ * Нативная БД: контент и данные пользователя. В IDB остаются только пересчитываемые кэши
+ * (`pagination-cache`, `thoughts-*`) и (в браузере) всё остальное.
+ * В `localStorage` напрямую ничего писать нельзя — Android SDK ЮKassa вызывает
+ * `WebStorage.getInstance().deleteAllData()` и стирает его; для key-value всегда используйте `appStorage` (`user-kv`).
+ */
 function initNativeStorage(): void {
   prayersIndexStorage = new NativeTableStorage<number, ValaamDB["prayers-index"]["value"]>("prayers-index");
   sectionsStorage = new NativeTableStorage<number, ValaamDB["prayer-sections"]["value"]>("prayer-sections");
@@ -114,13 +120,16 @@ async function initStorage() {
     // Сторы читают таблицы при старте: сначала нативка должна применить индексы seed
     await waitForSeedIndexes();
     initNativeStorage();
+    await initAppStorage();
     await seedNativeFavorites();
   } else {
+    resetAppStorageToBrowser();
     initIdbStorage();
   }
 }
 
 export {
+  appStorage,
   initStorage,
   initStorageError,
   prayersIndexStorage,

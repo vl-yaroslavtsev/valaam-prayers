@@ -2,6 +2,7 @@ import { defineStore } from "pinia";
 import { computed, ref, readonly } from "vue";
 import type { Language, LanguageScope, TextTheme } from "@/types/common";
 import { device } from "@/js/device";
+import { appStorage } from "@/services/storage/appStorage";
 
 // Единый префикс для всех настроек
 const SETTINGS_PREFIX = "valaam-prayers-";
@@ -180,7 +181,7 @@ export const useSettingsStore = defineStore("settings", () => {
     // Миграция старых настроек
     Object.keys(DEFAULT_SETTINGS).forEach((key) => {
       const storageKey = getStorageKey(key as keyof AppSettings);
-      const saved = localStorage.getItem(storageKey);
+      const saved = appStorage.getItem(storageKey);
       if (saved !== null) {
         try {
           const parsedValue = JSON.parse(saved);
@@ -195,7 +196,7 @@ export const useSettingsStore = defineStore("settings", () => {
     // Миграция: если пользователь ранее выставлял ручную яркость (readingBrightness !== -1),
     // сохраняем ручной режим вместо системной яркости по умолчанию.
     if (
-      localStorage.getItem(SETTINGS_KEYS.USE_SYSTEM_BRIGHTNESS) === null &&
+      appStorage.getItem(SETTINGS_KEYS.USE_SYSTEM_BRIGHTNESS) === null &&
       settings.value.readingBrightness !== -1
     ) {
       settings.value.useSystemBrightness = false;
@@ -251,7 +252,7 @@ export const useSettingsStore = defineStore("settings", () => {
   ) => {
     settings.value[key] = value;
     const storageKey = getStorageKey(key);
-    localStorage.setItem(storageKey, JSON.stringify(value));
+    appStorage.setItem(storageKey, JSON.stringify(value));
       };
 
   // Удобные геттеры

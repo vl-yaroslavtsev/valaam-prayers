@@ -13,6 +13,7 @@ const TABLE_KEYS: Record<string, string> = {
   favorites: "id",
   bookmarks: "id",
   "reading-history": "id",
+  "user-kv": "key",
   metadata: "key",
 };
 
