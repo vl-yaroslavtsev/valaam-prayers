@@ -33,6 +33,7 @@ export interface UseReadingHintsOptions {
   isPageNavHidden: Readonly<Ref<boolean>>;
   isChapterNavActive: Readonly<Ref<boolean>>;
   isBookmarkNavActive: Readonly<Ref<boolean>>;
+  isModalOpen?: Readonly<Ref<boolean>>;
   toolbars: ReadingHintsToolbars;
   onOpenSettings: () => void;
 }
@@ -57,6 +58,7 @@ export function useReadingHints({
   isPageNavHidden,
   isChapterNavActive,
   isBookmarkNavActive,
+  isModalOpen,
   toolbars,
   onOpenSettings,
 }: UseReadingHintsOptions) {
@@ -120,35 +122,51 @@ export function useReadingHints({
       showSpotlightHint(key, targets, markSeen);
     };
 
-    watch(isActive, (active, _prev, onCleanup) => {
-      if (!active) {
-        if (activeHintKey === key) {
-          closeActiveHint();
-        }
-        return;
-      }
-      if (!shouldShow.value || tutorial.isBasicsTutorialActive.value || activeHintTargets.value) {
-        return;
-      }
+    const isBlockedByModal = () => Boolean(isModalOpen?.value);
 
-      let cancelled = false;
-      let timer: ReturnType<typeof setTimeout> | null = null;
-      onCleanup(() => {
-        cancelled = true;
-        if (timer) clearTimeout(timer);
-      });
-
-      nextTick(() => {
-        if (cancelled || !isActive.value) return;
-        timer = setTimeout(() => {
-          timer = null;
-          if (cancelled || !isActive.value || !shouldShow.value || activeHintTargets.value) {
-            return;
+    watch(
+      () => [isActive.value, isBlockedByModal()] as const,
+      ([active, modalOpen], _prev, onCleanup) => {
+        if (!active) {
+          if (activeHintKey === key) {
+            closeActiveHint();
           }
-          show();
-        }, HINT_SHOW_DELAY_MS);
-      });
-    });
+          return;
+        }
+        if (
+          modalOpen ||
+          !shouldShow.value ||
+          tutorial.isBasicsTutorialActive.value ||
+          activeHintTargets.value
+        ) {
+          return;
+        }
+
+        let cancelled = false;
+        let timer: ReturnType<typeof setTimeout> | null = null;
+        onCleanup(() => {
+          cancelled = true;
+          if (timer) clearTimeout(timer);
+        });
+
+        nextTick(() => {
+          if (cancelled || !isActive.value || isBlockedByModal()) return;
+          timer = setTimeout(() => {
+            timer = null;
+            if (
+              cancelled ||
+              !isActive.value ||
+              isBlockedByModal() ||
+              !shouldShow.value ||
+              activeHintTargets.value
+            ) {
+              return;
+            }
+            show();
+          }, HINT_SHOW_DELAY_MS);
+        });
+      }
+    );
   };
 
   registerNavHint({
@@ -171,31 +189,34 @@ export function useReadingHints({
     copy: BOOKMARK_NAV_HINT_COPY,
   });
 
-  watch([isNavbarHidden, isPageNavHidden], ([navHidden, pageNavHidden], _prev, onCleanup) => {
-    if (navHidden || pageNavHidden || !tutorial.shouldShowBarsHint.value) return;
-    const timer = setTimeout(() => {
-      if (isNavbarHidden.value || isPageNavHidden.value) return;
-      const targets: SpotlightTarget[] = (toolbars.navbar.value?.getIconTargets() ?? [])
-        .filter((target): target is { key: NavbarIconKey; el: HTMLElement } => Boolean(target.el))
-        .map((target) => ({
-          title: TOP_MENU_HINT_COPY[target.key].title,
-          text: TOP_MENU_HINT_COPY[target.key].text,
-          getTargetEl: () => target.el,
-          shape: "circle" as const,
-        }));
-      const resetEl = toolbars.pageNav.value?.getResetLinkEl();
-      if (resetEl) {
-        targets.push({
-          title: RESET_PROGRESS_HINT.title,
-          text: RESET_PROGRESS_HINT.text,
-          getTargetEl: () => resetEl,
-          shape: "circle",
-        });
-      }
-      showSpotlightHint("bars", targets, tutorial.markBarsHintSeen);
-    }, HINT_SHOW_DELAY_MS);
-    onCleanup(() => clearTimeout(timer));
-  });
+  watch(
+    () => [isNavbarHidden.value, isPageNavHidden.value, Boolean(isModalOpen?.value)] as const,
+    ([navHidden, pageNavHidden, modalOpen], _prev, onCleanup) => {
+      if (navHidden || pageNavHidden || modalOpen || !tutorial.shouldShowBarsHint.value) return;
+      const timer = setTimeout(() => {
+        if (isNavbarHidden.value || isPageNavHidden.value || isModalOpen?.value) return;
+        const targets: SpotlightTarget[] = (toolbars.navbar.value?.getIconTargets() ?? [])
+          .filter((target): target is { key: NavbarIconKey; el: HTMLElement } => Boolean(target.el))
+          .map((target) => ({
+            title: TOP_MENU_HINT_COPY[target.key].title,
+            text: TOP_MENU_HINT_COPY[target.key].text,
+            getTargetEl: () => target.el,
+            shape: "circle" as const,
+          }));
+        const resetEl = toolbars.pageNav.value?.getResetLinkEl();
+        if (resetEl) {
+          targets.push({
+            title: RESET_PROGRESS_HINT.title,
+            text: RESET_PROGRESS_HINT.text,
+            getTargetEl: () => resetEl,
+            shape: "circle",
+          });
+        }
+        showSpotlightHint("bars", targets, tutorial.markBarsHintSeen);
+      }, HINT_SHOW_DELAY_MS);
+      onCleanup(() => clearTimeout(timer));
+    }
+  );
 
   return {
     activeHintTargets,

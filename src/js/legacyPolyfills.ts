@@ -66,3 +66,33 @@ if (typeof window !== "undefined" && typeof window.AbortController === "undefine
   (window as unknown as Record<string, unknown>).AbortController = FallbackAbortController;
   (window as unknown as Record<string, unknown>).AbortSignal = FallbackAbortSignal;
 }
+
+// Flexbox gap появился в Chrome 84 / Safari 14.1. На старых Android WebView (Chrome 60–83)
+// помечаем <html> классом no-flex-gap, чтобы CSS мог включить margin-fallback только там.
+function markMissingFlexGap() {
+  if (typeof document === "undefined" || !document.documentElement) return;
+  const detect = () => {
+    if (!document.body) return;
+    const flex = document.createElement("div");
+    flex.style.display = "flex";
+    flex.style.flexDirection = "column";
+    flex.style.rowGap = "1px";
+    flex.style.position = "absolute";
+    flex.style.visibility = "hidden";
+    flex.appendChild(document.createElement("div"));
+    flex.appendChild(document.createElement("div"));
+    document.body.appendChild(flex);
+    const isSupported = flex.scrollHeight === 1;
+    flex.remove();
+    if (!isSupported) {
+      document.documentElement.classList.add("no-flex-gap");
+    }
+  };
+  if (document.body) {
+    detect();
+  } else {
+    document.addEventListener("DOMContentLoaded", detect, { once: true });
+  }
+}
+
+markMissingFlexGap();

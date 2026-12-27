@@ -76,6 +76,7 @@ export default async ({ mode }) => {
           type: "module",
         },
         injectManifest: {
+          maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
           globPatterns: [
             "**/*.{woff,woff2,js,css,png,jpg,svg,html}",
             "**/manifest*.json",

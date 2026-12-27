@@ -18,6 +18,7 @@
       class="calendar-day-swiper"
       :slidesPerView="1"
       :initialSlide="initialSlideIndex"
+      :roundLengths="true"
       :spaceBetween="16"
       :speed="300"
       :threshold="5"
@@ -310,6 +311,11 @@ const onTabShow = () => {
 const onSwiperInit = () => {
   tabEl = swiperRef.value?.closest(".tab") ?? null;
   tabEl?.addEventListener("tab:show", onTabShow);
+  const swiper = swiperRef.value?.swiper;
+  const index = currentIndex.value;
+  if (swiper && index >= 0 && swiper.activeIndex !== index) {
+    swiper.slideTo(index, 0, false);
+  }
   syncNavbarScroll();
 };
 

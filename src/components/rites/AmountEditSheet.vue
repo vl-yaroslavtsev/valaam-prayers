@@ -95,7 +95,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, nextTick, ref, watch } from "vue";
+import { computed, nextTick, onBeforeUnmount, ref, watch } from "vue";
 import { focusSheetInput, useSheetFocusScrollLock } from "@/composables/focusSheetInput";
 import { useKeyboardInset } from "@/composables/useKeyboardInset";
 import {
@@ -174,6 +174,7 @@ function fillDraft(): void {
 }
 
 watch(opened, (isOpen) => {
+  document.documentElement.classList.toggle("rite-amount-sheet-open", isOpen);
   if (isOpen) fillDraft();
 }, { flush: "sync" });
 
@@ -237,6 +238,10 @@ function apply(): void {
   opened.value = false;
 }
 
+onBeforeUnmount(() => {
+  document.documentElement.classList.remove("rite-amount-sheet-open");
+});
+
 function onEnter(event: KeyboardEvent): void {
   event.preventDefault();
   apply();
@@ -244,8 +249,8 @@ function onEnter(event: KeyboardEvent): void {
 </script>
 
 <style lang="less">
-// Шторка при открытии переносится в корень приложения, поэтому селектор от html
-html:has(.rite-amount-sheet.modal-in) .rite-popup .rite-scroll {
+// Шторка при открытии переносится в корень приложения, поэтому класс на html (без :has() для Chrome < 105)
+html.rite-amount-sheet-open .rite-popup .rite-scroll {
   overflow: hidden;
 }
 

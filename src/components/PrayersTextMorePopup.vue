@@ -11,7 +11,7 @@
           <SvgIcon icon="search" :color="rowIconColor" :size="24" />
         </template>
       </f7-list-item>
-      <f7-list-item title="Режим обучания" link no-chevron @click.prevent="onTutorial">
+      <f7-list-item title="Режим обучения" link no-chevron @click.prevent="onTutorial">
         <template #media>
           <SvgIcon icon="question" :color="rowIconColor" :size="24" />
         </template>

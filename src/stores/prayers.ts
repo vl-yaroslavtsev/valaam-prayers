@@ -121,8 +121,11 @@ export const usePrayersStore = defineStore("prayers", () => {
     isInitialized.value = true;
     isInitializing.value = false;
 
-    fetchPrayers()
-    .then(savePrayersToCache);
+    void fetchPrayers()
+      .then(savePrayersToCache)
+      .catch(() => {
+        // Ошибка фонового обновления уже обработана внутри fetchPrayers
+      });
   };
 
   /**

@@ -363,6 +363,7 @@ html.reading-compact-padding {
     padding: 0.26em 0.42em;
     border-radius: 6px;
     color: var(--reading-text-kinovar-color);
+    background-color: rgba(128, 60, 56, 0.14);
     background-color: color-mix(in srgb, var(--reading-text-kinovar-color) 14%, transparent);
     font-variant-numeric: tabular-nums;
     user-select: none;
@@ -383,6 +384,7 @@ html.reading-compact-padding {
     padding: 0.08em 0.48em;
     border-radius: 999px;
     color: var(--reading-text-kinovar-color);
+    background-color: rgba(128, 60, 56, 0.14);
     background-color: color-mix(in srgb, var(--reading-text-kinovar-color) 14%, transparent);
     vertical-align: 0.06em;
     margin-right: 0.35em;
@@ -408,6 +410,7 @@ html.reading-compact-padding {
   &.theme-dark {
     .verse-zachalo-stack,
     .verse-zachalo-pill {
+      background-color: rgba(212, 140, 132, 0.2);
       background-color: color-mix(in srgb, var(--reading-text-kinovar-color) 20%, transparent);
     }
   }
@@ -417,7 +420,8 @@ html.reading-compact-padding {
   }
 
   .fn-badge.badge {
-    // Вариант 1: Мягкий бейдж в тон киновари (автоматически адаптируется под все темы)
+    // Вариант 1: Мягкий бейдж в тон киновари (rgba fallback для Chrome < 111 без color-mix)
+    --f7-badge-bg-color: rgba(128, 60, 56, 0.16);
     --f7-badge-bg-color: color-mix(in srgb, var(--reading-text-kinovar-color) 16%, transparent);
     --f7-badge-text-color: var(--reading-text-kinovar-color);
 
@@ -446,7 +450,8 @@ html.reading-compact-padding {
   &.theme-night,
   &.theme-night-contrast {
     .fn-badge.badge {
-      // Вариант 1: Мягкий бейдж в тон киновари (чуть плотнее фон на тёмном)
+      // Вариант 1: Мягкий бейдж в тон киновари (rgba fallback для Chrome < 111 без color-mix)
+      --f7-badge-bg-color: rgba(168, 107, 100, 0.22);
       --f7-badge-bg-color: color-mix(in srgb, var(--reading-text-kinovar-color) 22%, transparent);
       --f7-badge-text-color: var(--reading-text-kinovar-color);
     }

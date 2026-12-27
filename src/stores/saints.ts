@@ -89,7 +89,11 @@ export const useSaintsStore = defineStore("saints", () => {
       isInitializing.value = false;
     }
 
-    fetchSaintIndex().then(saveSaintIndexToCache);
+    void fetchSaintIndex()
+      .then(saveSaintIndexToCache)
+      .catch(() => {
+        // Ошибка фонового обновления уже залогирована и записана в error внутри fetchSaintIndex
+      });
   };
 
   const fetchSaintIndex = async () => {

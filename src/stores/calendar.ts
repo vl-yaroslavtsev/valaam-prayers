@@ -81,10 +81,12 @@ export const useCalendarStore = defineStore("calendar", () => {
         console.error("Failed to save calendar markers to cache:", err);
       }
     } catch (err) {
-      console.error("Failed to load calendar markers:", err);
       if (!markers.value) {
+        console.error("Failed to load calendar markers:", err);
         markersError.value = err instanceof Error ? err.message : "Unknown error";
         markersErrorKind.value = classifyLoadError(err);
+      } else {
+        console.warn("Failed to refresh calendar markers in background:", err);
       }
     } finally {
       isMarkersLoading.value = false;

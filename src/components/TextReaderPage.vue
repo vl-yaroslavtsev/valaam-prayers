@@ -489,12 +489,21 @@ watch(currentLanguage, () => {
 // Обучение и контекстные подсказки
 const tutorial = useReadingTutorial();
 
+const isReaderModalOpen = computed(
+  () =>
+    isContentPopupOpened.value ||
+    isSearchPageOpened.value ||
+    isTextSettingsSheetOpened.value ||
+    isFootnoteSheetOpened.value
+);
+
 const { activeHintTargets, closeActiveHint } = useReadingHints({
   tutorial,
   isNavbarHidden,
   isPageNavHidden,
   isChapterNavActive,
   isBookmarkNavActive,
+  isModalOpen: isReaderModalOpen,
   toolbars: {
     navbar: navbarRef,
     pageNav: pageNavToolbarRef,
@@ -547,6 +556,7 @@ const brightnessHudIconColor = computed(() => {
 
 // Жизненный цикл страницы Framework7
 const onPageBeforeOut = () => {
+  closeActiveHint();
   hideBrightnessHudInstant();
   navbarRef.value?.closeMorePopup();
   // Sheet живёт с внешним backdrop вне страницы. destroy() его не закрывает,

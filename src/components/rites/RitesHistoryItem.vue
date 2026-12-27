@@ -30,7 +30,7 @@
             {{ period.to ? "Период поминовения" : "Дата поминовения" }}
           </span>
           <span class="history-item__value">
-            <span class="history-item__period-part">{{ period.from }}<template v-if="period.to">&nbsp;—</template></span><template v-if="period.to"> <span class="history-item__period-part">{{ period.to }}</span></template>
+            <span class="history-item__period-part">{{ period.from }}<template v-if="period.to">&nbsp;—</template></span><template v-if="period.to">&nbsp;<span class="history-item__period-part">{{ period.to }}</span></template>
           </span>
         </div>
       </div>

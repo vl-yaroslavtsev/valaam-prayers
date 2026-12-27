@@ -12,6 +12,7 @@ const createHarness = () => {
   const isPageNavHidden = ref(true);
   const isChapterNavActive = ref(false);
   const isBookmarkNavActive = ref(false);
+  const isModalOpen = ref(false);
   const onOpenSettings = vi.fn();
 
   const chapterToolbarEl = document.createElement("div");
@@ -35,6 +36,7 @@ const createHarness = () => {
           isPageNavHidden,
           isChapterNavActive,
           isBookmarkNavActive,
+          isModalOpen,
           toolbars: {
             navbar: ref({ getIconTargets: () => [{ key: "menu" as const, el: menuIconEl }] }),
             pageNav: ref({ getResetLinkEl: () => resetLinkEl }),
@@ -64,6 +66,7 @@ const createHarness = () => {
     isPageNavHidden,
     isChapterNavActive,
     isBookmarkNavActive,
+    isModalOpen,
     onOpenSettings,
   };
 };
@@ -130,6 +133,26 @@ describe("useReadingHints", () => {
 
     h.hints.closeActiveHint();
     expect(h.tutorial.shouldShowBarsHint.value).toBe(false);
+
+    h.app.unmount();
+  });
+
+  it("не показывает подсказку глав поверх открытого попапа и показывает после закрытия", async () => {
+    const h = createHarness();
+
+    h.isModalOpen.value = true;
+    h.isChapterNavActive.value = true;
+    await nextTick();
+    await nextTick();
+    vi.advanceTimersByTime(500);
+    expect(h.hints.activeHintTargets.value).toBeNull();
+
+    h.isModalOpen.value = false;
+    await nextTick();
+    await nextTick();
+    vi.advanceTimersByTime(350);
+    expect(h.hints.activeHintTargets.value?.length).toBe(2);
+    expect(h.hints.activeHintTargets.value?.[0].title).toBe("Листание по главам");
 
     h.app.unmount();
   });

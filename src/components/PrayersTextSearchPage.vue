@@ -9,7 +9,7 @@
     <f7-page>
       <f7-navbar>
         <f7-nav-left>
-          <f7-link icon="icon-back" @click="emit('closeSearch')" />
+          <f7-link icon="icon-back" @click="onCloseSearch" />
         </f7-nav-left>
         <f7-searchbar
           ref="searchbarRef"
@@ -118,8 +118,25 @@ watch(
 );
 
 const popupRef = useTemplateRef<ComponentPublicInstance>("popup");
+const searchbarRef = useTemplateRef<ComponentPublicInstance>("searchbarRef");
+
+const blurSearchInput = () => {
+  const inputEl = searchbarRef.value?.$el?.querySelector("input") as HTMLInputElement | null;
+  inputEl?.blur();
+  if (document.activeElement instanceof HTMLElement) {
+    document.activeElement.blur();
+  }
+};
+
+const onCloseSearch = () => {
+  blurSearchInput();
+  emit("closeSearch");
+};
 
 const selectMatch = (id: number) => {
+  // Скрываем клавиатуру до закрытия попапа, иначе на Android WebView
+  // вьюпорт остаётся сжатым под клавиатуру с белой полосой внизу.
+  blurSearchInput();
   const popupEl = popupRef.value?.$el;
   if (popupEl) {
     f7.popup.close(popupEl, false);
@@ -127,8 +144,6 @@ const selectMatch = (id: number) => {
   isOpened.value = false;
   emit("selectMatch", id);
 };
-
-const searchbarRef = useTemplateRef<ComponentPublicInstance>("searchbarRef");
 
 const scrollToActiveIfNeeded = () => {
   if (!isOpened.value || activeMatchId == null || !f7VirtualList?.el?.isConnected) return;
@@ -163,6 +178,8 @@ watch(
   (opened) => {
     if (opened) {
       nextTick(() => scrollToActiveIfNeeded());
+    } else {
+      blurSearchInput();
     }
   },
 );

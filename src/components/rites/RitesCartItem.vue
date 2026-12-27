@@ -48,7 +48,7 @@
       <div v-if="period" class="rite-card__row rite-card__row--period">
         <span class="rite-card__label">Период</span>
         <span class="rite-card__value">
-          <span class="rite-card__period-part">{{ period.from }}<template v-if="period.to">&nbsp;-</template></span><template v-if="period.to"><br class="rite-card__period-break" />{{ " " }}<span class="rite-card__period-part">{{ period.to }}</span></template>
+          <span class="rite-card__period-part">{{ period.from }}<template v-if="period.to">&nbsp;-</template></span><template v-if="period.to"><br class="rite-card__period-break" />&nbsp;<span class="rite-card__period-part">{{ period.to }}</span></template>
         </span>
       </div>
     </div>
