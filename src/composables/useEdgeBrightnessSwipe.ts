@@ -168,12 +168,6 @@ export function useEdgeBrightnessSwipe(options: UseEdgeBrightnessSwipeOptions) {
     if (phase === "candidate") {
       const dx = touch.clientX - startX;
       const dy = touch.clientY - startY;
-      // На Chrome < 80 (Android 8 WebView) Swiper держит touch-action: pan-y и браузер
-      // успевает перехватить вертикальный жест в touchcancel до порога 14px, если не
-      // гасить вертикальное движение в зоне левого края заранее.
-      if (Math.abs(dy) > Math.abs(dx) * EDGE_SWIPE_DIRECTION_RATIO && event.cancelable) {
-        event.preventDefault();
-      }
       if (Math.hypot(dx, dy) < EDGE_SWIPE_ACTIVATE_THRESHOLD) {
         return;
       }

@@ -262,13 +262,19 @@ onBeforeUnmount(() => {
   }
 
   :deep(a.ext-border) {
-    border-bottom: 1px solid color-mix(in srgb, var(--article-accent) 45%, transparent);
+    border-bottom: 1px solid rgba(161, 109, 79, 0.45); // Safari < 16.2 без color-mix
+    @supports (color: color-mix(in srgb, red 50%, blue)) {
+      border-bottom: 1px solid color-mix(in srgb, var(--article-accent) 45%, transparent);
+    }
     position: relative;
     padding-bottom: 1px;
   }
 
   :deep(a.ext-border > .icon) {
-    color: color-mix(in srgb, var(--article-accent) 75%, transparent);
+    color: rgba(161, 109, 79, 0.75);
+    @supports (color: color-mix(in srgb, red 50%, blue)) {
+      color: color-mix(in srgb, var(--article-accent) 75%, transparent);
+    }
     margin-left: 7px;
     margin-right: 0;
   }

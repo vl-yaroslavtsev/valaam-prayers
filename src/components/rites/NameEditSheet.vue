@@ -301,7 +301,7 @@ function mountHints(): void {
       highlightMatches: true,
       updateInputValueOnSelect: true,
       source(query, render) {
-        if (!this.$dropdownEl) return;
+        if (!(this as unknown as Autocomplete.Autocomplete).$dropdownEl) return;
         render(nameSuggestions(query));
       },
       on: {
@@ -323,7 +323,7 @@ function mountHints(): void {
       updateInputValueOnSelect: true,
       requestSourceOnOpen: true,
       source(query, render) {
-        if (!this.$dropdownEl) return;
+        if (!(this as unknown as Autocomplete.Autocomplete).$dropdownEl) return;
         render(explanationSuggestions(query));
       },
       on: {
@@ -388,7 +388,6 @@ function leaveRow(): void {
 }
 
 onBeforeUnmount(() => {
-  document.documentElement.classList.remove("rite-name-sheet-open");
   leaveRow();
   destroyHints();
 });
@@ -411,7 +410,6 @@ watch(activeIndex, () => {
 });
 
 watch(opened, (isOpen) => {
-  document.documentElement.classList.toggle("rite-name-sheet-open", isOpen);
   if (isOpen) return;
   leaveRow();
   destroyHints();
@@ -492,8 +490,8 @@ function onExplanationEnter(event: KeyboardEvent): void {
 </script>
 
 <style lang="less">
-// Шторка при открытии переносится в корень приложения, поэтому класс на html (без :has() для Chrome < 105)
-html.rite-name-sheet-open .rite-popup .rite-scroll {
+// Шторка при открытии переносится в корень приложения, поэтому селектор от html
+html:has(.rite-name-sheet.modal-in) .rite-popup .rite-scroll {
   overflow: hidden;
 }
 

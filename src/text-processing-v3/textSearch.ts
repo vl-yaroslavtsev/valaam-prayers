@@ -113,8 +113,11 @@ function splitIntoSentences(blockText: string): string[] {
   const normalized = blockText.replace(/\s+/g, ' ').trim();
   if (!normalized) return [];
 
+  // Без lookbehind: Safari понимает его только с 16.4. Пробелы уже схлопнуты,
+  // поэтому перевода строки в тексте нет и он годится как разделитель.
   return normalized
-    .split(/(?<=[.!?])\s+(?=\p{Lu})/u)
+    .replace(/([.!?]) (?=\p{Lu})/gu, '$1\n')
+    .split('\n')
     .map((s) => s.trim())
     .filter((s) => s.length > 0);
 }
@@ -304,7 +307,7 @@ const SEARCH_CONTEXT_RADIUS = 32;
 export function normalizeSearchContext(text: string): string {
   return text
     .replace(/\u00AD/g, '')
-    .replace(/(?<=\p{L})-|-(?=\p{L})/gu, '')
+    .replace(/(\p{L})-|-(?=\p{L})/gu, '$1')
     .replace(/\s+/g, ' ')
     .trim()
     .toLowerCase();

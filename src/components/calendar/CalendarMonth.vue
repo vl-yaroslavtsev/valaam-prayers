@@ -540,22 +540,3 @@ onBeforeUnmount(destroyCalendar);
   }
 }
 </style>
-
-<style lang="less">
-// Fallback для старых WebView (Chrome < 84) без поддержки flexbox gap.
-// Вынесен из scoped: вложенные селекторы внутри :global(...) в @vue/compiler-sfc
-// компилируются в голый `html.no-flex-gap { ... }` и сдвигают всю страницу.
-html.no-flex-gap {
-  .calendar-month-view > :not(:first-child) {
-    margin-top: 14px;
-  }
-
-  .calendar-month-state > :not(:first-child) {
-    margin-top: 16px;
-  }
-
-  .calendar-month-legend-item > :not(:first-child) {
-    margin-left: 14px;
-  }
-}
-</style>

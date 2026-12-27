@@ -669,19 +669,7 @@ watch(opened, (value) => {
   }
 });
 
-function syncPopupOpenClass(isOpen: boolean): void {
-  if (isOpen) {
-    document.documentElement.classList.add("rite-popup-open");
-    return;
-  }
-  const hasOtherOpen = document.querySelectorAll(".rite-popup.modal-in").length > 0;
-  if (!hasOtherOpen) {
-    document.documentElement.classList.remove("rite-popup-open");
-  }
-}
-
 function onPopupOpen(): void {
-  syncPopupOpenClass(true);
   if (scrollRef.value) scrollRef.value.scrollTop = 0;
   const popupEl = popupRef.value?.$el;
   if (popupEl && morph.isActive) {
@@ -690,7 +678,6 @@ function onPopupOpen(): void {
 }
 
 function onPopupOpened(): void {
-  syncPopupOpenClass(true);
   if (morph.isActive) {
     morph.finishOpen();
     applyNoteSystemBars();
@@ -708,7 +695,6 @@ function onPopupClose(): void {
 
 function onPopupClosed(): void {
   saving.value = false;
-  syncPopupOpenClass(false);
   morph.cleanup();
   restoreNoteSystemBars();
 }
@@ -758,10 +744,7 @@ onMounted(() => document.addEventListener("visibilitychange", refreshMinDate));
 onBeforeUnmount(() => {
   document.removeEventListener("visibilitychange", refreshMinDate);
   morph.cleanup();
-  if (opened.value) {
-    restoreNoteSystemBars();
-    syncPopupOpenClass(false);
-  }
+  if (opened.value) restoreNoteSystemBars();
   errorDialog?.destroy();
 });
 

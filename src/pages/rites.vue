@@ -1317,23 +1317,4 @@ onBeforeUnmount(() => {
     }
   }
 }
-
-// Fallback для старых WebView (Chrome < 84) без поддержки flexbox gap
-html.no-flex-gap .rites-page {
-  .rites-tabbar__link > :not(:first-child) {
-    margin-left: 8px;
-  }
-
-  .rites-select__all > :not(:first-child) {
-    margin-left: 12px;
-  }
-
-  .rites-add.link > :not(:first-child) {
-    margin-left: 16px;
-  }
-
-  .rites-total > :not(:first-child) {
-    margin-left: 24px;
-  }
-}
 </style>

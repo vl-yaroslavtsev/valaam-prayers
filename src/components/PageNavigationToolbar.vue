@@ -366,12 +366,3 @@ defineExpose({
   }
 }
 </style>
-
-<style lang="less">
-// Fallback для старых WebView (Chrome < 84) без поддержки flexbox gap
-html.no-flex-gap .page-navigation-toolbar {
-  .page-range-slider {
-    margin-top: 8px;
-  }
-}
-</style>

@@ -126,18 +126,6 @@ const getColor = (tab: string) => {
   .bottom-menu {
     --f7-tabbar-link-active-color: var(--content-color-white-100);
     --f7-tabbar-link-inactive-color: var(--content-color-baige-60);
-
-    // Chrome < 70 не пересчитывает color: var(--f7-tabbar-link-inactive-color)
-    // на потомках при динамической смене переменной через .dark на <html>.
-    :deep(.tab-link),
-    .tabbar-label {
-      color: var(--content-color-baige-60);
-    }
-
-    :deep(.tab-link-active),
-    :deep(.tab-link-active) .tabbar-label {
-      color: var(--content-color-white-100);
-    }
   }
 }
 </style>

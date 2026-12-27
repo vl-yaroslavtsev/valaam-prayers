@@ -103,18 +103,6 @@ const updateSW = isNativeBridgeAvailable()
       onOfflineReady() {},
     });
 
-// Дефолт F7 v9 содержит `:not(.actions-grid .actions-group)`, что бросает SyntaxError
-// в element.closest() на Chrome < 88 (Android 8 WebView). На современных браузерах
-// оставляем дефолтное поведение Framework7 без переопределения.
-const supportsComplexNotSelector = (() => {
-  try {
-    document.createElement("div").closest(".actions-group:not(.actions-grid .actions-group)");
-    return true;
-  } catch {
-    return false;
-  }
-})();
-
 // Framework7 Parameters
 const f7params = {
   name: "Валаам", // App name
@@ -125,12 +113,6 @@ const f7params = {
 
   touch: {
     tapHold: false,
-    ...(supportsComplexNotSelector
-      ? {}
-      : {
-          touchHighlightElements:
-            ".toolbar-pane, .navbar .left, .navbar .right, .actions-group, .searchbar-input-wrap, .searchbar-disable-button, .subnavbar, .searchbar-input-wrap .autocomplete-dropdown, .messagebar-area, .notification, .toast, .fab > a",
-        }),
   },
 
   // С одной кнопкой (~72px) дефолтный 1.2 срабатывает на ~86px (обычный свайп),

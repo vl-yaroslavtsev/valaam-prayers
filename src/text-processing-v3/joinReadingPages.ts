@@ -126,7 +126,7 @@ const stripColumnHyphen = (previous: Element, next: Node): boolean => {
   const text = lastText(previous);
   if (!text) return false;
   const stripped = text.data.replace(/\u00AD+$/g, "");
-  if (!/(?<=\p{L})-$/u.test(stripped)) return false;
+  if (!/\p{L}-$/u.test(stripped)) return false;
   text.data = stripped.slice(0, -1);
   return true;
 };

@@ -309,7 +309,6 @@ onMounted(() => {
       open: (cal: Calendar.Calendar) => {
         const root = cal.$el?.[0] ?? null;
         calendarRootEl.value = root;
-        document.documentElement.classList.add("rite-calendar-open");
         attachCalendarClick(root);
         pickerMode.value = null;
         syncView(cal);
@@ -321,7 +320,6 @@ onMounted(() => {
       },
       closed: () => {
         calendarRootEl.value = null;
-        document.documentElement.classList.remove("rite-calendar-open");
       },
       change: (_calendar: Calendar.Calendar, values: unknown) => {
         const picked = (values as Date[])[0];
@@ -347,7 +345,6 @@ watch(pickerMode, syncPickerClasses);
 onBeforeUnmount(() => {
   detachCalendarClick();
   calendarRootEl.value = null;
-  document.documentElement.classList.remove("rite-calendar-open");
   calendar?.destroy();
   calendar = null;
 });
@@ -688,8 +685,8 @@ onBeforeUnmount(() => {
   }
 }
 
-// Лист календаря рисуется поверх попапа, поэтому подложка должна быть выше попапа (без :has() для Chrome < 105)
-html.rite-calendar-open .sheet-backdrop.backdrop-in {
+// Лист календаря рисуется поверх попапа, поэтому подложка должна быть выше попапа
+html:has(.rite-calendar.modal-in) .sheet-backdrop.backdrop-in {
   z-index: 12000;
 }
 </style>

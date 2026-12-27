@@ -3,9 +3,7 @@
 // селектор действует, только пока открыт попап записки.
 // Шторки и поповеры Framework7 переносит в корень, поэтому они не внутри попапа.
 
-// Класс rite-popup-open на html выставляется из RitePopup.vue (вместо :has(),
-// которого нет в Chrome < 105 / Android 8 WebView).
-html.rite-popup-open {
+html:has(.rite-popup.modal-in) {
   .sheet-modal,
   .popover,
   .autocomplete-dropdown {

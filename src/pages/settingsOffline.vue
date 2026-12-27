@@ -702,7 +702,10 @@ onUnmounted(() => {
 .offline-item-highlighted {
   :deep(.item-content) {
     box-shadow: inset 3px 0 0 var(--offline-accent);
-    background: color-mix(in srgb, var(--offline-accent) 12%, transparent);
+    background: rgba(161, 109, 79, 0.12); // Safari < 16.2 без color-mix
+    @supports (color: color-mix(in srgb, red 50%, blue)) {
+      background: color-mix(in srgb, var(--offline-accent) 12%, transparent);
+    }
     transition: background 400ms ease, box-shadow 400ms ease;
   }
 }
