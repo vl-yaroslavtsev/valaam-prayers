@@ -1,6 +1,7 @@
 import https from "node:https";
 import path from "path";
 import vue from "@vitejs/plugin-vue";
+import legacy from "@vitejs/plugin-legacy";
 import { VitePWA } from "vite-plugin-pwa";
 import config from "./package.json" with { type: "json" };
 import { generateIconTypes } from "./scripts/generate-icon-types.js";
@@ -60,6 +61,8 @@ export default async ({ mode }) => {
           },
         },
       }),
+      // Двойная сборка: modern (Baseline Widely Available) + legacy (browserslist: Chrome >= 60, iOS/Safari >= 15).
+      legacy(),
       VitePWA({
         injectRegister: "auto",
         registerType: "prompt",
@@ -87,6 +90,8 @@ export default async ({ mode }) => {
       outDir: BUILD_DIR,
       assetsInlineLimit: 0,
       emptyOutDir: true,
+      // Не даём CSS-минификатору переписывать синтаксис в фичи новее Chrome 60 / Safari 15.
+      cssTarget: ["chrome60", "safari15", "ios15"],
       sourcemap: isDebugBuild,
       minify: !isDebugBuild,
       cssMinify: !isDebugBuild,

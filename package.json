@@ -1,7 +1,7 @@
 {
   "name": "valaam-prayers",
   "private": true,
-  "version": "1.103.0",
+  "version": "1.104.0",
   "description": "Валаамский молитвослов и календарь",
   "repository": "",
   "license": "UNLICENSED",
@@ -30,9 +30,9 @@
     "postinstall": "cpy --flat ./node_modules/material-icons/iconfont/*.* ./src/fonts/ && node scripts/generate-icon-types.js"
   },
   "browserslist": [
-    "IOS >= 15",
-    "Safari >= 15",
-    "last 5 Chrome versions",
+    "chrome >= 60",
+    "ios >= 15",
+    "safari >= 15",
     "last 5 Firefox versions"
   ],
   "dependencies": {
@@ -52,6 +52,7 @@
   },
   "devDependencies": {
     "@types/node": "^24.13.3",
+    "@vitejs/plugin-legacy": "^8.2.7",
     "@vitejs/plugin-vue": "^6.0.8",
     "@vitest/coverage-v8": "^4.1.11",
     "@vue/compiler-sfc": "^3.5.16",
@@ -63,6 +64,7 @@
     "less": "^4.3.0",
     "postcss-preset-env": "^11.4.0",
     "prettier": "^3.5.3",
+    "terser": "^5.51.4",
     "typescript": "^6.0.3",
     "vite": "^8.2.2",
     "vite-plugin-pwa": "^1.0.0",

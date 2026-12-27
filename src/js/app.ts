@@ -1,3 +1,5 @@
+import "./legacyPolyfills";
+
 // Импортируем Vue
 import { createApp } from "vue";
 

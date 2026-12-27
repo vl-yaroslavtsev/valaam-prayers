@@ -430,9 +430,18 @@ const sections = computed<Section[]>(() => {
   border-radius: 16px;
   background: var(--saint-photo-bg);
 
+  @supports not (aspect-ratio: 1 / 1) {
+    width: 100%;
+    height: 0;
+    padding-top: calc(465 / 327 * 100%);
+  }
+
   img {
     position: absolute;
-    inset: 0;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    left: 0;
     width: 100%;
     height: 100%;
   }
