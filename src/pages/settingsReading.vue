@@ -6,6 +6,7 @@
     <f7-list dividers class="settings-list">
       <f7-list-item
         title="Яркость свайпом по краю"
+        data-testid="sr-edge-brightness"
         footer="Менять яркость свайпом вверх и вниз по левому краю экрана"
       >
         <template #after>
@@ -30,6 +31,7 @@
 
       <f7-list-item
         title="Системные панели"
+        data-testid="sr-system-bars"
         class="system-bars-select"
         smart-select
         :smart-select-params="{
@@ -71,6 +73,7 @@
 
       <f7-list-item
         title="Кнопки громкости"
+        data-testid="sr-volume-buttons"
         footer="Использовать кнопки громкости для листания страниц"
       >
         <template #after>

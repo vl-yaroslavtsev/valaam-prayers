@@ -16,7 +16,7 @@
     <f7-nav-left :back-link="true"></f7-nav-left>
     <f7-nav-title sliding></f7-nav-title>
     <f7-nav-right>
-      <f7-link ref="menuLink" icon-only @click="emit('open-content-popup')">
+      <f7-link ref="menuLink" data-testid="reader-toc-btn" icon-only @click="emit('open-content-popup')">
         <SvgIcon icon="menu" :color="navIconColor" :size="24" />
       </f7-link>
       <LanguageSelector 
@@ -38,14 +38,14 @@
           :size="24"
           @click="toggleFavorite" />
       </f7-link>
-      <f7-link ref="settingsLink" icon-only>
+      <f7-link ref="settingsLink" data-testid="reader-settings-btn" icon-only>
         <SvgIcon 
           icon="letter-tt" 
           :color="navIconColor" 
           :size="24" 
           @click="$emit('toggle-text-settings')" />
       </f7-link>
-      <f7-link ref="moreLink" icon-only aria-label="Ещё" @click="isMorePopupOpened = true">
+      <f7-link ref="moreLink" data-testid="reader-more-btn" icon-only aria-label="Ещё" @click="isMorePopupOpened = true">
         <SvgIcon icon="more-vertical" :color="navIconColor" :size="24" />
       </f7-link>
     </f7-nav-right>

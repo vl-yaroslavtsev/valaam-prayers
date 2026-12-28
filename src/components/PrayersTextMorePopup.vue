@@ -6,7 +6,7 @@
     @popover:open="onOpen"
   >
     <f7-list>
-      <f7-list-item title="Поиск по тексту" link no-chevron @click.prevent="onSearch">
+      <f7-list-item data-testid="reader-more-search" title="Поиск по тексту" link no-chevron @click.prevent="onSearch">
         <template #media>
           <SvgIcon icon="search" :color="rowIconColor" :size="24" />
         </template>

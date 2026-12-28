@@ -87,9 +87,9 @@ export default async ({ mode }) => {
       outDir: BUILD_DIR,
       assetsInlineLimit: 0,
       emptyOutDir: true,
-      // Минимум приложения: iOS 15.4 и WebView Chrome 111. Android проверяет версию
+      // Минимум приложения: iOS 15.4 и WebView Chrome 106 (для поддержки Web-версии на Android6). Android проверяет версию
       // до запуска (WebViewSupport.kt), iOS ограничен deployment target.
-      target: ["chrome111", "safari15.4", "ios15.4"],
+      target: ["chrome106", "safari15.4", "ios15.4"],
       sourcemap: isDebugBuild,
       minify: !isDebugBuild,
       cssMinify: !isDebugBuild,

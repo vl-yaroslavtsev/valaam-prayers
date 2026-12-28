@@ -32,7 +32,7 @@
               @touchend.passive="onBrightnessTouchEnd"
               @touchcancel.passive="onBrightnessTouchEnd"
             />
-            <div class="brightness-slider-value">
+            <div class="brightness-slider-value" data-testid="ts-brightness-value">
               {{ currentBrightness }}
             </div>
           </div>
@@ -40,12 +40,14 @@
         <f7-list-item
           title="Яркость как в системе"
           class="brightness-system-item"
+          data-testid="ts-brightness-system"
           :class="{ 'is-compact': !useSystemBrightness }"
           :disabled="disabled"
         >
           <template #after>
             <f7-toggle
               small
+              data-testid="ts-brightness-system-toggle"
               v-model:checked="useSystemBrightness"
             />
           </template>

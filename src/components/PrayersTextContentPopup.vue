@@ -7,18 +7,20 @@
     <f7-page>
       <f7-navbar>
         <f7-nav-left>
-          <f7-link icon="icon-back" @click="isOpened = false" />
+          <f7-link data-testid="toc-back-btn" icon="icon-back" @click="isOpened = false" />
         </f7-nav-left>
         <f7-nav-title>{{ title }}</f7-nav-title>
       </f7-navbar>
       <f7-toolbar top tabbar>
         <f7-link 
+          data-testid="toc-tab-content"
           tab-link="#tab-text-content"
           tab-link-active
         >
           Содержание
         </f7-link>
         <f7-link 
+          data-testid="toc-tab-bookmarks"
           tab-link="#tab-text-zakladki"
         >
           Закладки

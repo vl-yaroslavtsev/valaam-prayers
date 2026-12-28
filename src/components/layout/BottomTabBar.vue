@@ -1,34 +1,34 @@
 <template>
   <f7-toolbar tabbar icons bottom class="bottom-menu" ref="toolbar">
-    <f7-link tab-link="#view-home" tab-link-active>
+    <f7-link data-testid="tab-home" tab-link="#view-home" tab-link-active>
       <span class="tab-icon" aria-hidden="true">
         <SvgIcon icon="home" :color="getColor('home')" :size="48" />
       </span>
       <span class="tabbar-label">Главная</span>
     </f7-link>
 
-    <f7-link tab-link="#view-prayers">
+    <f7-link data-testid="tab-prayers" tab-link="#view-prayers">
       <span class="tab-icon" aria-hidden="true">
         <SvgIcon icon="molitvoslov" :color="getColor('prayers')" :size="48" />
       </span>
       <span class="tabbar-label">Молитвы</span>
     </f7-link>
 
-    <f7-link tab-link="#view-calendar">
+    <f7-link data-testid="tab-calendar" tab-link="#view-calendar">
       <span class="tab-icon" aria-hidden="true">
         <SvgIcon icon="calendar" :color="getColor('calendar')" :size="48" />
       </span>
       <span class="tabbar-label">Календарь</span>
     </f7-link>
 
-    <f7-link tab-link="#view-books">
+    <f7-link data-testid="tab-books" tab-link="#view-books">
       <span class="tab-icon" aria-hidden="true">
         <SvgIcon icon="books" :color="getColor('books')" :size="48" />
       </span>
       <span class="tabbar-label">Книги</span>
     </f7-link>
 
-    <f7-link tab-link="#view-rites">
+    <f7-link data-testid="tab-rites" tab-link="#view-rites">
       <span class="tab-icon" aria-hidden="true">
         <SvgIcon icon="rites-note" :color="getColor('rites')" :size="48" />
       </span>
