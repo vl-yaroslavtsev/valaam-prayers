@@ -511,6 +511,7 @@ html:has(.rite-name-sheet.modal-in) .rite-popup .rite-scroll {
     // Высота не зависит от текста ошибки и списка подсказок
     bottom: var(--rite-keyboard-inset, 0px);
     --f7-sheet-height: min(392px, calc(100% - var(--rite-keyboard-inset, 0px) - var(--f7-safe-area-top)));
+    transition-property: transform, bottom, height;
   }
 
   &.sheet-modal.modal-in {

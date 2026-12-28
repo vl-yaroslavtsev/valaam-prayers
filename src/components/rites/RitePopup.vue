@@ -181,7 +181,7 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from "vue";
 import { f7 } from "framework7-vue";
-import type { Dialog } from "framework7/types";
+import type { Dialog, Toast } from "framework7/types";
 import AmountEditSheet from "@/components/rites/AmountEditSheet.vue";
 import NameEditSheet from "@/components/rites/NameEditSheet.vue";
 import RiteDateField from "@/components/rites/RiteDateField.vue";
@@ -191,6 +191,7 @@ import RiteSelect from "@/components/rites/RiteSelect.vue";
 import LoadErrorState from "@/components/LoadErrorState.vue";
 import SvgIcon from "@/components/SvgIcon.vue";
 import { classifyLoadError, type LoadErrorKind } from "@/services/loadError";
+import { closeOpenToast } from "@/services/rites/undoToast";
 import {
   MAX_NAMES,
   MESSAGE_BAD_DATE,
@@ -509,8 +510,18 @@ function clearDonateServerError(): void {
   delete serverErrors.value.donate;
 }
 
+let activeToast: Toast.Toast | null = null;
+
 function showToast(text: string): void {
-  f7.toast.show({ text, closeTimeout: 3500, position: "bottom" });
+  if (!opened.value) return;
+  closeOpenToast(activeToast);
+  activeToast = f7.toast.create({
+    text,
+    closeTimeout: 3500,
+    position: "bottom",
+    destroyOnClose: true,
+  });
+  activeToast.open();
 }
 
 function showRetryDialog(text: string): void {
@@ -685,6 +696,8 @@ function onPopupOpened(): void {
 }
 
 function onPopupClose(): void {
+  closeOpenToast(activeToast);
+  activeToast = null;
   resetInnerOverlays();
   if (morph.isActive) {
     morph.startClose(closeStyle, resolveSourceEl ?? undefined);
@@ -745,6 +758,8 @@ onBeforeUnmount(() => {
   document.removeEventListener("visibilitychange", refreshMinDate);
   morph.cleanup();
   if (opened.value) restoreNoteSystemBars();
+  closeOpenToast(activeToast);
+  activeToast = null;
   errorDialog?.destroy();
 });
 

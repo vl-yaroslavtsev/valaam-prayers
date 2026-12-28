@@ -312,4 +312,11 @@ describe("parseHashTarget", () => {
     expect(parseHashTarget("#rites")).toEqual({ viewName: "rites", url: undefined });
     expect(parseHashTarget("#rites:")).toEqual({ viewName: "rites", url: undefined });
   });
+
+  it("ведёт диплинк офлайн-доступа во вкладку home с сохранением highlight", () => {
+    expect(parseHashTarget("#/settings/offline/?highlight=saints")).toEqual({
+      viewName: "home",
+      url: "/settings/offline/?highlight=saints",
+    });
+  });
 });

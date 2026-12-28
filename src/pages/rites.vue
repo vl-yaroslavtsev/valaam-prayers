@@ -319,6 +319,7 @@ function selectTab(tab: RitesTab): void {
 }
 
 watch(activeTab, (tab) => {
+  closeRitesToasts();
   void nextTick(syncTabHighlight);
   if (tab === "history") {
     historyTabRef.value?.refresh();
@@ -377,8 +378,18 @@ let processingDialog: Dialog.Dialog | null = null;
 
 const ERROR_TOAST_MS = 5000;
 
+function closeRitesToasts(): void {
+  closeOpenToast(undoToast);
+  undoToast = null;
+  closeOpenToast(errorToast);
+  errorToast = null;
+  closeOpenToast(datesToast);
+  datesToast = null;
+}
+
 function showError(text: string): void {
-  errorToast?.destroy();
+  if (!isActive.value) return;
+  closeOpenToast(errorToast);
   errorToast = f7.toast.create({
     text,
     position: "bottom",
@@ -392,6 +403,7 @@ const DATES_TOAST_MS = 7000;
 let datesToast: Toast.Toast | null = null;
 
 function showDatesUpdatedToast(numbers: string[]): void {
+  if (!isActive.value) return;
   let text = "Мы изменили даты записок на актуальные";
   // if (numbers.length === 1) {
   //   text = `Мы изменили дату записки №${numbers[0]} на актуальную`;
@@ -402,7 +414,7 @@ function showDatesUpdatedToast(numbers: string[]): void {
   if (numbers.length === 1) {
     text = `Мы изменили дату записки на актуальную`;
   }
-  datesToast?.destroy();
+  closeOpenToast(datesToast);
   datesToast = f7.toast.create({
     text,
     position: "bottom",
@@ -474,8 +486,7 @@ watch(
 
 function onPageHidden(): void {
   isActive.value = false;
-  closeOpenToast(undoToast);
-  undoToast = null;
+  closeRitesToasts();
 }
 
 function openPopup(
@@ -699,9 +710,7 @@ onMounted(() => {
 onBeforeUnmount(() => {
   document.removeEventListener("visibilitychange", onVisibilityChange);
   void store.commitRemoval({ keepalive: true });
-  closeOpenToast(undoToast);
-  errorToast?.destroy();
-  datesToast?.destroy();
+  closeRitesToasts();
   setProcessing(false);
 });
 </script>

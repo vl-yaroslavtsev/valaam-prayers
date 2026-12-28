@@ -19,6 +19,7 @@ const RITES_PATH_REGEXP = /^\/rites(?:\/|$)/;
 const CALENDAR_PATH_REGEXP = /^\/(?:calendar|days|saints)(?:\/|$)/;
 const PRAYERS_PATH_REGEXP = /^\/prayers(?:\/|$)/;
 const PRAYERS_ITEM_ID_REGEXP = /^\/prayers\/(?:text\/|composed-text\/)?(\d+)(?:\/|$)/;
+const OFFLINE_SETTINGS_URL_REGEXP = /^\/settings\/offline\/?(?:\?|$)/;
 
 /** Извлекает код дня из диплинка вида `/days/20261031` (подпути вроде `/readings/...` не трогаем) */
 export function parseCalendarDayUrl(url: string): string | null {
@@ -160,6 +161,16 @@ function parseHash(): void {
     ritesDetailHash &&
     view.router.allowPageChange &&
     RITES_DETAIL_URL_REGEXP.test(view.router.currentRoute?.path ?? "")
+  ) {
+    view.router.navigate(url, { reloadCurrent: true });
+    return;
+  }
+
+  // Страница офлайн-доступа уже открыта: перезагружаем её с новым highlight, не копя стопку
+  if (
+    OFFLINE_SETTINGS_URL_REGEXP.test(url) &&
+    view.router.allowPageChange &&
+    OFFLINE_SETTINGS_URL_REGEXP.test(view.router.currentRoute?.path ?? "")
   ) {
     view.router.navigate(url, { reloadCurrent: true });
     return;

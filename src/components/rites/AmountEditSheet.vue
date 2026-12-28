@@ -261,6 +261,7 @@ html:has(.rite-amount-sheet.modal-in) .rite-popup .rite-scroll {
   &.sheet-modal {
     bottom: var(--rite-keyboard-inset, 0px);
     max-height: calc(100% - var(--rite-keyboard-inset, 0px) - var(--f7-safe-area-top));
+    transition-property: transform, bottom, max-height;
   }
 
   &.sheet-modal.modal-in {

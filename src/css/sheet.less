@@ -2,6 +2,14 @@
   --f7-sheet-bg-color: var(--f7-popover-bg-color);
   --swipe-handler-bg-color: var(--f7-sheet-bg-color);
   --f7-toolbar-bg-color: var(--f7-sheet-bg-color);
+  // F7 задаёт will-change: transform, opacity и 3D-псевдоэлемент ::before сверху.
+  // В Android WebView/Chromium это форсирует отдельный RenderPass для шторки: при анимации
+  // дочерних слоёв (выбор месяца/года, ripple кнопки) углы за border-radius мигают чёрным.
+  will-change: auto;
+
+  &:not(.sheet-modal-top)::before {
+    display: none;
+  }
 
   .swipe-handler {
     height: 24px; //32px;

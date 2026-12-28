@@ -1,7 +1,7 @@
 {
   "name": "valaam-prayers",
   "private": true,
-  "version": "1.105.0",
+  "version": "1.106.1",
   "description": "Валаамский молитвослов и календарь",
   "repository": "",
   "license": "UNLICENSED",
@@ -26,11 +26,18 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "test:coverage": "vitest run --coverage",
+    "e2e:type-check": "npm --prefix e2e run type-check",
+    "e2e:appium": "npm --prefix e2e run appium",
+    "e2e:android": "npm --prefix e2e run test:android",
+    "e2e:android:smoke": "npm --prefix e2e run test:android:smoke",
+    "e2e:ios": "npm --prefix e2e run test:ios",
+    "e2e:ios:smoke": "npm --prefix e2e run test:ios:smoke",
+    "e2e:bs": "npm --prefix e2e run test:bs",
     "format": "prettier --write src/",
     "postinstall": "cpy --flat ./node_modules/material-icons/iconfont/*.* ./src/fonts/ && node scripts/generate-icon-types.js"
   },
   "browserslist": [
-    "chrome >= 111",
+    "chrome >= 106",
     "ios >= 15.4",
     "safari >= 15.4",
     "last 5 Firefox versions"
