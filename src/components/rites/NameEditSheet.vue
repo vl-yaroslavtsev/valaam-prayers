@@ -514,7 +514,8 @@ html:has(.rite-name-sheet.modal-in) .rite-popup .rite-scroll {
     transition-property: transform, bottom, height;
   }
 
-  &.sheet-modal.modal-in {
+  &.sheet-modal.modal-in,
+  &.sheet-modal.modal-out {
     display: flex;
     flex-direction: column;
   }

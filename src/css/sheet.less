@@ -11,6 +11,20 @@
     display: none;
   }
 
+  // Глобальный .toolbar в F7 имеет transform: translate3d(0,0,0) и backface-visibility: hidden,
+  // что создаёт отдельный GPU-слой прямо в верхних скруглённых углах шторки.
+  > .toolbar {
+    transform: none;
+    backface-visibility: visible;
+  }
+
+  &:not(.sheet-modal-top) {
+    > .toolbar,
+    .swipe-handler {
+      border-radius: var(--f7-sheet-border-radius) var(--f7-sheet-border-radius) 0 0;
+    }
+  }
+
   .swipe-handler {
     height: 24px; //32px;
     position: absolute;

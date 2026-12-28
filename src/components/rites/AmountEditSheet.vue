@@ -264,7 +264,8 @@ html:has(.rite-amount-sheet.modal-in) .rite-popup .rite-scroll {
     transition-property: transform, bottom, max-height;
   }
 
-  &.sheet-modal.modal-in {
+  &.sheet-modal.modal-in,
+  &.sheet-modal.modal-out {
     display: flex;
     flex-direction: column;
   }
