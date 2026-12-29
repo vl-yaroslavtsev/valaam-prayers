@@ -63,12 +63,12 @@ const getLanguageShortLabel = (language: Language): string => LANGUAGE_SHORT_LAB
   display: flex;
   align-items: center;
   justify-content: center;
+  flex-shrink: 0;
   box-sizing: border-box;
-  min-width: 24px;
-  height: 20px;
-  padding: 0 3px;
+  width: 24px;
+  height: 24px;
   border: 1.5px solid currentColor;
-  border-radius: 5px;
+  border-radius: 50%;
   font-family: var(--font-family);
   font-size: 10px;
   font-weight: 700;
