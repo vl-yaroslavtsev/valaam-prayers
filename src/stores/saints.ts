@@ -2,6 +2,7 @@ import { defineStore } from "pinia";
 import { ref, shallowRef } from "vue";
 import { saintsIndexStorage, saintDetailsStorage, metadataStorage } from "@/services/storage";
 import { saintsApi } from "@/services/api/SaintsApi";
+import { runStartupSync } from "@/services/startupSync";
 import type { SaintDetailApiElement } from "@/services/api/SaintsApi";
 import { classifyLoadError, type LoadErrorKind } from "@/services/loadError";
 
@@ -89,11 +90,13 @@ export const useSaintsStore = defineStore("saints", () => {
       isInitializing.value = false;
     }
 
-    void fetchSaintIndex()
-      .then(saveSaintIndexToCache)
-      .catch(() => {
-        // Ошибка фонового обновления уже залогирована и записана в error внутри fetchSaintIndex
-      });
+    runStartupSync(() => {
+      void fetchSaintIndex()
+        .then(saveSaintIndexToCache)
+        .catch(() => {
+          // Ошибка фонового обновления уже залогирована и записана в error внутри fetchSaintIndex
+        });
+    });
   };
 
   const fetchSaintIndex = async () => {

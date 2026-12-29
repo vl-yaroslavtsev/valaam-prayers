@@ -267,6 +267,7 @@ import {
   payRites,
   prepareRitesPayment,
 } from "@/services/rites/ritesPayment";
+import { releaseStartupSync } from "@/services/startupSync";
 import {
   ERROR_VISIBLE_MS,
   useRitesCartStore,
@@ -440,15 +441,22 @@ function onPageShown(): void {
   if (store.pendingDeleted.length > 0) {
     undoToast = syncUndoToast(undoToast, store.pendingDeleted.length, openUndoToast);
   }
-  void refreshCart();
-  void prepareRitesPayment();
-  preloadRiteFormDirectory();
+  const cartShown = refreshCart();
   void nextTick(syncTabHighlight);
-  if (activeTab.value === "history") {
-    historyTabRef.value?.refresh();
-  }
+  const historyShown =
+    activeTab.value === "history" ? historyTabRef.value?.refresh() : undefined;
+  // Записки на экране: теперь грузим то, что понадобится позже
+  void Promise.allSettled([cartShown, historyShown]).then(() => {
+    preloadRiteFormDirectory();
+    releaseStartupSync();
+  });
   void openPendingCopy();
 }
+
+// gid нужен только для пожертвования: запрашиваем, когда в корзине появляются записки
+watch([isActive, () => store.items.length], ([active, count]) => {
+  if (active && count > 0) void prepareRitesPayment();
+});
 
 /** Ссылка `?COPY={HASH}`: форма подачи открывается с данными записки по хэшу */
 async function openPendingCopy(): Promise<void> {

@@ -36,7 +36,7 @@ export default defineConfig({
     },
   },
   test: {
-    exclude: [...configDefaults.exclude, "archive/**"],
+    exclude: [...configDefaults.exclude, "archive/**", "e2e/**"],
     environment: "jsdom",
     // Тесты, подтягивающие всё приложение (browser.manifest), под нагрузкой параллельных проектов не укладываются в 5 с
     testTimeout: 15000,

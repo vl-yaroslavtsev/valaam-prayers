@@ -280,6 +280,35 @@ describe("устойчивость API (C3, C4, статусы, пагинаци
     expect(rites.map((item) => item.id)).toEqual([1]);
   });
 
+  it("при повторном запуске берёт сохранённые статусы, не дожидаясь сервера, и обновляет их в фоне", async () => {
+    resetRitesStatusesCacheForTests();
+    await loadCartRites();
+
+    // «Следующий запуск»: память пуста, а /rites/statuses отвечает не сразу
+    resetRitesStatusesCacheForTests();
+    fetchMock.mockClear();
+    let answerStatuses: (value: unknown) => void = () => {};
+    fetchMock.mockImplementation((url: string) =>
+      url.includes("/rites/statuses")
+        ? new Promise((resolve) => {
+            answerStatuses = resolve;
+          })
+        : jsonResponse({ items: [], nav: { totalPages: 1 } }),
+    );
+
+    await loadCartRites();
+    expect(lastQuery().get("status[0]")).toBe("17");
+
+    answerStatuses(await jsonResponse([{ id: 99, xmlId: "new" }]));
+    await vi.waitFor(async () => {
+      await loadCartRites();
+      expect(lastQuery().get("status[0]")).toBe("99");
+    });
+    const statusCalls = fetchMock.mock.calls.filter(([url]) => String(url).includes("/rites/statuses"));
+    expect(statusCalls).toHaveLength(1);
+    resetRitesStatusesCacheForTests();
+  });
+
   it("параллельные вызовы на холодном старте делают только один запрос /rites/statuses", async () => {
     resetRitesStatusesCacheForTests();
     fetchMock.mockClear();

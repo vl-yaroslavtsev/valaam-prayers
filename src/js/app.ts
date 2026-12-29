@@ -217,6 +217,8 @@ import { pinia } from "../stores";
 import { initStores } from "@/stores";
 
 import { disableServiceWorkerInNative } from "@/js/serviceWorker";
+import { parseHashTarget } from "@/js/viewsManager";
+import { holdStartupSync } from "@/services/startupSync";
 
 // Init Framework7-Vue Plugin
 Framework7.use(Framework7Vue);
@@ -232,6 +234,11 @@ registerComponents(app);
 
 // В нативке Service Worker не нужен: чистим остатки прошлых версий
 void disableServiceWorkerInNative();
+
+// Запуск по ссылке на записки: молитвы, святых и календарь синхронизируем после их показа
+if (parseHashTarget(document.location.hash)?.viewName === "rites") {
+  holdStartupSync();
+}
 
 // Initialize storage and data before mounting
 (async () => {

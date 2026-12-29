@@ -86,6 +86,7 @@ import { isNativeBridgeAvailable } from "@/services/native/nativeRpc";
 import type { View } from "framework7/types";
 import { waitForFontsLoaded } from "@/js/utils";
 import { useComponentsStore } from "@/stores/components";
+import { releaseStartupSync } from "@/services/startupSync";
 const { registerComponent } = useComponentsStore();
 
 const sharePopover = ref<InstanceType<typeof SharePopover> | null>(null);
@@ -127,6 +128,8 @@ const { initTheme } = useTheme();
 const activeView = ref<string>("home");
 const onTabShow = (view: HTMLElement & { f7View: View.View }) => {
   activeView.value = view.f7View.name;
+  // Ушли с записок, не дождавшись их: другим вкладкам данные нужны сейчас
+  if (activeView.value !== "rites") releaseStartupSync();
 };
 
 onMounted(() => {

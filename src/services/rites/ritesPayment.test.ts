@@ -192,6 +192,19 @@ describe("оплата записок: виджет ЮKassa (без нативн
     expect(destroy).toHaveBeenCalledTimes(1);
   });
 
+  it("если ранний запрос gid не удался, перед оплатой запрашивает его снова", async () => {
+    resetPaymentStateForTests();
+    vi.mocked(requestGid).mockResolvedValueOnce(null).mockResolvedValue("gid-2");
+    void prepareRitesPayment();
+
+    const promise = payRites(OPTIONS);
+    await vi.waitFor(() => expect(handlers.complete).toBeDefined());
+    handlers.complete({ status: "success" });
+    await promise;
+
+    expect(initiatePayment).toHaveBeenCalledWith(expect.objectContaining({ gid: "gid-2" }));
+  });
+
   it("закрытие окна пользователем — отмена, повторные события игнорируются", async () => {
     const promise = payRites(OPTIONS);
     await vi.waitFor(() => expect(handlers.modal_close).toBeDefined());
@@ -243,6 +256,16 @@ describe("prepareRitesPayment и parsePaymentErrors", () => {
     prepareRitesPayment();
 
     expect(requestGid).toHaveBeenCalledTimes(1);
+  });
+
+  it("неудачу не запоминает: следующий вызов запрашивает gid снова", async () => {
+    vi.mocked(requestGid).mockResolvedValueOnce(null).mockResolvedValue("gid-2");
+
+    await expect(prepareRitesPayment()).resolves.toBeNull();
+    await expect(prepareRitesPayment()).resolves.toBe("gid-2");
+    await expect(prepareRitesPayment()).resolves.toBe("gid-2");
+
+    expect(requestGid).toHaveBeenCalledTimes(2);
   });
 
   it("parsePaymentErrors раскладывает email, rite-<id> и общие ошибки строго по формату", () => {

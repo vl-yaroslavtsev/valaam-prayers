@@ -13,6 +13,7 @@ import {
   sectionsStorage,
   metadataStorage,
 } from "@/services/storage";
+import { runStartupSync } from "@/services/startupSync";
 import { PrayersApiResponse } from "@/services/api/PrayersApi";
 import { scopeReadingAnnotations } from "@/text-processing-v3/readingAnnotations";
 
@@ -121,11 +122,13 @@ export const usePrayersStore = defineStore("prayers", () => {
     isInitialized.value = true;
     isInitializing.value = false;
 
-    void fetchPrayers()
-      .then(savePrayersToCache)
-      .catch(() => {
-        // Ошибка фонового обновления уже обработана внутри fetchPrayers
-      });
+    runStartupSync(() => {
+      void fetchPrayers()
+        .then(savePrayersToCache)
+        .catch(() => {
+          // Ошибка фонового обновления уже обработана внутри fetchPrayers
+        });
+    });
   };
 
   /**

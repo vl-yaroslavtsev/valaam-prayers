@@ -4,6 +4,7 @@ import { daysApi } from "@/services/api/DaysApi";
 import type { CalendarDayApiElement, CalendarMarkersResponse } from "@/services/api/DaysApi";
 import { classifyLoadError, type LoadErrorKind } from "@/services/loadError";
 import { calendarDaysStorage, calendarMarkersStorage } from "@/services/storage";
+import { runStartupSync } from "@/services/startupSync";
 
 export interface CalendarDay {
   id: string;
@@ -103,7 +104,7 @@ export const useCalendarStore = defineStore("calendar", () => {
       console.warn("Failed to load calendar markers from cache, will fetch from API", err);
     }
 
-    void refreshMarkers();
+    runStartupSync(() => void refreshMarkers());
     console.log("Calendar store initialized");
   }
 

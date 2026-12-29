@@ -83,14 +83,26 @@ export function parsePaymentErrors(
   return { emailError, riteErrors, general };
 }
 
-// gid живёт до оплаты: запрашиваем заранее при открытии корзины и заново перед следующей
+// gid живёт до оплаты: запрашиваем заранее, когда в корзине есть записки, и заново перед следующей
 let gidPromise: Promise<string | null> | null = null;
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
-/** Вызывать при открытии корзины: заранее запрашивает gid, чтобы не задерживать оплату */
-export function prepareRitesPayment(): void {
-  gidPromise ??= requestGid();
+/** Заранее запрашивает gid, чтобы не задерживать оплату. Неудачу (null) не запоминает */
+export function prepareRitesPayment(): Promise<string | null> {
+  if (!gidPromise) {
+    const pending: Promise<string | null> = requestGid().then((gid) => {
+      if (!gid && gidPromise === pending) gidPromise = null;
+      return gid;
+    });
+    gidPromise = pending;
+  }
+  return gidPromise;
+}
+
+/** Без gid оплата пройдёт, но сервер не соберёт статистику: после неудачи пробуем ещё раз */
+async function gidForPayment(): Promise<string | null> {
+  return (await prepareRitesPayment()) ?? (await prepareRitesPayment());
 }
 
 /** Сброс кэша gid для тестов */
@@ -154,8 +166,7 @@ async function payNative({ ids, amount, email, onProcessing }: RitesPayOptions):
   };
 
   try {
-    gidPromise ??= requestGid();
-    const gid = await gidPromise;
+    const gid = await gidForPayment();
 
     const tokenResult = await pay.tokenize({
       amount: amount.toFixed(2),
@@ -229,8 +240,7 @@ function loadYooKassaScript(): Promise<void> {
 async function payWidget({ ids, email, onProcessing }: RitesPayOptions): Promise<RitesPayResult> {
   onProcessing?.(true);
   try {
-    gidPromise ??= requestGid();
-    const [gid] = await Promise.all([gidPromise, loadYooKassaScript()]);
+    const [gid] = await Promise.all([gidForPayment(), loadYooKassaScript()]);
 
     const result = await initiatePayment({ ids, email, payment: "widget", gid });
     if (!result.ok) {

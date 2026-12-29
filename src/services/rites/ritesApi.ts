@@ -19,6 +19,7 @@ const PAYMENT_TIMEOUT_MS = 45000;
 const CLIENT_ID_KEY = "rites-client-id";
 const CONFIRMED_EMAIL_KEY = "rites-confirmedEmail";
 const EMAIL_KEY = "rites-email";
+const STATUSES_KEY = "rites-statuses";
 
 export interface RiteName {
   name: string;
@@ -295,22 +296,43 @@ export function collectErrors(errors: ApiErrors | null | undefined): ApiError[] 
 
 let statusesPromise: Promise<RiteStatus[]> | null = null;
 
-async function getStatuses(): Promise<RiteStatus[]> {
-  if (!statusesPromise) {
-    statusesPromise = request<RiteStatus[]>("/rites/statuses")
-      .then((result) => {
-        if (!result.ok || !Array.isArray(result.data) || result.data.length === 0) {
-          throw new HttpError(
-            result.ok ? 200 : result.status,
-            "Не удалось получить статусы записок",
-          );
-        }
-        return result.data;
-      })
-      .catch((error) => {
-        statusesPromise = null;
-        throw error;
-      });
+async function fetchStatuses(): Promise<RiteStatus[]> {
+  const result = await request<RiteStatus[]>("/rites/statuses");
+  if (!result.ok || !Array.isArray(result.data) || result.data.length === 0) {
+    throw new HttpError(result.ok ? 200 : result.status, "Не удалось получить статусы записок");
+  }
+  appStorage.setItem(STATUSES_KEY, JSON.stringify(result.data));
+  return result.data;
+}
+
+function readSavedStatuses(): RiteStatus[] | null {
+  try {
+    const list: unknown = JSON.parse(appStorage.getItem(STATUSES_KEY) || "null");
+    return Array.isArray(list) && list.length > 0 ? (list as RiteStatus[]) : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Сохранённые статусы отдаём сразу, чтобы списки не ждали сервер, и раз за запуск обновляем в фоне */
+function getStatuses(): Promise<RiteStatus[]> {
+  if (statusesPromise) return statusesPromise;
+
+  const saved = readSavedStatuses();
+  const fresh = fetchStatuses();
+  if (saved) {
+    statusesPromise = Promise.resolve(saved);
+    void fresh.then(
+      (list) => {
+        statusesPromise = Promise.resolve(list);
+      },
+      (error) => console.warn("Не удалось обновить статусы записок:", error),
+    );
+  } else {
+    statusesPromise = fresh.catch((error) => {
+      statusesPromise = null;
+      throw error;
+    });
   }
   return statusesPromise;
 }

@@ -555,7 +555,10 @@ function resetForNewest(paidIds: number[] = []): void {
   });
 }
 
-function refresh({ force = false } = {}): void {
+/** Последняя начатая здесь загрузка: по ней страница узнаёт, что история показана */
+let listRequest: Promise<void> | undefined;
+
+function refresh({ force = false } = {}): Promise<void> | undefined {
   void nextTick(syncNavActions);
   const currentEmail = getConfirmedEmail();
   const emailChanged = loadedForEmail !== null && loadedForEmail !== currentEmail;
@@ -575,17 +578,14 @@ function refresh({ force = false } = {}): void {
   }
 
   if (!force && (isLoading.value || isRefreshing.value || isSilentRefreshing)) {
-    return;
+    return listRequest;
   }
   if (isLoaded.value && !force && Date.now() - lastLoadedAt < HISTORY_REFRESH_TTL_MS) {
-    return;
+    return listRequest;
   }
-  if (isLoaded.value) {
-    void silentRefresh();
-  } else {
-    void loadFirst();
-  }
+  listRequest = isLoaded.value ? silentRefresh() : loadFirst();
   void refreshFilter();
+  return listRequest;
 }
 
 function openFilters(): void {
