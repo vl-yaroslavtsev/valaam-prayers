@@ -1,5 +1,6 @@
 
 import { HttpError, NetworkError } from '@/services/loadError';
+import { warmedFetch } from './originWarmup';
 
 /**
  * Интерфейс для опций запроса
@@ -95,7 +96,7 @@ export async function fetchJson<T = any>(
     try {
       let response: Response;
       try {
-        response = await fetch(url, {
+        response = await warmedFetch(url, {
           method,
           headers: defaultHeaders,
           body: requestBody,
@@ -284,7 +285,7 @@ export async function fetchJsonWithProgress<T = any>(
   try {
     let response: Response;
     try {
-      response = await fetch(url, {
+      response = await warmedFetch(url, {
         headers: { Accept: 'application/json', ...headers },
         signal: controller.signal,
       });

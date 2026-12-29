@@ -1,4 +1,5 @@
 import { getNativePlatform } from "@/services/native/nativeRpc";
+import { warmedFetch } from "@/services/api/originWarmup";
 import { HttpError, NetworkError } from "@/services/loadError";
 import { appStorage } from "@/services/storage/appStorage";
 
@@ -229,7 +230,7 @@ async function request<T>(
   try {
     let response: Response;
     try {
-      response = await fetch(`${RITES_API_URL}${path}`, fetchInit);
+      response = await warmedFetch(`${RITES_API_URL}${path}`, fetchInit);
     } catch (error) {
       if (init.signal?.aborted) throw error;
       const message =
