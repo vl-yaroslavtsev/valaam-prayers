@@ -142,12 +142,18 @@ export async function queryAndroidCalendarReminderMinutes(): Promise<number[]> {
   return values;
 }
 
-export async function openDeepLink(url: string, explicitAndroidComponent = false): Promise<void> {
+export async function openDeepLink(
+  url: string,
+  explicitAndroidComponent = false,
+  coldStart = true
+): Promise<void> {
   const prevCtx = (await browser.getContext()) as string;
   await switchToNative();
 
   if (isAndroid()) {
-    await browser.terminateApp(APP_PACKAGE);
+    if (coldStart) {
+      await browser.terminateApp(APP_PACKAGE);
+    }
     if (explicitAndroidComponent && !isBrowserStack()) {
       await adbShell("am", [
         "start",
@@ -162,11 +168,13 @@ export async function openDeepLink(url: string, explicitAndroidComponent = false
       await browser.execute("mobile: deepLink", { url, package: APP_PACKAGE });
     }
   } else {
-    await browser.terminateApp(IOS_BUNDLE_ID);
+    if (coldStart) {
+      await browser.terminateApp(IOS_BUNDLE_ID);
+    }
     await browser.url(url);
   }
 
-  await browser.pause(3500);
+  await browser.pause(coldStart ? 3500 : 1500);
   if (prevCtx.toUpperCase().includes("WEBVIEW")) {
     await switchToWebView();
   }

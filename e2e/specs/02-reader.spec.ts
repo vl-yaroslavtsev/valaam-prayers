@@ -290,11 +290,15 @@ describe("4–13. Читалка", () => {
     await openFavoriteByTitle("молитвы утренние");
     const p0 = await currentReaderProgress();
     await pressVolumeKey("down");
-    const p1 = await currentReaderProgress();
+    await browser.waitUntil(async () => (await currentReaderProgress()) !== p0, {
+      timeout: 3000,
+      timeoutMsg: "Volume Down должен листать вперёд",
+    });
     await pressVolumeKey("up");
-    const p2 = await currentReaderProgress();
-    assert.notEqual(p1, p0, "Volume Down должен листать вперёд");
-    assert.equal(p2, p0, "Volume Up должен возвращать назад");
+    await browser.waitUntil(async () => (await currentReaderProgress()) === p0, {
+      timeout: 3000,
+      timeoutMsg: `Volume Up должен возвращать назад к ${p0}`,
+    });
   });
 
   it("12) Яркость экрана через настройки текста", async function () {

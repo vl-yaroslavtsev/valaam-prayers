@@ -18,6 +18,7 @@ export const sharedConfig: Omit<Options.Testrunner, "capabilities"> = {
       "../specs/02-reader.spec.ts",
       "../specs/03-calendar-and-saint.spec.ts",
       "../specs/04-rites.spec.ts",
+      "../specs/05-rites-payment-storage.spec.ts",
     ],
   },
   maxInstances: 1,

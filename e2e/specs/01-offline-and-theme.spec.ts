@@ -76,6 +76,8 @@ describe("1–3. Начальная загрузка, офлайн-скачив�
   });
 
   it("2) Офлайн-скачивание (святые, иконы календаря, иконы святых) и проверка без сети", async function () {
+    // Скачивание ~427 МБ (иконы святых + календаря + святые) на эмуляторе может занимать больше стандартных 180 с
+    this.timeout(480_000);
     if (!isAndroid() && !isBrowserStack()) {
       this.skip();
     }
@@ -114,20 +116,56 @@ describe("1–3. Начальная загрузка, офлайн-скачив�
             return row ? (row.innerText || "").includes("Скачано") : false;
           });
         }, moduleIds),
-      { timeout: 180_000, interval: 2000, timeoutMsg: "Offline modules did not finish downloading" }
+      { timeout: 360_000, interval: 2000, timeoutMsg: "Offline modules did not finish downloading" }
     );
 
     await setOffline(true);
-    await goBackInActiveTab();
     await openTab("calendar");
-    await browser.pause(600);
+    for (let i = 0; i < 4; i++) {
+      const hasBack = await browser.execute(function () {
+        return !!document.querySelector("#view-calendar .page-current .navbar .back");
+      });
+      if (!hasBack) break;
+      await goBackInActiveTab();
+    }
     await browser.execute(function () {
       var btns = [].slice.call(document.querySelectorAll("#view-calendar .navbar .button")) as HTMLElement[];
       if (btns[2]) btns[2].click();
     });
+    await browser.waitUntil(
+      async () =>
+        browser.execute(function () {
+          return document.querySelectorAll("#view-calendar .swiper-slide-active img").length > 0;
+        }),
+      { timeout: 15_000, timeoutMsg: "В режиме «День» не появились иконы календаря без сети" }
+    );
     await browser.pause(800);
     const calImgs = await waitForImagesLoaded("#view-calendar .swiper-slide-active");
     assert.ok(calImgs.count > 0 && calImgs.broken.length === 0, `Битые иконы календаря: ${calImgs.broken.join(", ")}`);
+
+    // Проверяем страницу святого и его икону без сети
+    const saintOpened = await browser.execute(function () {
+      var link = document.querySelector("#view-calendar .swiper-slide-active a[href^='/saints/']") as HTMLElement | null;
+      if (link) {
+        link.click();
+        return true;
+      }
+      return false;
+    });
+    if (saintOpened) {
+      await browser.waitUntil(
+        async () =>
+          browser.execute(function () {
+            var p = document.querySelector("#view-calendar .page-current") as HTMLElement | null;
+            return !!p && (p.innerText || "").length > 100 && p.querySelectorAll("img").length > 0;
+          }),
+        { timeout: 10_000, timeoutMsg: "Страница святого и икона не загрузились без сети" }
+      );
+      await browser.pause(600);
+      const saintImgs = await waitForImagesLoaded("#view-calendar .page-current");
+      assert.equal(saintImgs.broken.length, 0, `Битые иконы святого без сети: ${saintImgs.broken.join(", ")}`);
+      await goBackInActiveTab();
+    }
   });
 
   it("3) Тема приложения (светлая / тёмная / системная)", async () => {
