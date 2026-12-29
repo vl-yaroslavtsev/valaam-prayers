@@ -68,6 +68,22 @@ describe("оплата записок: нативный ЮKassa SDK", () => {
     expect(backend.callsOf("pay.confirm")).toEqual([]);
   });
 
+  it("экран оплаты открывается, не дожидаясь gid, а на сервер платёж уходит уже с ним", async () => {
+    resetPaymentStateForTests();
+    let resolveGid!: (gid: string) => void;
+    vi.mocked(requestGid).mockReturnValue(new Promise((resolve) => (resolveGid = resolve)));
+    vi.mocked(initiatePayment).mockResolvedValue({ ok: true, data: response({ status: "succeeded" }) });
+
+    const promise = payRites(OPTIONS);
+    await vi.waitFor(() => expect(backend.callsOf("pay.tokenize")).toHaveLength(1));
+    expect(initiatePayment).not.toHaveBeenCalled();
+
+    resolveGid("gid-slow");
+    await promise;
+
+    expect(initiatePayment).toHaveBeenCalledWith(expect.objectContaining({ gid: "gid-slow" }));
+  });
+
   it("подтверждение 3-D Secure открывается по confirmationUrl, в том числе вложенному в payment", async () => {
     vi.mocked(initiatePayment).mockResolvedValue({
       ok: true,

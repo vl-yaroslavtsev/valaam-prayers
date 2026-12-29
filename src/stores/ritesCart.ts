@@ -65,6 +65,9 @@ export const useRitesCartStore = defineStore("ritesCart", () => {
     linkVersion.value++;
   }
 
+  /** По ссылке открывается страница одной записки: списки под ней пока не загружаем */
+  const detailOpening = ref(false);
+
   /** Убраны из списка, но на сервере ещё есть: до таймаута можно вернуть */
   const pendingDeleted = ref<CartItem[]>([]);
   /** Текст последней ошибки удаления на сервере (записки при этом возвращаются в список) */
@@ -484,6 +487,7 @@ export const useRitesCartStore = defineStore("ritesCart", () => {
     requestCopy,
     takePendingCopy,
     notifyLink,
+    detailOpening,
     items,
     isLoaded,
     isLoading,

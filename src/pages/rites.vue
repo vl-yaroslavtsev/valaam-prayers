@@ -322,7 +322,7 @@ function selectTab(tab: RitesTab): void {
 watch(activeTab, (tab) => {
   closeRitesToasts();
   void nextTick(syncTabHighlight);
-  if (tab === "history") {
+  if (tab === "history" && !store.detailOpening) {
     historyTabRef.value?.refresh();
   }
 });
@@ -438,6 +438,8 @@ function onPageShown(): void {
   const emailChanged = rememberConfirmedEmail(f7route.query.EMAIL);
   if (!email.value.trim()) email.value = getSavedEmail();
   if (emailChanged) historyTabRef.value?.invalidate();
+  // Поверх открывается одна записка по ссылке: списки загрузим, когда к ним вернутся
+  if (store.detailOpening) return;
   if (store.pendingDeleted.length > 0) {
     undoToast = syncUndoToast(undoToast, store.pendingDeleted.length, openUndoToast);
   }

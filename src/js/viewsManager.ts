@@ -128,7 +128,8 @@ function parseHash(): void {
       ritesStore.setActiveTab("cart");
       ritesStore.requestCopy(ritesCopyHash);
     }
-    ritesStore.notifyLink();
+    ritesStore.detailOpening = Boolean(ritesDetailHash);
+    if (!ritesDetailHash) ritesStore.notifyLink();
   }
 
   // Диплинк на день (#/days/YYYYMMDD): открываем его прямо на корневой странице календаря

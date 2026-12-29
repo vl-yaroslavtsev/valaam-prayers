@@ -4,7 +4,7 @@
     ref="pageRef"
     name="rite-detail"
     class="rites-page"
-    @page:afterin="isActive = true"
+    @page:afterin="onPageShown"
     @page:beforeout="isActive = false"
   >
     <f7-navbar no-hairline>
@@ -48,12 +48,13 @@
 
 <script setup lang="ts">
 import type { Router } from "framework7/types";
-import { computed, onMounted, ref, watch } from "vue";
+import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import LoadErrorState from "@/components/LoadErrorState.vue";
 import RitePopup, { type RitePopupMode } from "@/components/rites/RitePopup.vue";
 import RitesHistoryItem from "@/components/rites/RitesHistoryItem.vue";
 import { classifyLoadError, HttpError, type LoadErrorKind } from "@/services/loadError";
 import { loadRiteByHash, type Rite } from "@/services/rites/ritesApi";
+import { releaseStartupSync } from "@/services/startupSync";
 import { useRitesCartStore } from "@/stores/ritesCart";
 
 const { f7router, f7route } = defineProps<{
@@ -97,7 +98,16 @@ async function load(): Promise<void> {
   }
 }
 
-onMounted(() => void load());
+// Записка на экране: теперь грузим то, что отложили на старте
+onMounted(() => void load().finally(releaseStartupSync));
+
+// Страница показана: дальше список под ней загружается как обычно
+function onPageShown(): void {
+  isActive.value = true;
+  store.detailOpening = false;
+}
+
+onBeforeUnmount(() => (store.detailOpening = false));
 
 const popupOpened = ref(false);
 const popupMode = ref<RitePopupMode>("edit");

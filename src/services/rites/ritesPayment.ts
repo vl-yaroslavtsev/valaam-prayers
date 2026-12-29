@@ -166,7 +166,8 @@ async function payNative({ ids, amount, email, onProcessing }: RitesPayOptions):
   };
 
   try {
-    const gid = await gidForPayment();
+    // Экран оплаты не ждёт gid: запрашиваем параллельно и дожидаемся перед отправкой на сервер
+    const gidRequest = gidForPayment();
 
     const tokenResult = await pay.tokenize({
       amount: amount.toFixed(2),
@@ -185,7 +186,7 @@ async function payNative({ ids, amount, email, onProcessing }: RitesPayOptions):
       email,
       payment: "sdk",
       paymentToken: tokenResult.paymentToken,
-      gid,
+      gid: await gidRequest,
     });
     if (!result.ok) {
       return { status: "failed", message: "", errors: result.errors };
