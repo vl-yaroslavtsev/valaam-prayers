@@ -976,13 +976,19 @@ export const ensureReadingFontsLoaded = async (
     const baseStyle = window.getComputedStyle(probe);
     const family = baseStyle.fontFamily.trim();
     const weight = baseStyle.fontWeight.trim() || "400";
+    const isBoldBase = weight === "700" || weight === "bold";
+    const hasBold = /<(h[1-6]|strong|b)\b/i.test(html) || html.includes("fn-badge");
+    const hasItalic = /<(em|i)\b/i.test(html);
     if (family) {
       specs.add(`normal ${weight} 16px ${family}`);
-      if (/<h[1-3]\b/i.test(html) && weight !== "700" && weight !== "bold") {
+      if (hasBold && !isBoldBase) {
         specs.add(`normal 700 16px ${family}`);
       }
-      if (/<(em|i)\b/i.test(html)) {
+      if (hasItalic) {
         specs.add(`italic ${weight} 16px ${family}`);
+        if (hasBold && !isBoldBase) {
+          specs.add(`italic 700 16px ${family}`);
+        }
       }
     }
 

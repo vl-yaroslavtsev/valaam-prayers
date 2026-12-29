@@ -57,4 +57,16 @@ describe("ensureReadingFontsLoaded", () => {
     expect(specs.some((s) => s.startsWith("normal 700 "))).toBe(false);
     expect(specs.some((s) => s.startsWith("italic "))).toBe(false);
   });
+
+  it("загружает полужирное и полужирное курсивное начертание для strong/em в указаниях", async () => {
+    const load = mockFonts();
+    const html = "<p><strong><em>Примечание.</em></strong> Текст указаний.</p>";
+
+    await ensureReadingFontsLoaded(html, "text-page reading-text theme-grey");
+
+    const specs = load.mock.calls.map(([spec]) => String(spec));
+    expect(specs.some((s) => s.startsWith("normal 700 "))).toBe(true);
+    expect(specs.some((s) => s.startsWith("italic ") && !s.startsWith("italic 700 "))).toBe(true);
+    expect(specs.some((s) => s.startsWith("italic 700 "))).toBe(true);
+  });
 });
