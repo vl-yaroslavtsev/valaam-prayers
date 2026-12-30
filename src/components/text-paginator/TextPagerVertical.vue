@@ -142,7 +142,7 @@ const estimatedPageHeight = (): number => {
   const el = verticalContainerRef.value;
   const screen = el && el.clientHeight > 0 ? el.clientHeight : 700;
   const padY = readCssPx("--reading-text-page-padding-y", 24);
-  const padBottom = readCssPx("--reading-text-page-padding-bottom", 35);
+  const padBottom = readCssPx("--reading-text-page-padding-bottom", 44);
   return Math.max(1, screen - padY - padBottom);
 };
 
