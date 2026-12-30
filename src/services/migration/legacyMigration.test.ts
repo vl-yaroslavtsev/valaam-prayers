@@ -105,7 +105,7 @@ describe("legacyMigration", () => {
 
     expect(count).toBeGreaterThan(0);
     expect(settingsStore.textTheme).toBe("sepia");
-    expect(settingsStore.appTheme).toBe("light");
+    expect(settingsStore.appTheme).toBe("auto"); // тема приложения остаётся системной
     expect(settingsStore.fontFamily).toBe("Literata");
     expect(settingsStore.fontSize).toBe(26); // не перезаписано
     expect(settingsStore.lineHeight).toBe(1.45);
@@ -119,10 +119,10 @@ describe("legacyMigration", () => {
     expect(settingsStore.readingSystemBars).toBe("hide-status-bar"); // не меняется при миграции
   });
 
-  it("переносит тёмную тему в appTheme = dark и textTheme = dark", () => {
+  it("переносит тёмную тему читалки в textTheme = dark и оставляет appTheme системной", () => {
     const settingsStore = useSettingsStore();
     migrateLegacySettings(JSON.stringify({ colorTheme: "dark" }));
-    expect(settingsStore.appTheme).toBe("dark");
+    expect(settingsStore.appTheme).toBe("auto");
     expect(settingsStore.textTheme).toBe("dark");
   });
 

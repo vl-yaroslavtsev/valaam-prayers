@@ -1,8 +1,8 @@
-import { ref, computed, onMounted } from 'vue'
-import { f7, f7ready } from 'framework7-vue'
+import { ref, computed } from 'vue'
+import { f7 } from 'framework7-vue'
 import { device, isBrowser } from '@/js/device'
-import { useEventListener } from '@/composables/useEventListener'
-import { useSettingsStore } from '@/stores/settings'
+import { appStorage } from '@/services/storage/appStorage'
+import { SETTINGS_KEYS, useSettingsStore } from '@/stores/settings'
 import { isDarkTextTheme } from '@/types/common'
 
 type Theme = 'light' | 'dark' | 'auto'
@@ -18,41 +18,49 @@ export function useTheme() {
   // Используем настройки из store
   const currentTheme = computed(() => settingsStore.appTheme)
 
+  const resolveIsDark = async (theme: Theme): Promise<boolean> => {
+    if (theme === 'auto') {
+      const deviceTheme = await device.getTheme()
+      return deviceTheme === 'dark'
+    }
+    return theme === 'dark'
+  }
+
+  const syncTextTheme = (shouldBeDark: boolean) => {
+    const currentTextTheme = settingsStore.textTheme
+    if (shouldBeDark && !isDarkTextTheme(currentTextTheme)) {
+      settingsStore.setLastLightTextTheme(currentTextTheme)
+      settingsStore.setTextTheme(settingsStore.lastDarkTextTheme)
+    } else if (!shouldBeDark && isDarkTextTheme(currentTextTheme)) {
+      settingsStore.setLastDarkTextTheme(currentTextTheme)
+      settingsStore.setTextTheme(settingsStore.lastLightTextTheme)
+    }
+  }
+
   // Инициализация темы из settings store
-  const initTheme = () => {
+  const initTheme = async () => {
     if (isInitialized) return;
+    isInitialized = true
 
     console.log("initTheme", currentTheme.value);
-    setTheme(currentTheme.value)
-    
     mediaQuery = window.matchMedia('(prefers-color-scheme: dark)')
-    useEventListener(mediaQuery, 'change', handleMediaQueryChange as EventListener)
-    
-    isInitialized = true
+    mediaQuery.addEventListener('change', handleMediaQueryChange)
+
+    const shouldBeDark = await resolveIsDark(currentTheme.value)
+    // На чистой установке (когда тема читалки ещё не сохранялась пользователем или миграцией)
+    // подстраиваем textTheme под текущую тему приложения, не перезаписывая явный выбор.
+    if (appStorage.getItem(SETTINGS_KEYS.TEXT_THEME) === null && shouldBeDark) {
+      settingsStore.setTextTheme(settingsStore.lastDarkTextTheme)
+    }
+    applyTheme(shouldBeDark)
   }
 
   // Установка темы
   const setTheme = async (theme: Theme) => {
     settingsStore.setAppTheme(theme)
-    
-    let shouldBeDark = false  
-    
-    if (theme === 'auto') {
-      // Определяем тему системы
-      const deviceTheme = await device.getTheme()
-      shouldBeDark = deviceTheme === 'dark'
-    } else {
-      shouldBeDark = theme === 'dark'
-    }
 
-    // автоматически переключаем textTheme
-    const currentTextTheme = settingsStore.textTheme
-    if (shouldBeDark && !isDarkTextTheme(currentTextTheme)) {
-      settingsStore.setTextTheme('dark')
-    } else if (!shouldBeDark && isDarkTextTheme(currentTextTheme)) {
-      settingsStore.setTextTheme('grey')
-    }
-    
+    const shouldBeDark = await resolveIsDark(theme)
+    syncTextTheme(shouldBeDark)
     applyTheme(shouldBeDark)
   }
 
@@ -84,9 +92,11 @@ export function useTheme() {
   }
 
   // Обработчик изменения системной темы
-  const handleMediaQueryChange = () => {
+  const handleMediaQueryChange = (event?: MediaQueryListEvent) => {
     if (currentTheme.value === 'auto') {
-      const shouldBeDark = mediaQuery?.matches || false
+      const shouldBeDark =
+        typeof event?.matches === 'boolean' ? event.matches : (mediaQuery?.matches || false)
+      syncTextTheme(shouldBeDark)
       applyTheme(shouldBeDark)
     }
   }

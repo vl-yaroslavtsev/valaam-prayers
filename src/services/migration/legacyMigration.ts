@@ -128,17 +128,11 @@ export function migrateLegacySettings(rawSettingsJson: string | null | undefined
 
   if (
     typeof raw.colorTheme === "string" &&
-    VALID_TEXT_THEMES.has(raw.colorTheme as TextTheme)
+    VALID_TEXT_THEMES.has(raw.colorTheme as TextTheme) &&
+    isSettingUnset(SETTINGS_KEYS.TEXT_THEME)
   ) {
-    const theme = raw.colorTheme as TextTheme;
-    if (isSettingUnset(SETTINGS_KEYS.TEXT_THEME)) {
-      settingsStore.setTextTheme(theme);
-      migrated++;
-    }
-    if (isSettingUnset(SETTINGS_KEYS.APP_THEME)) {
-      settingsStore.setAppTheme(theme === "dark" ? "dark" : "light");
-      migrated++;
-    }
+    settingsStore.setTextTheme(raw.colorTheme as TextTheme);
+    migrated++;
   }
 
   if (

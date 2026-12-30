@@ -41,7 +41,7 @@ async function waitForReaderPaginated(timeoutMs = 30_000): Promise<void> {
         if (page.querySelector(".text-paginator-loading-overlay")) return false;
         var label = page.querySelector(".text-paginator-progress-label") as HTMLElement | null;
         if (!label || !/\d+\s+из\s+\d+/.test(label.innerText || "")) return false;
-        var sw = page.querySelector("swiper-container.text-paginator") as any;
+        var sw = page.querySelector(".swiper.text-paginator") as any;
         return Boolean(sw && sw.swiper && sw.swiper.virtual && sw.swiper.virtual.slides && sw.swiper.virtual.slides.length > 0);
       }),
     { timeout: timeoutMs, timeoutMsg: "Читалка не завершила пагинацию текста" }
@@ -74,7 +74,7 @@ async function switchReaderLanguage(lang: "cs-cf" | "cs"): Promise<boolean> {
         var page = document.querySelector(".tab-active .page-current");
         if (!page) return false;
         if (page.querySelector(".text-paginator-loading-overlay")) return false;
-        var sw = page.querySelector("swiper-container.text-paginator") as HTMLElement | null;
+        var sw = page.querySelector(".swiper.text-paginator") as HTMLElement | null;
         return Boolean(sw && sw.classList.contains("lang-" + targetLang));
       }, lang),
     { timeout: 20_000, timeoutMsg: `Язык читалки не переключился на ${lang}` }
@@ -110,7 +110,7 @@ async function auditAllReaderPages(options?: {
       done: (res?: PaginationAuditReport | { error: string }) => void
     ) {
       var page = document.querySelector(".tab-active .page-current");
-      var swEl = page ? (page.querySelector("swiper-container.text-paginator") as any) : null;
+      var swEl = page ? (page.querySelector(".swiper.text-paginator") as any) : null;
       var sw = swEl && swEl.swiper;
       if (!page || !sw || !sw.virtual || !sw.virtual.slides) {
         done({ error: "Горизонтальный Swiper читалки не найден" });
@@ -642,7 +642,7 @@ describe("40–42. Аудит пагинации читалки (молитвы,
       await browser.pause(400);
 
       const startIndex = await browser.execute(function () {
-        var sw = document.querySelector(".tab-active .page-current swiper-container.text-paginator") as any;
+        var sw = document.querySelector(".tab-active .page-current .swiper.text-paginator") as any;
         return sw && sw.swiper ? sw.swiper.activeIndex : 0;
       });
 

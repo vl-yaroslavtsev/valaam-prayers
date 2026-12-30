@@ -143,4 +143,29 @@ describe("TextSettingsSelector", () => {
       "Дополнительные настройки",
     ]);
   });
+
+  it("обновляет подпись SmartSelect темы при внешнем изменении settingsStore.textTheme", async () => {
+    const pinia = createPinia();
+    setActivePinia(pinia);
+    const settingsStore = useSettingsStore();
+    settingsStore.setTextTheme("night");
+
+    const mounted = mountTextSettingsSelector(pinia);
+    unmounts.push(mounted.unmount);
+
+    const smartSelectEl = mounted.host.querySelector<
+      HTMLElement & { f7SmartSelect?: { setValueText: (value?: string) => void } }
+    >(".text-theme-select .smart-select");
+    expect(smartSelectEl).not.toBeNull();
+
+    const setValueText = vi.fn();
+    smartSelectEl!.f7SmartSelect = { setValueText };
+
+    settingsStore.setTextTheme("sepia");
+    await nextTick();
+
+    const selectEl = mounted.host.querySelector<HTMLSelectElement>('select[name="textTheme"]');
+    expect(selectEl?.value).toBe("sepia");
+    expect(setValueText).toHaveBeenCalledWith("Сепия");
+  });
 });

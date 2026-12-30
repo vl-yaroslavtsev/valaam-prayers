@@ -1,6 +1,6 @@
 import { defineStore } from "pinia";
 import { computed, ref, readonly } from "vue";
-import type { Language, LanguageScope, TextTheme } from "@/types/common";
+import { isDarkTextTheme, type Language, type LanguageScope, type TextTheme } from "@/types/common";
 import { device } from "@/js/device";
 import { appStorage } from "@/services/storage/appStorage";
 
@@ -14,6 +14,8 @@ const SETTINGS_KEYS = {
   LANGUAGE_CALENDAR_READINGS: `${SETTINGS_PREFIX}language-calendar-readings`,
   APP_THEME: `${SETTINGS_PREFIX}app-theme`,
   TEXT_THEME: `${SETTINGS_PREFIX}text-theme`,
+  LAST_LIGHT_TEXT_THEME: `${SETTINGS_PREFIX}last-light-text-theme`,
+  LAST_DARK_TEXT_THEME: `${SETTINGS_PREFIX}last-dark-text-theme`,
   FONT_FAMILY: `${SETTINGS_PREFIX}font-family`,
   FONT_SIZE: `${SETTINGS_PREFIX}font-size`,
   LINE_HEIGHT: `${SETTINGS_PREFIX}line-height`,
@@ -62,6 +64,8 @@ interface AppSettings {
   // Темы
   appTheme: "light" | "dark" | "auto";
   textTheme: TextTheme;
+  lastLightTextTheme: TextTheme;
+  lastDarkTextTheme: TextTheme;
 
   // Шрифты
   fontFamily:
@@ -140,6 +144,8 @@ const DEFAULT_SETTINGS: AppSettings = {
   languageCalendarReadings: "ru",
   appTheme: "auto",
   textTheme: "grey",
+  lastLightTextTheme: "grey",
+  lastDarkTextTheme: "dark",
   fontFamily: "PT Sans",
   fontSize: 20,
   lineHeight: 1.3,
@@ -211,6 +217,8 @@ export const useSettingsStore = defineStore("settings", () => {
       languageCalendarReadings: SETTINGS_KEYS.LANGUAGE_CALENDAR_READINGS,
       appTheme: SETTINGS_KEYS.APP_THEME,
       textTheme: SETTINGS_KEYS.TEXT_THEME,
+      lastLightTextTheme: SETTINGS_KEYS.LAST_LIGHT_TEXT_THEME,
+      lastDarkTextTheme: SETTINGS_KEYS.LAST_DARK_TEXT_THEME,
       fontFamily: SETTINGS_KEYS.FONT_FAMILY,
       fontSize: SETTINGS_KEYS.FONT_SIZE,
       lineHeight: SETTINGS_KEYS.LINE_HEIGHT,
@@ -259,6 +267,8 @@ export const useSettingsStore = defineStore("settings", () => {
   const currentLanguage = computed(() => settings.value.language);
   const appTheme = computed(() => settings.value.appTheme);
   const textTheme = computed(() => settings.value.textTheme);
+  const lastLightTextTheme = computed(() => settings.value.lastLightTextTheme);
+  const lastDarkTextTheme = computed(() => settings.value.lastDarkTextTheme);
   const fontFamily = computed(() => settings.value.fontFamily);
   const fontSize = computed(() => settings.value.fontSize);
   const lineHeight = computed(() => settings.value.lineHeight);
@@ -379,6 +389,8 @@ export const useSettingsStore = defineStore("settings", () => {
     currentLanguage,
     appTheme,
     textTheme,
+    lastLightTextTheme,
+    lastDarkTextTheme,
     fontFamily,
     fontSize,
     lineHeight,
@@ -421,7 +433,16 @@ export const useSettingsStore = defineStore("settings", () => {
       setSetting("appTheme", theme),
     setTextTheme: (theme: AppSettings["textTheme"]) => {
       setSetting("textTheme", theme);
+      if (isDarkTextTheme(theme)) {
+        setSetting("lastDarkTextTheme", theme);
+      } else {
+        setSetting("lastLightTextTheme", theme);
+      }
     },
+    setLastLightTextTheme: (theme: AppSettings["textTheme"]) =>
+      setSetting("lastLightTextTheme", theme),
+    setLastDarkTextTheme: (theme: AppSettings["textTheme"]) =>
+      setSetting("lastDarkTextTheme", theme),
     setFontFamily: (family: AppSettings["fontFamily"]) =>
       setSetting("fontFamily", family),
     setFontSize: (size: number) => setSetting("fontSize", size),

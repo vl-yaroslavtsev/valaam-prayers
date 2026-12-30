@@ -69,7 +69,8 @@
           }"
           @smartselect:open="onTextThemeSmartSelectOpen">
           <template #default>
-            <select name="textTheme" 
+            <select ref="textThemeSelectEl"
+                    name="textTheme" 
                     v-model="currentTextTheme"
             >
               <option 
@@ -320,6 +321,19 @@ const currentTextTheme = computed({
   get: () => settingsStore.textTheme,
   set: (value: AppSettings['textTheme']) => settingsStore.setTextTheme(value)
 });
+
+const textThemeSelectEl = ref<HTMLSelectElement | null>(null);
+
+watch(
+  () => settingsStore.textTheme,
+  (theme) => {
+    const smartSelectEl = textThemeSelectEl.value?.closest('.smart-select') as
+      | (HTMLElement & { f7SmartSelect?: SmartSelect.SmartSelect })
+      | null;
+    smartSelectEl?.f7SmartSelect?.setValueText(textThemeLabels[theme]);
+  },
+  { flush: 'post' }
+);
 
 const fontSize = computed({
   get: () => language == 'cs' ? settingsStore.fontSizeCs : settingsStore.fontSize,
