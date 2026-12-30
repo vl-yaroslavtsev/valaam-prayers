@@ -33,6 +33,7 @@ const KEEP_EMPTY_TAGS = new Set(["BR", "IMG", "HR", "WBR"]);
 
 const SOFT_HYPHEN = "\u00AD";
 const HYPHEN = "-";
+const COMBINING_MARK_RE = /\p{M}/u;
 
 const YIELD_AFTER_MS = 50;
 const MIN_PAGE_HEIGHT_PX = 50;
@@ -77,6 +78,32 @@ const isSpace = (ch: string): boolean => /\s/.test(ch);
 
 const isWordChar = (ch: string | null): boolean =>
   !!ch && ch !== SOFT_HYPHEN && !isSpace(ch);
+
+const isCombiningMark = (ch: string): boolean => COMBINING_MARK_RE.test(ch);
+
+/** Кодовая единица, приклеенная к предыдущему символу (диакритика или младший суррогат). */
+const isClusterContinuation = (data: string, index: number): boolean => {
+  if (index <= 0 || index >= data.length) return false;
+  const code = data.charCodeAt(index);
+  if (code >= 0xdc00 && code <= 0xdfff) return true;
+  return isCombiningMark(data[index]);
+};
+
+const clusterStart = (data: string, index: number): number => {
+  let start = index;
+  while (start > 0 && isClusterContinuation(data, start)) {
+    start -= 1;
+  }
+  return start;
+};
+
+const clusterEnd = (data: string, index: number): number => {
+  let end = clusterStart(data, index) + 1;
+  while (end < data.length && isClusterContinuation(data, end)) {
+    end += 1;
+  }
+  return Math.min(end, data.length);
+};
 
 const closestElement = (node: Node, tags: Set<string>): HTMLElement | null => {
   let el: HTMLElement | null =
@@ -156,14 +183,19 @@ const columnIndexOf = (
   stride: number
 ): number | null => {
   if (offset < 0 || offset >= node.data.length || stride <= 0) return null;
-  range.setStart(node, offset);
-  range.setEnd(node, offset + 1);
+  const start = clusterStart(node.data, offset);
+  const end = clusterEnd(node.data, start);
+  range.setStart(node, start);
+  range.setEnd(node, end);
   const rects = range.getClientRects();
   let box: DOMRect | null = null;
   for (let i = 0; i < rects.length; i += 1) {
-    if (rects[i].width > 0 || rects[i].height > 0) {
+    if (rects[i].width > 0) {
       box = rects[i];
       break;
+    }
+    if (!box && rects[i].height > 0) {
+      box = rects[i];
     }
   }
   if (!box) return null;
@@ -251,24 +283,26 @@ const createColumnContainer = (
       // Буква сразу после мягкого переноса: Range этой буквы часто попадает
       // в дефис на предыдущей строке. Если следующая буква уже в другой
       // колонке, разрыв был на мягком переносе, и эта буква уходит с ней.
+      const start = clusterStart(node.data, offset);
+      const end = clusterEnd(node.data, start);
       if (
-        offset > 0 &&
-        node.data[offset - 1] === SOFT_HYPHEN &&
-        offset + 1 < node.data.length
+        start > 0 &&
+        node.data[start - 1] === SOFT_HYPHEN &&
+        end < node.data.length
       ) {
-        const nextCh = node.data[offset + 1];
+        const nextCh = node.data[end];
         if (!isSpace(nextCh) && nextCh !== SOFT_HYPHEN) {
           const beforeCol = columnIndexOf(
             range,
             node,
-            offset - 2,
+            start - 2,
             contentLeft,
             stride
           );
           const nextCol = columnIndexOf(
             range,
             node,
-            offset + 1,
+            end,
             contentLeft,
             stride
           );
@@ -277,7 +311,7 @@ const createColumnContainer = (
           }
         }
       }
-      return columnIndexOf(range, node, offset, contentLeft, stride);
+      return columnIndexOf(range, node, start, contentLeft, stride);
     },
   };
 
@@ -710,6 +744,9 @@ const firstOffsetPastColumn = (
       lo = mid + 1;
     }
   }
+  if (found !== null && found > from && isClusterContinuation(node.data, found)) {
+    found = Math.max(from, clusterStart(node.data, found));
+  }
   return found;
 };
 
@@ -717,7 +754,7 @@ const advanceOne = (container: HTMLElement, start: PageStart): PageStart | null 
   if (start.offset < start.node.data.length) {
     return skipLeadingGap(container, {
       node: start.node,
-      offset: start.offset + 1,
+      offset: clusterEnd(start.node.data, start.offset),
     });
   }
   const after = firstTextNodeAfter(container, start.node);
@@ -795,15 +832,39 @@ const resolveBreak = (
     return { end: { kind: "after", node: glued }, hyphenTag: null };
   }
 
-  const end: BreakPoint = { kind: "text", node, offset };
+  // Диакритика не отрывается от своей базовой буквы.
+  let breakNode = node;
+  let breakOffset = offset;
+  if (breakOffset > 0 && isClusterContinuation(breakNode.data, breakOffset)) {
+    breakOffset = clusterStart(breakNode.data, breakOffset);
+  } else if (
+    breakOffset === 0 &&
+    breakNode.data.length > 0 &&
+    isCombiningMark(breakNode.data[0])
+  ) {
+    const prev = adjacentTextInBlock(container, breakNode, "prev");
+    if (prev && nodesJoinAsWord(prev, breakNode)) {
+      const candidate: BreakPoint = {
+        kind: "text",
+        node: prev,
+        offset: clusterStart(prev.data, prev.data.length - 1),
+      };
+      if (!isRangeEmpty(start, candidate, container)) {
+        breakNode = prev;
+        breakOffset = candidate.offset;
+      }
+    }
+  }
+
+  const end: BreakPoint = { kind: "text", node: breakNode, offset: breakOffset };
   if (isRangeEmpty(start, end, container)) {
     return { end, hyphenTag: null };
   }
-  if (!needsColumnHyphen(container, node, offset)) {
+  if (!needsColumnHyphen(container, breakNode, breakOffset)) {
     return { end, hyphenTag: null };
   }
 
-  const anchor = hyphenAnchor(container, node, offset);
+  const anchor = hyphenAnchor(container, breakNode, breakOffset);
   return { end, hyphenTag: tagFromSelection(anchor.node, anchor.offset) };
 };
 
