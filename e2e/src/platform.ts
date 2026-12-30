@@ -22,6 +22,22 @@ export async function switchToWebView(timeoutMs = 30_000): Promise<string> {
     { timeout: timeoutMs, timeoutMsg: "WEBVIEW context did not appear" }
   );
   await browser.switchContext(found!);
+  // Если в процессе приложения несколько WebView window handles (например, после пересоздания
+  // Activity или открытия нового экземпляра MainActivity из виджета), выбираем видимый foreground-handle.
+  const handles = await browser.getWindowHandles().catch(() => [] as string[]);
+  if (handles.length > 1) {
+    for (const h of handles.slice().reverse()) {
+      try {
+        await browser.switchToWindow(h);
+        const visible = await browser.execute(function () {
+          return document.visibilityState === "visible";
+        });
+        if (visible) break;
+      } catch {
+        // пробуем следующий handle
+      }
+    }
+  }
   return found!;
 }
 
@@ -48,10 +64,24 @@ export async function setOffline(offline: boolean): Promise<void> {
 
   if (isAndroid()) {
     const state = offline ? "disable" : "enable";
-    // На Android 8.0 `svc wifi/data` выполняет действие, но иногда завершается с SIGKILL (exit code 137)
-    await adbShell("svc", ["wifi", state]).catch(() => "");
-    await adbShell("svc", ["data", state]).catch(() => "");
-    await browser.pause(1500);
+    // На Android 8.0 `svc wifi` завершается с SIGKILL (137) и не выключает Wi-Fi;
+    // через `io.appium.settings.wifi` (установлен Appium) переключение Wi-Fi работает стабильно на API 26+.
+    const api = await getAndroidApiLevel();
+    if (api > 0 && api < 29) {
+      await adbShell("am", ["broadcast", "-a", "io.appium.settings.wifi", "--es", "setstatus", state]).catch(() => "");
+      await adbShell("svc", ["data", state]).catch(() => "");
+    } else {
+      try {
+        await browser.execute("mobile: setConnectivity", {
+          wifi: !offline,
+          data: !offline,
+        });
+      } catch {
+        await adbShell("svc", ["wifi", state]).catch(() => "");
+        await adbShell("svc", ["data", state]).catch(() => "");
+      }
+    }
+    await browser.pause(2000);
     return;
   }
 
@@ -64,8 +94,45 @@ export async function setSystemDarkMode(enabled: boolean): Promise<void> {
     if (api > 0 && api < 29) {
       throw new Error(`System dark mode requires Android 10+ (API 29); current device is API ${api}`);
     }
+    const prevCtx = (await browser.getContext().catch(() => "NATIVE_APP")) as string;
+    const wasWebView = prevCtx.toUpperCase().includes("WEBVIEW");
+    const oldHandle = wasWebView ? await browser.getWindowHandle().catch(() => "") : "";
+    // При смене uiMode без configChanges="uiMode" Android пересоздаёт Activity и WebView;
+    // переключаемся в NATIVE_APP заранее, чтобы ChromeDriver не повис на уничтоженном рендерере.
+    if (wasWebView) {
+      await switchToNative();
+    }
     await adbShell("cmd", ["uimode", "night", enabled ? "yes" : "no"]);
-    await browser.pause(800);
+    await browser.pause(3500);
+    if (wasWebView) {
+      await switchToWebView();
+      // При пересоздании Activity внутри того же процесса появляется новый window handle WebView,
+      // а ChromeDriver может остаться на старом (detached) handle, который отдаёт старый DOM и вешает screenshot.
+      const handles = await browser.getWindowHandles().catch(() => [] as string[]);
+      const ordered = [
+        ...handles.filter((h) => h && h !== oldHandle).reverse(),
+        ...handles.filter((h) => h === oldHandle),
+      ];
+      for (const h of ordered) {
+        try {
+          await browser.switchToWindow(h);
+          const visible = await browser.execute(function () {
+            return document.visibilityState === "visible";
+          });
+          if (visible) break;
+        } catch {
+          // пробуем следующий handle
+        }
+      }
+      await browser.waitUntil(
+        async () =>
+          browser.execute(function () {
+            return document.readyState === "complete" && !!document.querySelector(".framework7-root");
+          }),
+        { timeout: 25_000, timeoutMsg: "WebView did not recover after uimode night change" }
+      );
+      await browser.pause(600);
+    }
     return;
   }
   await browser.execute("mobile: setAppearance", { style: enabled ? "dark" : "light" });
@@ -74,13 +141,15 @@ export async function setSystemDarkMode(enabled: boolean): Promise<void> {
 
 /**
  * Android: читает mScreenBrightnessOverrideFromWindowManager из `dumpsys power`.
- * Значение "-1" означает системную яркость. На iOS возвращает null (проверка только на живом устройстве).
+ * Значение "-1" (или "NaN" на Android 14/15+) означает системную яркость.
+ * На iOS возвращает null (проверка только на живом устройстве).
  */
 export async function getWindowBrightnessOverride(): Promise<number | null> {
   if (!isAndroid() || isBrowserStack()) return null;
   const out = await adbShell("dumpsys", ["power"]);
-  const m = out.match(/mScreenBrightnessOverrideFromWindowManager=([-\d.]+)/);
-  return m ? Number(m[1]) : null;
+  const m = out.match(/mScreenBrightnessOverrideFromWindowManager=([-\d.]+|NaN)/);
+  if (!m) return null;
+  return m[1] === "NaN" ? -1 : Number(m[1]);
 }
 
 /** Android: флаги system UI (для проверки п. 19: Показаны / Скрыть статус-бар / Полный экран). */
@@ -89,10 +158,26 @@ export async function getSystemUiFlags(): Promise<string | null> {
   const out = await adbShell("dumpsys", ["window", "windows"]);
   const lines = out.split(/\r?\n/);
   const idx = lines.findIndex((l) => l.includes(`${APP_PACKAGE}/`));
-  if (idx === -1) return null;
-  const block = lines.slice(idx, idx + 35).join(" ");
-  const m = block.match(/vsysui=(0x[0-9a-fA-F]+)/);
-  return m ? m[1] : null;
+  if (idx !== -1) {
+    const block = lines.slice(idx, idx + 45).join(" ");
+    const m = block.match(/vsysui=(?:0x)?([0-9a-fA-F]+)/);
+    if (m) return `0x${m[1].toLowerCase()}`;
+  }
+  // Android 15+ (edge-to-edge): vsysui отсутствует у приложения, читаем фактическую видимость StatusBar и NavigationBar/Taskbar
+  const findBarVisible = (pattern: RegExp): string => {
+    const barIdx = lines.findIndex((l) => pattern.test(l));
+    if (barIdx === -1) return "?";
+    for (let i = barIdx + 1; i < lines.length; i++) {
+      if (/^\s*Window #\d+/.test(lines[i])) break;
+      const vis = lines[i].match(/isVisible=(true|false)/);
+      if (vis) return vis[1];
+    }
+    return "?";
+  };
+  const sb = findBarVisible(/Window\{[^\n]*StatusBar/i);
+  const nb = findBarVisible(/Window\{[^\n]*(?:NavigationBar|Taskbar)/i);
+  if (sb !== "?" || nb !== "?") return `sb=${sb},nb=${nb}`;
+  return null;
 }
 
 export async function pressVolumeKey(direction: "up" | "down"): Promise<void> {

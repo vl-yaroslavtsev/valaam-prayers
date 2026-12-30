@@ -30,6 +30,7 @@
     "e2e:appium": "npm --prefix e2e run appium",
     "e2e:android": "npm --prefix e2e run test:android",
     "e2e:android:smoke": "npm --prefix e2e run test:android:smoke",
+    "e2e:android:full": "npm --prefix e2e run test:android:full",
     "e2e:ios": "npm --prefix e2e run test:ios",
     "e2e:ios:smoke": "npm --prefix e2e run test:ios:smoke",
     "e2e:bs": "npm --prefix e2e run test:bs",

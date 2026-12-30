@@ -90,7 +90,7 @@ export async function openSmartSelect(selector: string): Promise<void> {
   await browser.pause(300);
 }
 
-/** Тапает в правый верхний угол читалки (внутрь BOOKMARK_ZONE_SIZE = 56px). */
+/** Тапает в правый верхний угол читалки (внутрь BOOKMARK_ZONE_SIZE = 56px, ниже системного статус-бара). */
 export async function tapBookmarkCorner(): Promise<boolean> {
   const pt = await browser.execute(function () {
     var el = document.querySelector(
@@ -98,7 +98,7 @@ export async function tapBookmarkCorner(): Promise<boolean> {
     ) as HTMLElement | null;
     if (!el) return null;
     var r = el.getBoundingClientRect();
-    return { x: r.right - 20, y: r.top + 20 };
+    return { x: r.right - 20, y: r.top + 44 };
   });
   if (!pt) return false;
   await tapCssPoint(pt.x, pt.y);

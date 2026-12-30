@@ -25,15 +25,17 @@ npx appium driver install xcuitest             # для iOS (только macOS)
 
 ## Запуск
 
-### 1. Локальный эмулятор Android
-В первом терминале запустите Appium (из корня `valaam-prayers` или из `e2e/`):
+### 1. Локальный запуск Android (автоматрица устройств)
+Скрипт `scripts/run-android-matrix.mjs` сам поднимает Appium (если он ещё не запущен), по очереди запускает нужные эмуляторы и останавливает те, которые запустил сам, а в конце печатает сводку `PASS`/`FAIL`:
+```bash
+npm run e2e:android:smoke   # smoke (01–03) на valaam_api35 + valaam_api26
+npm run e2e:android:full    # полный прогон (01–08) на USB-телефоне (если подключён) + valaam_api26 + valaam_api33 + valaam_api35
+```
+Если задать `UDID`, прогон выполнится только на одном указанном устройстве. Переопределить список эмуляторов можно через `E2E_AVDS="valaam_api26,valaam_api35"`, а пропустить USB-телефон — через `E2E_SKIP_USB=true`.
+
+Для ручного запуска Appium в отдельном терминале:
 ```bash
 npm run e2e:appium   # из корня (или npm run appium из e2e/)
-```
-Во втором:
-```bash
-npm run e2e:android:smoke   # быстрый smoke (пп. 1–19 без записок)
-npm run e2e:android         # полный прогон (пп. 1–23)
 ```
 
 ### Выбор устройства Android (`UDID`)

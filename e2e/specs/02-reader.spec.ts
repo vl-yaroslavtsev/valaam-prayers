@@ -400,9 +400,13 @@ describe("4–13. Читалка", () => {
 
     await pressBackKey();
     await browser.waitUntil(
-      async () => (await activePageText()).indexOf("Настройки чтения") !== -1,
+      async () =>
+        browser.execute(function () {
+          return !document.querySelector(".tab-active .page-current [data-testid='sr-volume-buttons']");
+        }),
       { timeout: 5000, timeoutMsg: "Кнопка «Назад» должна вернуть с «Настроек чтения» в «Настройки»" }
     );
+    await browser.pause(400);
 
     await pressBackKey();
     await browser.waitUntil(
