@@ -1,4 +1,4 @@
-import type { IOSHandler, Device, ScreenRect } from "@/js/device/types";
+import type { IOSHandler, Device, ScreenRect, HapticStyle } from "@/js/device/types";
 
 const iosHandler = window.webkit?.messageHandlers as IOSHandler;
 
@@ -151,6 +151,10 @@ const ios: Device = {
 
   setShouldHandleLongClick(shouldHandle: boolean): void {
     // iOS не поддерживает
+  },
+
+  hapticFeedback(style: HapticStyle): void {
+    iosHandler?.hapticHandler?.postMessage({ style });
   },
 
   /**

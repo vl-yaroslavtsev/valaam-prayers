@@ -1,6 +1,6 @@
 import { getCSSVariable, setCSSVariable } from "@/js/utils";
 
-import type { Device, ScreenRect } from "@/js/device/types";
+import type { Device, ScreenRect, HapticStyle } from "@/js/device/types";
 
 const androidHandler = window.androidJsHandler;
 
@@ -191,6 +191,10 @@ const android: Device = {
 
   setShouldHandleLongClick(shouldHandle: boolean): void {
     androidHandler?.setShouldHandleLongClick(shouldHandle);
+  },
+
+  hapticFeedback(_style: HapticStyle): void {
+    // На Android тактильный отклик для long-press пока не задействован
   },
 
   /**

@@ -1,4 +1,4 @@
-import type { Device, ScreenRect } from "@/js/device/types";
+import type { Device, ScreenRect, HapticStyle } from "@/js/device/types";
 
 const browser: Device = {
   KEYCODE_VOLUME_DOWN: 0,
@@ -59,6 +59,8 @@ const browser: Device = {
   openSettings(_type?: "notifications" | "settings") {},
 
   setShouldHandleLongClick(shouldHandle: boolean) {},
+
+  hapticFeedback(_style: HapticStyle) {},
 
   disableBackGestureInArea(rect: ScreenRect) {},
   enableBackGesture() {},

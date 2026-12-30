@@ -10,6 +10,8 @@ export interface ScreenRect {
   height: number;
 }
 
+export type HapticStyle = "light" | "medium" | "selection";
+
 export interface Device {
   KEYCODE_VOLUME_DOWN: number;
   KEYCODE_VOLUME_UP: number;
@@ -45,6 +47,8 @@ export interface Device {
   openSettings(type?: "notifications" | "settings"): void;
 
   setShouldHandleLongClick(shouldHandle: boolean): void;
+
+  hapticFeedback(style: HapticStyle): void;
 
   /**
    * Отключает системный жест "Назад" (свайп от края экрана на Android,
@@ -118,6 +122,10 @@ export interface IOSHandler {
         | { action: "disable"; x: number; y: number; width: number; height: number }
         | { action: "enable" }
     ): void;
+  };
+
+  hapticHandler?: {
+    postMessage(data: { style: HapticStyle }): void;
   };
 
   /** RPC нативного моста (docs/native-bridge-protocol.md): ответ приходит JSON-строкой */

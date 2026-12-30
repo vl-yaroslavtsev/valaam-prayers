@@ -9,8 +9,10 @@
     :sortable-tap-hold="sortable && tutorialItemId == null"
     :sortable-enabled="isSortableMode" 
     @sortable:sort="onSortableSort" 
+    @sortable:move="onSortableMove"
     @taphold.passive="onTapHold"
     @touchend.passive="onTouchEnd" 
+    @touchcancel.passive="onTouchEnd"
     @contextmenu="handleContextMenu">
     <TransitionGroup 
       name="favorite-item"
@@ -87,7 +89,7 @@ import { ref, watchEffect, computed, useTemplateRef, onBeforeUpdate, onBeforeUnm
 import { f7 } from "framework7-vue";
 import { useTheme } from "@/composables/useTheme";
 import { useUndoToast } from "@/composables/useUndoToast";
-import { device } from "@/js/device";
+import { device, isIOS } from "@/js/device";
 
 import type { Language } from "@/types/common";
 
@@ -247,14 +249,19 @@ const onSortableSort = ({ el }: { from: number; to: number; el: HTMLElement }) =
 const listRef = useTemplateRef<ComponentPublicInstance>("list");
 useSwipeoutEdgeGuard(() => listRef.value?.$el);
 
+const IOS_TAP_HOLD_DELAY_MS = 450;
+
 const isSortingByTapHold = ref(false);
-const onTapHold = (e: Event) => {
-  // console.log("onTapHold", e);
+const onTapHold = () => {
   isSortingByTapHold.value = true;
+  device.hapticFeedback("medium");
 };
 
-const onTouchEnd = (e: Event) => {
-  // console.log("onTouchEnd", e);
+const onSortableMove = () => {
+  device.hapticFeedback("selection");
+};
+
+const onTouchEnd = () => {
   isSortingByTapHold.value = false;
 };
 
@@ -264,10 +271,12 @@ watchEffect(() => {
   if (!f7.params.touch) {
     return;
   }
-  // console.log("f7", f7);
 
   if (isPageVisible.value) {
     f7.params.touch.tapHold = !isSortableMode.value;
+    if (isIOS || f7.device?.ios) {
+      f7.params.touch.tapHoldDelay = IOS_TAP_HOLD_DELAY_MS;
+    }
     device.setShouldHandleLongClick(f7.params.touch.tapHold);
   } else {
     f7.params.touch.tapHold = false;
@@ -532,5 +541,13 @@ defineExpose({
 
 .favorites-list :deep(.item-link) {
   --f7-touch-ripple-color: transparent;
+}
+
+.favorites-list,
+.favorites-list :deep(li),
+.favorites-list :deep(a) {
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
 }
 </style>
