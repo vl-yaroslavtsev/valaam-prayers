@@ -547,6 +547,11 @@ defineExpose({
 }
 
 .text-paginator-progress-label {
+  position: relative;
+  z-index: 0;
+  overflow: hidden;
+  border-radius: 12px;
+  --f7-touch-ripple-color: var(--f7-touch-ripple-black);
   pointer-events: auto;
   width: auto;
   margin: 0;
@@ -564,14 +569,17 @@ defineExpose({
 
   .theme-dark & {
     color: var(--content-color-baige-40);
+    --f7-touch-ripple-color: var(--f7-touch-ripple-white);
   }
 
   .theme-night & {
     color: #5c5853;
+    --f7-touch-ripple-color: var(--f7-touch-ripple-white);
   }
 
   .theme-night-contrast & {
     color: rgba(236, 234, 229, 0.45);
+    --f7-touch-ripple-color: var(--f7-touch-ripple-white);
   }
 }
 </style>
