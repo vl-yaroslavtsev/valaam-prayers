@@ -330,7 +330,7 @@ watch(
     const smartSelectEl = textThemeSelectEl.value?.closest('.smart-select') as
       | (HTMLElement & { f7SmartSelect?: SmartSelect.SmartSelect })
       | null;
-    smartSelectEl?.f7SmartSelect?.setValueText(textThemeLabels[theme]);
+    smartSelectEl?.f7SmartSelect?.setValue(theme);
   },
   { flush: 'post' }
 );

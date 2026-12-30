@@ -154,18 +154,18 @@ describe("TextSettingsSelector", () => {
     unmounts.push(mounted.unmount);
 
     const smartSelectEl = mounted.host.querySelector<
-      HTMLElement & { f7SmartSelect?: { setValueText: (value?: string) => void } }
+      HTMLElement & { f7SmartSelect?: { setValue: (value: string) => void } }
     >(".text-theme-select .smart-select");
     expect(smartSelectEl).not.toBeNull();
 
-    const setValueText = vi.fn();
-    smartSelectEl!.f7SmartSelect = { setValueText };
+    const setValue = vi.fn();
+    smartSelectEl!.f7SmartSelect = { setValue };
 
     settingsStore.setTextTheme("sepia");
     await nextTick();
 
     const selectEl = mounted.host.querySelector<HTMLSelectElement>('select[name="textTheme"]');
     expect(selectEl?.value).toBe("sepia");
-    expect(setValueText).toHaveBeenCalledWith("Сепия");
+    expect(setValue).toHaveBeenCalledWith("sepia");
   });
 });
