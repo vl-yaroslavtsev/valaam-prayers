@@ -685,13 +685,13 @@ function onPopupOpen(): void {
   const popupEl = popupRef.value?.$el;
   if (popupEl && morph.isActive) {
     morph.startOpen(popupEl, pageRef.value?.$el ?? null, morphVeilRef.value, scrollRef.value);
+    applyNoteSystemBars();
   }
 }
 
 function onPopupOpened(): void {
   if (morph.isActive) {
     morph.finishOpen();
-    applyNoteSystemBars();
   }
 }
 
