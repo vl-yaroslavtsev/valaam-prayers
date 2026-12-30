@@ -80,11 +80,6 @@ const getColor = (tab: string) => {
 </script>
 
 <style scoped lang="less">
-:root {
-  --f7-tabbar-icons-height: 70px;
-  --f7-tabbar-icons-tablet-height: 70px;
-}
-
 .bottom-menu {
   --f7-tabbar-link-active-bg-color: transparent; // var(--content-color-black-primary);
   --f7-link-touch-ripple-color: rgba(255, 255, 255, 0.15);
@@ -120,6 +115,12 @@ const getColor = (tab: string) => {
 .tabbar-label {
   padding: 0 2px;
   box-sizing: border-box;
+}
+
+.device-ios {
+  .bottom-menu {
+    --f7-safe-area-bottom: ~"min(env(safe-area-inset-bottom, 0px), 20px)";
+  }
 }
 
 .dark {
