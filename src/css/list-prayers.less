@@ -15,21 +15,29 @@
   margin-top: 20px;
 
   li {
-    margin-bottom: 6px;
+    // Отступ через border-bottom (а не margin-bottom), чтобы входил в offsetHeight:
+    // иначе F7 Sortable сдвигает соседние строки без учёта 6px и остаётся двойной зазор.
+    border-bottom: 6px solid transparent;
+    background-clip: padding-box;
 
     &.swipeout {
       background: var(--f7-page-bg-color);
+      background-clip: padding-box;
 
       .swipeout-content {
         background: var(--f7-page-bg-color);
       }
 
       &.sorting {
+        overflow: visible;
         background: var(--f7-sortable-sorting-item-bg-color);
+        background-clip: padding-box;
+        box-shadow: none;
         --f7-touch-ripple-color: transparent;
 
         .swipeout-content {
           background: var(--f7-sortable-sorting-item-bg-color);
+          box-shadow: var(--f7-sortable-sorting-item-box-shadow);
         }
       }
     }
@@ -221,6 +229,7 @@
 
     li {
       background: var(--sortable-item-bg-color);
+      background-clip: padding-box;
 
       .swipeout-content {
         background: var(--sortable-item-bg-color);
@@ -228,6 +237,7 @@
 
       &.sorting {
         background: var(--f7-sortable-sorting-item-bg-color);
+        background-clip: padding-box;
 
         .swipeout-content {
           background: var(--f7-sortable-sorting-item-bg-color);

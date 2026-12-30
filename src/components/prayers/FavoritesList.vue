@@ -13,6 +13,7 @@
     @taphold.passive="onTapHold"
     @touchend.passive="onTouchEnd" 
     @touchcancel.passive="onTouchEnd"
+    @dragstart.prevent
     @contextmenu="handleContextMenu">
     <TransitionGroup 
       name="favorite-item"
@@ -29,8 +30,9 @@
         v-for="item in localItems" 
         :key="item.id" 
         :title="!isLoading && item.bookPath?.length ? undefined : item.name"
-        :link="isSortableMode || tutorialItemId != null ? 'javascript:void(0)' : item.url" 
+        :link="isSortableMode || tutorialItemId != null || isIOSDevice ? 'javascript:void(0)' : item.url" 
         :data-id="item.id" 
+        @click="onItemClick(item)"
         @contextmenu="handleContextMenu">
         <template v-if="!isLoading && item.bookPath?.length" #header>
           <span class="item-book-path">
@@ -250,6 +252,15 @@ const listRef = useTemplateRef<ComponentPublicInstance>("list");
 useSwipeoutEdgeGuard(() => listRef.value?.$el);
 
 const IOS_TAP_HOLD_DELAY_MS = 450;
+const isIOSDevice = computed(() => isIOS || Boolean(f7.device?.ios));
+
+const onItemClick = (item: FavoriteListItem) => {
+  if (!isIOSDevice.value || isSortableMode.value || tutorialItemId != null || isSortingByTapHold.value) {
+    return;
+  }
+  if (!item.url || item.url === "javascript:void(0)") return;
+  f7.views.current?.router.navigate(item.url);
+};
 
 const isSortingByTapHold = ref(false);
 const onTapHold = () => {
@@ -274,7 +285,7 @@ watchEffect(() => {
 
   if (isPageVisible.value) {
     f7.params.touch.tapHold = !isSortableMode.value;
-    if (isIOS || f7.device?.ios) {
+    if (isIOSDevice.value) {
       f7.params.touch.tapHoldDelay = IOS_TAP_HOLD_DELAY_MS;
     }
     device.setShouldHandleLongClick(f7.params.touch.tapHold);
@@ -549,5 +560,6 @@ defineExpose({
   -webkit-touch-callout: none;
   -webkit-user-select: none;
   user-select: none;
+  -webkit-user-drag: none;
 }
 </style>
