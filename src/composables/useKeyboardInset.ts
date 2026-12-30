@@ -10,7 +10,8 @@ export function useKeyboardInset() {
       inset.value = 0;
       return;
     }
-    inset.value = Math.max(0, Math.round(window.innerHeight - viewport.height));
+    // Не innerHeight: на iOS он может сжиматься вместе с клавиатурой
+    inset.value = Math.max(0, Math.round(document.documentElement.clientHeight - viewport.height));
   }
 
   const viewport = window.visualViewport;

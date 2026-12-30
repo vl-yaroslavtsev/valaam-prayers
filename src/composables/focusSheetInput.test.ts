@@ -146,7 +146,7 @@ describe("useSheetFocusScrollLock & useKeyboardInset", () => {
 
   it("useKeyboardInset считает высоту клавиатуры без дёргания от visualViewport.offsetTop", () => {
     const vp = makeFakeVisualViewport({ height: 844, offsetTop: 0 });
-    Object.defineProperty(window, "innerHeight", { configurable: true, value: 844 });
+    Object.defineProperty(document.documentElement, "clientHeight", { configurable: true, value: 844 });
     Object.defineProperty(window, "visualViewport", { configurable: true, value: vp });
 
     const host = document.createElement("div");
@@ -165,6 +165,8 @@ describe("useSheetFocusScrollLock & useKeyboardInset", () => {
 
     expect(insetRef.value).toBe(0);
 
+    // innerHeight сжался вместе с клавиатурой, высота документа осталась прежней
+    Object.defineProperty(window, "innerHeight", { configurable: true, value: 510 });
     vp.height = 510;
     vp.dispatch("resize");
     expect(insetRef.value).toBe(334);
