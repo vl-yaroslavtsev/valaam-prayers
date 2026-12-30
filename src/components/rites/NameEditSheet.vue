@@ -158,7 +158,7 @@ const emit = defineEmits<{
 }>();
 
 const inset = useKeyboardInset();
-useSheetFocusScrollLock();
+useSheetFocusScrollLock(opened);
 const usage = ref(readSuggestionUsage());
 const bodyEl = ref<HTMLElement | null>(null);
 const nameField = ref<HTMLElement | null>(null);
@@ -564,6 +564,7 @@ html:has(.rite-name-sheet.modal-in) .rite-popup .rite-scroll {
     height: auto;
     min-height: 0;
     overflow-y: auto;
+    overscroll-behavior: contain;
     padding: 8px 0 12px;
   }
 

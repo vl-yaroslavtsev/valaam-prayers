@@ -10,17 +10,15 @@ export function useKeyboardInset() {
       inset.value = 0;
       return;
     }
-    inset.value = Math.max(0, Math.round(window.innerHeight - viewport.height - viewport.offsetTop));
+    inset.value = Math.max(0, Math.round(window.innerHeight - viewport.height));
   }
 
   const viewport = window.visualViewport;
   viewport?.addEventListener("resize", update);
-  viewport?.addEventListener("scroll", update);
   update();
 
   onBeforeUnmount(() => {
     viewport?.removeEventListener("resize", update);
-    viewport?.removeEventListener("scroll", update);
   });
 
   return inset;

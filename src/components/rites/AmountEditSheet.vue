@@ -129,7 +129,7 @@ const emit = defineEmits<{
 }>();
 
 const inset = useKeyboardInset();
-useSheetFocusScrollLock();
+useSheetFocusScrollLock(opened);
 const draftText = ref("");
 const inputRef = ref<HTMLInputElement | null>(null);
 
@@ -309,6 +309,7 @@ html:has(.rite-amount-sheet.modal-in) .rite-popup .rite-scroll {
     flex: 1;
     min-height: 0;
     overflow-y: auto;
+    overscroll-behavior: contain;
     padding: 8px 0 calc(12px + var(--f7-safe-area-bottom));
   }
 
