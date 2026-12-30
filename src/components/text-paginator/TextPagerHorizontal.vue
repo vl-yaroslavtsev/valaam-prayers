@@ -1,47 +1,22 @@
 <template>
-  <!--:effect="'creative'"
-    :creativeEffect="{
-      prev: {
-        shadow: true,
-        translate: ['-20%', 0, -1],
-      },
-      next: {
-        translate: ['100%', 0, 0],
-      },
-    }"-->
-  <swiper-container
-    ref="swiperRef"
-    :class="`text-paginator mode-horizontal reading-text ${lang ? 'prayer-text lang-' + lang : ''} theme-${theme}`"
-    :virtual="{
-      slides: [],
-      addSlidesAfter: 1,
-      addSlidesBefore: 1,
-    }"
-    direction="horizontal"
-    :freeMode="false"
-    :speed="SWIPE_SPEED"
-    :spaceBetween="20"
-    :touchRatio="1"
-    :threshold="5"
-    :edgeSwipeDetection="true"
-    :edgeSwipeThreshold="SCREEN_EDGE_WIDTH"
+  <div
+    ref="containerRef"
+    :class="`swiper text-paginator mode-horizontal reading-text ${lang ? 'prayer-text lang-' + lang : ''} theme-${theme}`"
     @pointerdown.passive="handlePointerDown"
     @pointerup.passive="handlePointerUp"
     @pointercancel.passive="handlePointerCancel"
     @click="handleTextClick"
-    @swiperslidechange="handleSlideChange"
-    @swiperprogress="handleProgress"
-    @swipersettransition="handleSetTransition"
   >
-  </swiper-container>
+    <div class="swiper-wrapper"></div>
+  </div>
 </template>
 <script setup lang="ts">
-import { useTemplateRef, computed, ref } from "vue";
+import { useTemplateRef, computed, ref, onMounted, onBeforeUnmount } from "vue";
+import Swiper from "swiper";
+import { Virtual } from "swiper/modules";
 import { useTextSelection } from "@/composables/useTextSelection";
 import { SCREEN_EDGE_WIDTH } from "@/composables/useSwipeout";
 import { useSettingsStore } from "@/stores/settings";
-import type { SwiperContainer } from "swiper/element";
-import type { Swiper } from "swiper";
 import type { TextTheme, Language } from "@/types/common";
 import { detectTapZone } from "./tapZone";
 import { useTextTap } from "./useTextTap";
@@ -70,13 +45,14 @@ const emit = defineEmits<{
   "update:transitioning": [value: boolean];
 }>();
 
-const swiperRef = useTemplateRef<SwiperContainer>("swiperRef");
+const containerRef = useTemplateRef<HTMLDivElement>("containerRef");
+let swiperInstance: Swiper | null = null;
 const { clearSelection, isSelected } = useTextSelection();
 
 const updateSlides = (slides: string[]) => {
   const template = `<div class="text-page">$content</div>`;
 
-  const swiper = swiperRef.value?.swiper;
+  const swiper = swiperInstance;
   if (!swiper?.virtual) {
     return;
   }
@@ -89,15 +65,13 @@ const updateSlides = (slides: string[]) => {
   );
   swiper.virtual.cache = {};
   swiper.virtual.update(true);
-  // Creative-эффект держит соседние слайды со сдвигом translate.
-  // После force-update без slideTo активный слайд может остаться за экраном
-  // («пустая страница»). next/prev это скрывали повторным goToPage.
+  // После force-update без slideTo активный слайд может остаться за экраном.
   swiper.slideTo(activeIndex, 0);
   syncPage();
 };
 
 const emitTap = (clientX: number, clientY: number) => {
-  const el = swiperRef.value;
+  const el = containerRef.value;
   if (!el) {
     return;
   }
@@ -122,7 +96,7 @@ const { handlePointerDown: handleTextPointerDown, handleClick: handleTextClick }
 const page = ref(1);
 
 const syncPage = () => {
-  const swiper = swiperRef.value?.swiper;
+  const swiper = swiperInstance;
   if (!swiper || swiper.destroyed) return;
   const count = swiper.virtual?.slides?.length || swiper.slides?.length || 0;
   const maxIndex = Math.max(count - 1, 0);
@@ -148,7 +122,7 @@ const handlePointerDown = (event: PointerEvent) => {
     return;
   }
 
-  const swiper = swiperRef.value?.swiper;
+  const swiper = swiperInstance;
   if (!swiper) {
     return;
   }
@@ -171,16 +145,11 @@ const handlePointerCancel = (event: PointerEvent) => {
   emit("touchend", event);
 };
 
-const handleProgress = (e: CustomEvent<[swiper: Swiper, progress: number]>) => {
+const handleProgress = (_swiper: Swiper, progress: number) => {
   if (isLoading || isCalculating) {
     return;
   }
 
-  if (!Array.isArray(e.detail)) {
-    return;
-  }
-
-  const progress = e.detail[1];
   if (typeof progress !== "number") {
     return;
   }
@@ -191,12 +160,7 @@ const handleProgress = (e: CustomEvent<[swiper: Swiper, progress: number]>) => {
 
 let transitionTimeout: ReturnType<typeof setTimeout> | null = null;
 
-const handleSetTransition = (e: CustomEvent<[swiper: Swiper, transition: number]>) => {
-  if (!Array.isArray(e.detail)) {
-    return;
-  }
-
-  const transition = e.detail[1];
+const handleSetTransition = (_swiper: Swiper, transition: number) => {
   if (typeof transition !== "number") {
     return;
   }
@@ -221,11 +185,50 @@ const handleSetTransition = (e: CustomEvent<[swiper: Swiper, transition: number]
   }, transition);
 };
 
+onMounted(() => {
+  const el = containerRef.value;
+  if (!el) return;
+
+  // Используем core Swiper без Web Component (Shadow DOM): в iOS WKWebView
+  // у <swiper-container> с virtual-слайдами синхронный virtual.update() в setTranslate
+  // срывает CSS-transition (Swiper включает фикс только для browser.isSafari, без isWebView).
+  swiperInstance = new Swiper(el, {
+    modules: [Virtual],
+    virtual: {
+      slides: [],
+      addSlidesAfter: 1,
+      addSlidesBefore: 1,
+    },
+    direction: "horizontal",
+    freeMode: false,
+    speed: SWIPE_SPEED,
+    spaceBetween: 20,
+    touchRatio: 1,
+    threshold: 5,
+    edgeSwipeDetection: true,
+    edgeSwipeThreshold: SCREEN_EDGE_WIDTH,
+    on: {
+      slideChange: handleSlideChange,
+      progress: handleProgress,
+      setTransition: handleSetTransition,
+    },
+  });
+});
+
+onBeforeUnmount(() => {
+  if (transitionTimeout) {
+    clearTimeout(transitionTimeout);
+    transitionTimeout = null;
+  }
+  swiperInstance?.destroy(true, true);
+  swiperInstance = null;
+});
+
 defineExpose({
-  containerEl: computed(() => swiperRef.value ?? undefined),
+  containerEl: computed(() => containerRef.value ?? undefined),
   applyPages: (pages: string[]) => updateSlides(pages),
   restoreProgress: (progress: number) => {
-    const swiper = swiperRef.value?.swiper;
+    const swiper = swiperInstance;
     if (!swiper) {
       return;
     }
@@ -233,7 +236,7 @@ defineExpose({
     syncPage();
   },
   goToPage: (page: number, animate: boolean = true) => {
-    const swiper = swiperRef.value?.swiper;
+    const swiper = swiperInstance;
     if (!swiper) {
       return;
     }
@@ -246,15 +249,15 @@ defineExpose({
     syncPage();
   },
   setProgress: (progress: number) => {
-    swiperRef.value?.swiper?.setProgress(progress);
+    swiperInstance?.setProgress(progress);
     syncPage();
   },
   slidePrev: () => {
-    swiperRef.value?.swiper?.slidePrev(programmaticTurnSpeed.value);
+    swiperInstance?.slidePrev(programmaticTurnSpeed.value);
     syncPage();
   },
   slideNext: () => {
-    swiperRef.value?.swiper?.slideNext(programmaticTurnSpeed.value);
+    swiperInstance?.slideNext(programmaticTurnSpeed.value);
     syncPage();
   },
   page,
