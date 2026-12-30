@@ -117,12 +117,6 @@ const getColor = (tab: string) => {
   box-sizing: border-box;
 }
 
-.device-ios {
-  .bottom-menu {
-    --f7-safe-area-bottom: ~"min(env(safe-area-inset-bottom, 0px), 20px)";
-  }
-}
-
 .dark {
   .bottom-menu {
     --f7-tabbar-link-active-color: var(--content-color-white-100);
