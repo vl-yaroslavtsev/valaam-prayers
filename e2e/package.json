@@ -10,6 +10,7 @@
     "test:android": "wdio run config/wdio.android.conf.ts",
     "test:android:smoke": "node scripts/run-android-matrix.mjs smoke",
     "test:android:full": "node scripts/run-android-matrix.mjs full",
+    "test:android:offline": "node scripts/run-android-matrix.mjs offline",
     "test:ios": "wdio run config/wdio.ios.conf.ts",
     "test:ios:smoke": "wdio run config/wdio.ios.conf.ts --suite smoke",
     "test:bs": "wdio run config/wdio.browserstack.conf.ts",

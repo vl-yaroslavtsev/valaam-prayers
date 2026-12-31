@@ -28,8 +28,9 @@ npx appium driver install xcuitest             # для iOS (только macOS)
 ### 1. Локальный запуск Android (автоматрица устройств)
 Скрипт `scripts/run-android-matrix.mjs` сам поднимает Appium (если он ещё не запущен), по очереди запускает нужные эмуляторы и останавливает те, которые запустил сам, а в конце печатает сводку `PASS`/`FAIL`:
 ```bash
-npm run e2e:android:smoke   # smoke (01–03) на valaam_api35 + valaam_api26
-npm run e2e:android:full    # полный прогон (01–08) на USB-телефоне (если подключён) + valaam_api26 + valaam_api33 + valaam_api35
+npm run e2e:android:smoke    # smoke (01–03) на valaam_api35 + valaam_api26
+npm run e2e:android:full     # полный прогон (01–10) на USB-телефоне (если подключён) + valaam_api26 + valaam_api33 + valaam_api35
+npm run e2e:android:offline  # стресс-тесты офлайн-загрузки (11: авиарежим, stop-app/force-stop/смахивание, adb reboot, полный диск) на valaam_api26 + valaam_api33 + valaam_api35 (только эмуляторы)
 ```
 Если задать `UDID`, прогон выполнится только на одном указанном устройстве. Переопределить список эмуляторов можно через `E2E_AVDS="valaam_api26,valaam_api35"`, а пропустить USB-телефон — через `E2E_SKIP_USB=true`.
 

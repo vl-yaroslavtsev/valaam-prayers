@@ -4,7 +4,8 @@ import net from "node:net";
 import path from "node:path";
 
 const E2E_DIR = path.resolve(import.meta.dirname, "..");
-const mode = process.argv[2] === "full" ? "full" : "smoke";
+const modeArg = process.argv[2];
+const mode = modeArg === "full" || modeArg === "offline" ? modeArg : "smoke";
 const dryRun = process.argv.includes("--dry-run");
 
 const DEFAULT_MATRICES = {
@@ -12,11 +13,19 @@ const DEFAULT_MATRICES = {
     suite: "smoke",
     includeUsb: false,
     avds: ["valaam_api35", "valaam_api26"],
+    noReset: false,
   },
   full: {
     suite: "full",
     includeUsb: true,
     avds: ["valaam_api26", "valaam_api33", "valaam_api35"],
+    noReset: false,
+  },
+  offline: {
+    suite: "offline",
+    includeUsb: false,
+    avds: ["valaam_api26", "valaam_api33", "valaam_api35"],
+    noReset: true,
   },
 };
 
@@ -226,13 +235,14 @@ function installDebugApkIfNeeded(serial) {
   });
 }
 
-function runWdio({ suite, udid, deviceName }) {
+function runWdio({ suite, udid, deviceName, noReset = false }) {
   return new Promise((resolve) => {
     const startedAt = Date.now();
     const wdioBin = path.join(E2E_DIR, "node_modules", ".bin", isWin ? "wdio.cmd" : "wdio");
     const args = ["run", "config/wdio.android.conf.ts", "--suite", suite];
     const env = {
       ...baseEnv,
+      ...(noReset ? { NO_RESET: "true", MOCHA_TIMEOUT: baseEnv.MOCHA_TIMEOUT || "900000", NEW_COMMAND_TIMEOUT: baseEnv.NEW_COMMAND_TIMEOUT || "600" } : {}),
       UDID: udid,
       DEVICE_NAME: deviceName,
     };
@@ -275,7 +285,12 @@ async function main() {
     const appiumProc = await ensureAppiumRunning();
     try {
       installDebugApkIfNeeded(target.udid);
-      const res = await runWdio({ suite: cfg.suite, udid: target.udid, deviceName: target.deviceName });
+      const res = await runWdio({
+        suite: cfg.suite,
+        udid: target.udid,
+        deviceName: target.deviceName,
+        noReset: Boolean(cfg.noReset),
+      });
       process.exitCode = res.passed ? 0 : 1;
     } finally {
       appiumProc?.kill();
@@ -343,6 +358,7 @@ async function main() {
           suite: cfg.suite,
           udid: target.udid,
           deviceName: target.deviceName,
+          noReset: Boolean(cfg.noReset),
         });
         results.push(res);
       } else {
@@ -354,6 +370,7 @@ async function main() {
             suite: cfg.suite,
             udid: avdHandle.serial,
             deviceName: target.avdName,
+            noReset: Boolean(cfg.noReset),
           });
           results.push(res);
         } catch (err) {

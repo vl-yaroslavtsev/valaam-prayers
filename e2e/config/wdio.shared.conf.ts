@@ -25,6 +25,9 @@ export const sharedConfig: Omit<Options.Testrunner, "capabilities"> = {
       "../specs/09-widget.spec.ts",
       "../specs/10-reader-pagination-audit.spec.ts",
     ],
+    offline: [
+      "../specs/11-offline-download-resilience.spec.ts",
+    ],
   },
   maxInstances: 1,
   logLevel: (process.env.LOG_LEVEL as Options.Testrunner["logLevel"]) || "warn",
@@ -35,7 +38,7 @@ export const sharedConfig: Omit<Options.Testrunner, "capabilities"> = {
   reporters: ["spec"],
   mochaOpts: {
     ui: "bdd",
-    timeout: 180_000,
+    timeout: Number(process.env.MOCHA_TIMEOUT || 180_000),
     grep: process.env.MOCHA_GREP,
   },
   beforeTest() {

@@ -23,7 +23,7 @@ export const config = {
       "appium:appActivity": process.env.APP_ACTIVITY || "ru.valaam.webapp.MainActivity",
       "appium:autoGrantPermissions": true,
       "appium:noReset": process.env.NO_RESET === "true",
-      "appium:newCommandTimeout": 180,
+      "appium:newCommandTimeout": Number(process.env.NEW_COMMAND_TIMEOUT || 180),
       "appium:chromedriverAutodownload": true,
       "appium:ensureWebviewsHavePages": true,
       "appium:webviewConnectTimeout": 30_000,
