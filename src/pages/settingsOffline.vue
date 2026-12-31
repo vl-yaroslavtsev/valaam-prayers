@@ -498,7 +498,10 @@ async function onAction(item: OfflineItem): Promise<void> {
         if (await confirmDelete(item)) {
           await runPending(moduleId, "delete", async () => {
             await downloadsStore.deleteDownload(moduleId);
-            await refreshModule(moduleId);
+            await loadLocal(moduleId);
+            if (remoteSizes[moduleId] == null) {
+              await loadRemote(moduleId);
+            }
           });
         }
         break;
@@ -509,15 +512,16 @@ async function onAction(item: OfflineItem): Promise<void> {
   }
 }
 
-// Завершение, отмена и удаление могут прийти не со страницы (автообновление, докачка) -
-// следим за статусами и перечитываем состояние модуля. idle - это снятая при уходе ошибка, её не перечитываем
+// Завершение может прийти не со страницы (автообновление, докачка) -
+// следим за статусами и перечитываем состояние модуля.
+// undefined (удаление/отмена из onAction, где refreshModule уже вызван) и idle (снятая ошибка) пропускаем.
 watch(
   () => ALL_MODULE_IDS.map((moduleId) => downloadsStore.progress[moduleId]?.status),
   (statuses, previous) => {
     if (!previous) return;
     ALL_MODULE_IDS.forEach((moduleId, index) => {
       const status = statuses[index];
-      if (status === previous[index] || status === "downloading" || status === "idle") return;
+      if (status === previous[index] || status === undefined || status === "downloading" || status === "idle") return;
       void refreshModule(moduleId);
       void loadLastCheck();
     });

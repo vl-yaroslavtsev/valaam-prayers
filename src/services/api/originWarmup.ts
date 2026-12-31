@@ -13,6 +13,7 @@
  */
 
 const SLOW_FAILURE_MS = 10_000;
+const IDLE_RESET_MS = 240_000;
 
 interface Waiter {
   resolve: () => void;
@@ -24,10 +25,22 @@ interface OriginState {
   warmed: boolean;
   warming: boolean;
   coldSince: number;
+  lastActivityAt: number;
   queue: Waiter[];
 }
 
 const states = new Map<string, OriginState>();
+
+export function resetOriginWarmup(): void {
+  for (const state of states.values()) {
+    state.warmed = false;
+  }
+}
+
+if (typeof window !== "undefined" && typeof window.addEventListener === "function") {
+  window.addEventListener("online", resetOriginWarmup);
+  window.addEventListener("offline", resetOriginWarmup);
+}
 
 function createAbortError(signal?: AbortSignal | null): Error {
   if (signal?.reason instanceof Error) return signal.reason;
@@ -50,7 +63,7 @@ function resolveOrigin(url: string): string | null {
 function getState(origin: string): OriginState {
   let state = states.get(origin);
   if (!state) {
-    state = { warmed: false, warming: false, coldSince: 0, queue: [] };
+    state = { warmed: false, warming: false, coldSince: 0, lastActivityAt: 0, queue: [] };
     states.set(origin, state);
   }
   return state;
@@ -88,6 +101,7 @@ function waitForTurn(state: OriginState, signal?: AbortSignal | null): Promise<v
 function releaseAll(state: OriginState): void {
   state.warmed = true;
   state.warming = false;
+  state.lastActivityAt = Date.now();
   const pending = state.queue.splice(0);
   for (const waiter of pending) {
     waiter.resolve();
@@ -119,6 +133,25 @@ function withWarmupCache(init?: RequestInit): RequestInit {
   return { ...init, cache: "no-cache" };
 }
 
+function isCallerCancellation(signal?: AbortSignal | null): boolean {
+  if (!signal?.aborted) return false;
+  const reason = signal.reason as { name?: string } | undefined;
+  return reason?.name !== "TimeoutError";
+}
+
+async function fetchWarmed(state: OriginState, url: string, init?: RequestInit): Promise<Response> {
+  try {
+    const response = await fetch(url, init);
+    state.lastActivityAt = Date.now();
+    return response;
+  } catch (error) {
+    if (!isCallerCancellation(init?.signal)) {
+      state.warmed = false;
+    }
+    throw error;
+  }
+}
+
 /**
  * Обёртка над `fetch`, сериализующая первый запрос к каждому origin до прихода заголовков.
  */
@@ -137,7 +170,10 @@ export async function warmedFetch(
 
   const state = getState(origin);
   if (state.warmed) {
-    return fetch(url, init);
+    if (Date.now() - state.lastActivityAt < IDLE_RESET_MS) {
+      return fetchWarmed(state, url, init);
+    }
+    state.warmed = false;
   }
 
   if (init?.signal?.aborted) {
@@ -147,7 +183,7 @@ export async function warmedFetch(
   if (state.warming) {
     await waitForTurn(state, init?.signal);
     if (state.warmed) {
-      return fetch(url, init);
+      return fetchWarmed(state, url, init);
     }
     if (init?.signal?.aborted) {
       handoffNext(state);
@@ -163,7 +199,7 @@ export async function warmedFetch(
     releaseAll(state);
     return response;
   } catch (error) {
-    if (Date.now() - state.coldSince >= SLOW_FAILURE_MS) {
+    if (!isCallerCancellation(init?.signal) && Date.now() - state.coldSince >= SLOW_FAILURE_MS) {
       rejectAll(state, error);
     } else {
       handoffNext(state);

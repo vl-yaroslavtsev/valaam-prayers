@@ -1,4 +1,5 @@
 import type { ApiNav } from "@/services/api/types";
+import { warmedFetch } from "@/services/api/originWarmup";
 import { daysApi } from "@/services/api/DaysApi";
 import type { CalendarDayApiElement } from "@/services/api/DaysApi";
 import { prayersApi } from "@/services/api/PrayersApi";
@@ -82,7 +83,7 @@ async function fetchIcon(absoluteUrl: string, signal: AbortSignal): Promise<Resp
   for (let attempt = 1; attempt <= ICON_FETCH_ATTEMPTS; attempt++) {
     if (signal.aborted) throw new DOMException("Aborted", "AbortError");
     try {
-      const response = await fetch(requestUrl, { signal });
+      const response = await warmedFetch(requestUrl, { signal });
       if (response.ok) return response;
       lastStatus = response.status;
       if (response.status < 500 || attempt === ICON_FETCH_ATTEMPTS) break;
@@ -342,7 +343,7 @@ async function sumImageSizes(urls: string[]): Promise<number> {
     const sizes = await Promise.all(
       urls.slice(i, i + HEAD_BATCH_SIZE).map(async (url) => {
         try {
-          const response = await fetch(iconRequestUrl(url), { method: "HEAD" });
+          const response = await warmedFetch(iconRequestUrl(url), { method: "HEAD" });
           return Number(response.headers.get("Content-Length")) || 0;
         } catch {
           return 0;

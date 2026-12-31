@@ -356,4 +356,85 @@ describe("originWarmup (warmedFetch)", () => {
     calls[1].deferred.resolve(makeResponse(200));
     await Promise.all([pDev, pApp]);
   });
+
+  it("после простоя >= 4 мин или события online прогревает origin заново", async () => {
+    vi.useFakeTimers();
+    const calls: Array<{ url: string; deferred: Deferred<Response> }> = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn((url: string) => {
+        const deferred = createDeferred<Response>();
+        calls.push({ url, deferred });
+        return deferred.promise;
+      }),
+    );
+
+    const p1 = warmedFetch("https://app.valaam.ru/api/1");
+    await flushMicrotasks();
+    calls[0].deferred.resolve(makeResponse(200));
+    await p1;
+
+    // Простой 4 минуты — следующий залп снова сериализует первый запрос
+    vi.advanceTimersByTime(240_000);
+    const p2 = warmedFetch("https://app.valaam.ru/api/2");
+    const p3 = warmedFetch("https://app.valaam.ru/api/3");
+    await flushMicrotasks();
+    expect(calls).toHaveLength(2);
+    calls[1].deferred.resolve(makeResponse(200));
+    await p2;
+    await flushMicrotasks();
+    expect(calls).toHaveLength(3);
+    calls[2].deferred.resolve(makeResponse(200));
+    await p3;
+
+    // Смена сети (событие online) — снова прогреваем
+    window.dispatchEvent(new Event("online"));
+    const p4 = warmedFetch("https://app.valaam.ru/api/4");
+    const p5 = warmedFetch("https://app.valaam.ru/api/5");
+    await flushMicrotasks();
+    expect(calls).toHaveLength(4);
+    calls[3].deferred.resolve(makeResponse(200));
+    await p4;
+    await flushMicrotasks();
+    expect(calls).toHaveLength(5);
+    calls[4].deferred.resolve(makeResponse(200));
+    await p5;
+  });
+
+  it("отмена первого прогревающего запроса по внешнему AbortSignal после 10 с передаёт эстафету, а не роняет очередь", async () => {
+    vi.useFakeTimers();
+    const calls: Array<{ url: string; deferred: Deferred<Response> }> = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn((url: string) => {
+        const deferred = createDeferred<Response>();
+        calls.push({ url, deferred });
+        return deferred.promise;
+      }),
+    );
+
+    const ctrl1 = new AbortController();
+    const p1 = warmedFetch("https://app.valaam.ru/api/1", { signal: ctrl1.signal });
+    const p2 = warmedFetch("https://app.valaam.ru/api/2");
+    const p3 = warmedFetch("https://app.valaam.ru/api/3");
+    await flushMicrotasks();
+    expect(calls).toHaveLength(1);
+
+    vi.advanceTimersByTime(12_000);
+    ctrl1.abort();
+    const abortErr = new DOMException("Aborted", "AbortError");
+    calls[0].deferred.reject(abortErr);
+
+    await expect(p1).rejects.toBe(abortErr);
+    await flushMicrotasks();
+    // Эстафета перешла ровно к p2, а не упала вся очередь
+    expect(calls).toHaveLength(2);
+
+    calls[1].deferred.resolve(makeResponse(200));
+    await p2;
+    await flushMicrotasks();
+    expect(calls).toHaveLength(3);
+    calls[2].deferred.resolve(makeResponse(200));
+    await p3;
+  });
 });

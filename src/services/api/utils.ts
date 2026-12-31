@@ -82,7 +82,7 @@ export async function fetchJson<T = any>(
     let timedOut = false;
     const timeoutId = setTimeout(() => {
       timedOut = true;
-      controller.abort();
+      controller.abort(new DOMException('Request timeout', 'TimeoutError'));
     }, timeout);
     const onExternalAbort = () => controller.abort();
     if (signal) {
@@ -270,7 +270,7 @@ export async function fetchJsonWithProgress<T = any>(
   let timedOut = false;
   const timeoutId = setTimeout(() => {
     timedOut = true;
-    controller.abort();
+    controller.abort(new DOMException('Request timeout', 'TimeoutError'));
   }, timeout);
 
   const onExternalAbort = () => controller.abort();

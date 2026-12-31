@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { resetOriginWarmupForTests } from "@/services/api/originWarmup";
 import { daysApi } from "@/services/api/DaysApi";
 import { prayersApi } from "@/services/api/PrayersApi";
 import { saintsApi } from "@/services/api/SaintsApi";
@@ -69,6 +70,7 @@ function createCtx(
 
 describe("download modules", () => {
   beforeEach(async () => {
+    resetOriginWarmupForTests();
     await resetIndexedDB();
   });
 
