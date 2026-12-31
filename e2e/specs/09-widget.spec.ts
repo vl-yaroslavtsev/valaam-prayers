@@ -4,7 +4,10 @@ import { activePageText, ensureWebViewReady } from "../src/app.js";
 import {
   APP_PACKAGE,
   getAndroidApiLevel,
+  getIOSVersionMajor,
+  IOS_BUNDLE_ID,
   isAndroid,
+  isIOS,
   setOffline,
   switchToNative,
   switchToWebView,
@@ -225,23 +228,62 @@ async function ensureLargeWidgetPinned(): Promise<void> {
   );
 }
 
-describe("37–39. Android-виджет календаря (Large)", () => {
+async function goToIosHomeAndFindWidget() {
+  await switchToNative();
+  await browser.execute("mobile: pressButton", { name: "home" });
+  await browser.pause(1000);
+
+  const widgetPred =
+    '-ios predicate string:label CONTAINS[c] "по старому стилю" OR label CONTAINS[c] "Валаам" OR name CONTAINS[c] "ValaamWidget"';
+  for (let page = 0; page < 4; page++) {
+    const el = await $(widgetPred);
+    if (await el.isExisting()) {
+      return el;
+    }
+    await swipeHomeLeft();
+  }
+  return null;
+}
+
+describe("37–39. Виджет календаря (Large)", () => {
   before(async function () {
-    if (!isAndroid()) {
-      this.skip();
+    if (isIOS()) {
+      const major = getIOSVersionMajor();
+      if (major > 0 && major < 17) {
+        this.skip();
+      }
     }
     await ensureWebViewReady();
   });
 
   after(async () => {
-    if (isAndroid()) {
-      await setOffline(false).catch(() => {});
-      await browser.activateApp(APP_PACKAGE).catch(() => {});
-      await switchToWebView().catch(() => {});
-    }
+    await setOffline(false).catch(() => {});
+    const appId = isAndroid() ? APP_PACKAGE : IOS_BUNDLE_ID;
+    await browser.activateApp(appId).catch(() => {});
+    await switchToWebView().catch(() => {});
   });
 
-  it("37) Виджет (Large): добавление на рабочий стол, отображение из seed без сети, переключение дней и открытие дня", async () => {
+  it("37) Виджет (Large): добавление на рабочий стол, отображение из seed без сети, переключение дней и открытие дня", async function () {
+    if (isIOS()) {
+      await setOffline(true);
+      try {
+        const widgetEl = await goToIosHomeAndFindWidget();
+        if (!widgetEl) {
+          console.log(
+            "[widget-ios] Виджет «Валаам» не закреплён на домашнем экране симулятора — пропускаю (добавьте Large-виджет вручную один раз на симулятор)."
+          );
+          this.skip();
+        }
+        await widgetEl.click();
+        await browser.pause(2000);
+        await switchToWebView();
+        const txt = await activePageText();
+        assert.ok(txt.length > 80, "После тапа по iOS-виджету приложение должно открыть календарь дня");
+      } finally {
+        await setOffline(false).catch(() => {});
+      }
+      return;
+    }
     await ensureLargeWidgetPinned();
 
     await setOffline(true);
@@ -342,6 +384,49 @@ describe("37–39. Android-виджет календаря (Large)", () => {
   });
 
   it("38) Виджет (Large): смена темы виджета при смене системной темы (светлая / тёмная)", async function () {
+    if (isIOS()) {
+      try {
+        await switchToNative();
+        await browser.execute("mobile: setAppearance", { style: "light" });
+        await browser.pause(1500);
+        const widgetLight = await goToIosHomeAndFindWidget();
+        if (!widgetLight) {
+          this.skip();
+        }
+        const lightRect = await getElementRect(widgetLight);
+        const lightPng = Buffer.from(await browser.takeScreenshot(), "base64");
+        const lightLuma = measureRegionMedianLuminance(lightPng, lightRect);
+
+        await browser.execute("mobile: setAppearance", { style: "dark" });
+        await browser.pause(2000);
+        const widgetDark = await goToIosHomeAndFindWidget();
+        assert.ok(widgetDark, "iOS-виджет должен оставаться на домашнем экране после смены темы");
+        const darkRect = await getElementRect(widgetDark);
+        const darkPng = Buffer.from(await browser.takeScreenshot(), "base64");
+        const darkLuma = measureRegionMedianLuminance(darkPng, darkRect);
+
+        assert.ok(
+          lightLuma > 150,
+          `Светлая тема iOS-виджета должна иметь светлый фон (получена яркость ${lightLuma.toFixed(1)})`
+        );
+        assert.ok(
+          darkLuma < 110,
+          `Тёмная тема iOS-виджета должна иметь тёмный фон (получена яркость ${darkLuma.toFixed(1)})`
+        );
+        assert.ok(
+          lightLuma - darkLuma >= 60,
+          `Контраст между светлой (${lightLuma.toFixed(1)}) и тёмной (${darkLuma.toFixed(1)}) темой iOS-виджета слишком мал`
+        );
+      } finally {
+        await switchToNative().catch(() => {});
+        await browser.execute("mobile: setAppearance", { style: "light" }).catch(() => {});
+        await browser.pause(1000);
+        await browser.activateApp(IOS_BUNDLE_ID).catch(() => {});
+        await switchToWebView().catch(() => {});
+      }
+      return;
+    }
+
     const api = await getAndroidApiLevel();
     if (api > 0 && api < 29) {
       this.skip();
@@ -398,6 +483,10 @@ describe("37–39. Android-виджет календаря (Large)", () => {
   });
 
   it("39) Виджет (Large): листание и проверка вёрстки святых по всему году (365 дней) без выхода за края и обрезания", async function () {
+    if (isIOS()) {
+      // На iOS полный аудит вёрстки виджета покрывается Xcode-таргетом ValaamWidgetSeedTests
+      this.skip();
+    }
     this.timeout(240_000);
     await ensureLargeWidgetPinned();
 

@@ -53,22 +53,22 @@ describe("11. Устойчивость офлайн-загрузки (авиар
   const baselines: Partial<Record<OfflineTestModuleId, ModuleBaseline>> = {};
 
   before(async function () {
-    if (!isAndroid() || isBrowserStack()) {
+    if (isBrowserStack()) {
       this.skip();
     }
     apiLevel = getHostApiLevel();
-    console.log(`[offline-resilience] Целевое устройство: API ${apiLevel}`);
-    clearDiskFiller();
+    console.log(
+      `[offline-resilience] Целевое устройство: ${isAndroid() ? `Android API ${apiLevel}` : `iOS ${process.env.PLATFORM_VERSION || ""}`}`
+    );
+    await clearDiskFiller();
     setEmulatorNetworkSpeed("full", "none");
     await setAirplaneMode(false, apiLevel);
   });
 
   afterEach(async () => {
-    clearDiskFiller();
+    await clearDiskFiller();
     setEmulatorNetworkSpeed("full", "none");
-    if (apiLevel > 0) {
-      await setAirplaneMode(false, apiLevel).catch(() => {});
-    }
+    await setAirplaneMode(false, apiLevel).catch(() => {});
   });
 
   it("0) Эталонная загрузка (saints и calendarIcons) + API 35 отказ в POST_NOTIFICATIONS", async function () {
@@ -92,8 +92,8 @@ describe("11. Устойчивость офлайн-загрузки (авиар
       await openOfflineSettingsPage();
     }
 
-    // На API 35 отдельно проверяем запуск с отказом в разрешении на уведомления: загрузка должна идти
-    if (apiLevel >= 35) {
+    // На Android API 35 отдельно проверяем запуск с отказом в разрешении на уведомления: загрузка должна идти
+    if (isAndroid() && apiLevel >= 35) {
       console.log("[offline-resilience] API 35: проверяем загрузку с отказом в POST_NOTIFICATIONS");
       await resetAppDataAndLaunch(apiLevel, false);
       await openOfflineSettingsPage();
@@ -285,8 +285,8 @@ describe("11. Устойчивость офлайн-загрузки (авиар
       const baseline = baselines[moduleId];
       assert.ok(baseline, `Эталон для ${moduleId} не записан`);
 
-      // На API 26 отдельно проверяем смахивание из недавних: WorkManager должен продолжить загрузку
-      if (apiLevel < 30) {
+      // На Android API 26 отдельно проверяем смахивание из недавних: WorkManager должен продолжить загрузку
+      if (isAndroid() && apiLevel < 30) {
         await resetAppDataAndLaunch(apiLevel, true);
         await openOfflineSettingsPage();
         setEmulatorNetworkSpeed(THROTTLE_BY_MODULE[moduleId], "none", apiLevel);
@@ -452,7 +452,7 @@ describe("11. Устойчивость офлайн-загрузки (авиар
       await openOfflineSettingsPage();
 
       try {
-        const fillInfoA = fillDataPartitionLeavingMb(3);
+        const fillInfoA = await fillDataPartitionLeavingMb(3);
         console.log(
           `[offline-resilience] 4а (${moduleId}): /data free ${Math.round(fillInfoA.beforeKb / 1024)} MB -> ${Math.round(fillInfoA.afterKb / 1024)} MB`
         );
@@ -477,7 +477,7 @@ describe("11. Устойчивость офлайн-загрузки (авиар
         );
 
         // Удаляем заполнитель и повторяем «Скачать» — загрузка должна дойти до эталона
-        clearDiskFiller();
+        await clearDiskFiller();
         await openOfflineSettingsPage();
         await clickModuleAction(moduleId);
         await browser
@@ -496,7 +496,7 @@ describe("11. Устойчивость офлайн-загрузки (авиар
         await clickModuleAction(moduleId);
         await waitForDownloadStarted(moduleId, 150_000, 120_000);
 
-        const fillInfoB = fillDataPartitionLeavingMb(3);
+        const fillInfoB = await fillDataPartitionLeavingMb(3);
         console.log(
           `[offline-resilience] 4б (${moduleId}): /data free ${Math.round(fillInfoB.beforeKb / 1024)} MB -> ${Math.round(fillInfoB.afterKb / 1024)} MB`
         );
@@ -513,7 +513,7 @@ describe("11. Устойчивость офлайн-загрузки (авиар
         assertNoCrashOrAnr(`4б:${moduleId}`);
 
         // Удаляем заполнитель и доводим загрузку до конца
-        clearDiskFiller();
+        await clearDiskFiller();
         await openOfflineSettingsPage();
         await clickModuleAction(moduleId);
         await browser
@@ -525,7 +525,7 @@ describe("11. Устойчивость офлайн-загрузки (авиар
         await verifyModuleAccessibleOffline(moduleId, apiLevel);
         assertNoCrashOrAnr(`4б-retry:${moduleId}`);
       } finally {
-        clearDiskFiller();
+        await clearDiskFiller();
         setEmulatorNetworkSpeed("full", "none");
       }
     });

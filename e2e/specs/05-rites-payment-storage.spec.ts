@@ -8,11 +8,11 @@ import {
   setInputValue,
 } from "../src/app.js";
 import {
-  APP_PACKAGE,
-  isAndroid,
+  deleteWebStorage,
+  getAppId,
   switchToNative,
-  switchToWebView,
 } from "../src/platform.js";
+import { payWithYooKassaCard } from "../src/yookassa.js";
 
 const TEST_CARD_NUMBER = "5555555555554477";
 const TEST_CARD_EXPIRY = "1230";
@@ -107,135 +107,7 @@ describe("24. Подача записки картой ЮKassa и сохранн
     });
   }
 
-  /** Проходит нативный экран оплаты YooKassa SDK (Android) тестовой картой (RU и EN локали). */
-  async function completeYooKassaCardPaymentOnAndroid(): Promise<void> {
-    await switchToNative();
-
-    // Ждём появления экрана ЮKassa SDK (выбор способа оплаты или сразу форма карты)
-    await browser.waitUntil(
-      async () => {
-        const src = await browser.getPageSource();
-        return /Банковская карта|Bank card|Новая карта|New card|Способ оплаты|Payment method|Номер карты|Card number|yoomoney/i.test(
-          src
-        );
-      },
-      { timeout: 25_000, timeoutMsg: "Нативный экран оплаты ЮKassa SDK не открылся" }
-    );
-
-    // Если показан список способов оплаты — выбираем «Банковская карта» / «Bank card» / «Новая карта»
-    const cardOptionSelectors = [
-      'android=new UiSelector().textContains("Банковская карта")',
-      'android=new UiSelector().textContains("Bank card")',
-      'android=new UiSelector().textContains("Новая карта")',
-      'android=new UiSelector().textContains("New card")',
-    ];
-    for (const sel of cardOptionSelectors) {
-      const opt = await $(sel);
-      if (await opt.isExisting()) {
-        await opt.click();
-        await browser.pause(800);
-        break;
-      }
-    }
-
-    // Ждём появления полей ввода карты
-    await browser.waitUntil(
-      async () => {
-        const edits = await $$('android=new UiSelector().className("android.widget.EditText")');
-        return (await edits.length) >= 1;
-      },
-      { timeout: 15_000, timeoutMsg: "Поля ввода банковской карты ЮKassa не появились" }
-    );
-
-    // Вводим номер карты
-    const cardInput = await $('android=new UiSelector().className("android.widget.EditText").instance(0)');
-    await cardInput.click();
-    await cardInput.setValue(TEST_CARD_NUMBER);
-    await browser.pause(500);
-
-    // В YooKassa SDK после ввода 16 цифр обычно появляются поля срока действия и CVC
-    await browser.waitUntil(
-      async () => {
-        const edits = await $$('android=new UiSelector().className("android.widget.EditText")');
-        return (await edits.length) >= 3;
-      },
-      { timeout: 10_000, timeoutMsg: "Поля срока действия и CVC не появились после ввода номера карты" }
-    );
-
-    const edits = await $$('android=new UiSelector().className("android.widget.EditText")');
-    await edits[1].click();
-    await edits[1].setValue(TEST_CARD_EXPIRY);
-    await browser.pause(300);
-
-    await edits[2].click();
-    await edits[2].setValue(TEST_CARD_CVC);
-    await browser.pause(400);
-
-    // Скрываем клавиатуру, если она перекрывает кнопку оплаты
-    await browser.hideKeyboard().catch(() => {});
-    await browser.pause(300);
-
-    // Нажимаем кнопку оплаты (RU/EN)
-    const payButtonSelectors = [
-      'android=new UiSelector().textContains("Заплатить")',
-      'android=new UiSelector().textContains("Продолжить")',
-      'android=new UiSelector().textContains("Далее")',
-      'android=new UiSelector().textContains("Оплатить")',
-      'android=new UiSelector().textMatches("(?i)^(Next|Pay|Continue).*")',
-    ];
-    let clickedPay = false;
-    for (const sel of payButtonSelectors) {
-      const btn = await $(sel);
-      if (await btn.isExisting()) {
-        await btn.click();
-        clickedPay = true;
-        break;
-      }
-    }
-    assert.equal(clickedPay, true, "Не найдена кнопка оплаты на экране ввода карты ЮKassa");
-
-    // Ждём возврата в MainActivity; на экранах подтверждения/успеха ЮKassa нажимаем «Confirm» / «Заплатить» / «Close» / «Закрыть»
-    const deadline = Date.now() + 60_000;
-    let returnedToMain = false;
-    while (Date.now() < deadline) {
-      const act = await browser.getCurrentActivity().catch(() => "");
-      if (act && act.includes("MainActivity")) {
-        // Даём короткую паузу на случай, если сейчас запустится ConfirmationActivity
-        await browser.pause(2500);
-        const actAfter = await browser.getCurrentActivity().catch(() => "");
-        if (actAfter && actAfter.includes("MainActivity")) {
-          returnedToMain = true;
-          break;
-        }
-        continue;
-      }
-      const confirmSelectors = [
-        'android=new UiSelector().textContains("Заплатить")',
-        'android=new UiSelector().textMatches("(?i)^Pay\\b.*")',
-        'android=new UiSelector().textContains("Подтвердить")',
-        'android=new UiSelector().textMatches("(?i)^Confirm.*")',
-        'android=new UiSelector().textMatches("(?i)^(Close|Done|Закрыть|Готово)$")',
-      ];
-      for (const sel of confirmSelectors) {
-        const btn = await $(sel);
-        if (await btn.isExisting()) {
-          await btn.click();
-          await browser.pause(1200);
-          break;
-        }
-      }
-      await browser.pause(800);
-    }
-    assert.equal(returnedToMain, true, "После оплаты картой не произошёл возврат в MainActivity");
-
-    await switchToWebView();
-  }
-
   it("Подача записки тестовой картой, вызов WebStorage.deleteAllData(), перезапуск и проверка сохранности данных", async function () {
-    if (!isAndroid()) {
-      this.skip();
-    }
-
     // 1. Выставляем пользовательские настройки, чтобы проверить их сохранность после очистки WebStorage и перезапуска:
     //    - Тёмная тема приложения
     //    - Переключаем «Кнопки громкости» в «Настройках чтения»
@@ -295,7 +167,7 @@ describe("24. Подача записки картой ЮKassa и сохранн
       if (pay) pay.click();
     });
 
-    await completeYooKassaCardPaymentOnAndroid();
+    await payWithYooKassaCard(TEST_CARD_NUMBER, TEST_CARD_EXPIRY, TEST_CARD_CVC);
 
     // 4. Проверяем, что после подачи показался успешный статус
     await $(".dialog.modal-in").waitForExist({ timeout: 45_000 });
@@ -378,26 +250,20 @@ describe("24. Подача записки картой ЮKassa и сохранн
     assert.equal(canaryWritten.ls, true, "Канарейка должна записаться в localStorage");
     assert.equal(canaryWritten.idb, true, "Канарейка должна записаться в IndexedDB");
 
-    const hasDebugClear = await browser.execute(function () {
-      var h = (window as any).androidJsHandler;
-      if (h && typeof h.debugDeleteWebStorage === "function") {
-        h.debugDeleteWebStorage();
-        return true;
-      }
-      return false;
-    });
+    const hasDebugClear = await deleteWebStorage();
     assert.equal(
       hasDebugClear,
       true,
-      "В debug-сборке должен быть доступен window.androidJsHandler.debugDeleteWebStorage()"
+      "В debug-сборке должен быть доступен метод очистки WebStorage (androidJsHandler.debugDeleteWebStorage / debug.deleteWebStorage)"
     );
     await browser.pause(1500);
 
     // 7. Полностью закрываем приложение (выгружаем из памяти) и запускаем снова
+    const appId = getAppId();
     await switchToNative();
-    await browser.terminateApp(APP_PACKAGE);
+    await browser.terminateApp(appId);
     await browser.pause(1500);
-    await browser.activateApp(APP_PACKAGE);
+    await browser.activateApp(appId);
     await browser.pause(2500);
     await ensureWebViewReady();
 

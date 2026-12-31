@@ -5,6 +5,17 @@ export const IOS_BUNDLE_ID = process.env.BUNDLE_ID || "ru.valaam.tour";
 export const isAndroid = () => browser.isAndroid;
 export const isIOS = () => browser.isIOS;
 export const isBrowserStack = () => Boolean(process.env.BS_USER && process.env.BS_KEY);
+export const getAppId = () => (isAndroid() ? APP_PACKAGE : IOS_BUNDLE_ID);
+
+export function getIOSVersionMajor(): number {
+  if (!isIOS()) return 0;
+  const caps = (browser.capabilities || {}) as Record<string, unknown>;
+  const raw = String(
+    process.env.PLATFORM_VERSION || caps["appium:platformVersion"] || caps.platformVersion || ""
+  ).trim();
+  const major = Number.parseInt(raw.split(".")[0] || "", 10);
+  return Number.isFinite(major) ? major : 0;
+}
 
 async function adbShell(command: string, args: string[] = []): Promise<string> {
   const result = await browser.execute("mobile: shell", { command, args });
@@ -51,6 +62,167 @@ export async function getAndroidApiLevel(): Promise<number> {
   return Number.parseInt(raw.trim(), 10) || 0;
 }
 
+/**
+ * Кроссплатформенный вызов нативного RPC-моста:
+ * - iOS: `window.webkit.messageHandlers.nativeRpc.postMessage(json)` (возвращает Promise с JSON-ответом)
+ * - Android: `window.valaamNativeRpcPort.postMessage(json)`
+ */
+export async function sendNativeRpc<T = Record<string, unknown>>(
+  method: string,
+  params: Record<string, unknown> = {}
+): Promise<T | null> {
+  const prevCtx = (await browser.getContext().catch(() => "NATIVE_APP")) as string;
+  const switched = !prevCtx.toUpperCase().includes("WEBVIEW");
+  if (switched) {
+    await switchToWebView();
+  }
+  try {
+    const raw = await browser.executeAsync<string | null, [string, string]>(
+      function (rpcMethod: string, paramsJson: string, done: (res: string | null) => void) {
+        var parsedParams: Record<string, unknown> = {};
+        try {
+          parsedParams = JSON.parse(paramsJson);
+        } catch (_e) {
+          parsedParams = {};
+        }
+        var reqId = String(Math.floor(Math.random() * 1000000) + 500000);
+        var payload = JSON.stringify({ id: reqId, method: rpcMethod, params: parsedParams });
+
+        var wk = (window as any).webkit;
+        if (wk && wk.messageHandlers && wk.messageHandlers.nativeRpc) {
+          Promise.resolve(wk.messageHandlers.nativeRpc.postMessage(payload))
+            .then(function (reply: unknown) {
+              done(typeof reply === "string" ? reply : JSON.stringify(reply ?? null));
+            })
+            .catch(function () {
+              done(null);
+            });
+          return;
+        }
+
+        var port = (window as any).valaamNativeRpcPort;
+        if (port && typeof port.postMessage === "function") {
+          port.postMessage(payload);
+          setTimeout(function () {
+            done(JSON.stringify({ id: reqId, ok: true, result: { sent: true } }));
+          }, 450);
+          return;
+        }
+        done(null);
+      },
+      method,
+      JSON.stringify(params)
+    );
+    if (!raw) return null;
+    try {
+      const parsed = JSON.parse(raw);
+      if (parsed && typeof parsed === "object" && "result" in parsed) {
+        return parsed.result as T;
+      }
+      return parsed as T;
+    } catch {
+      return null;
+    }
+  } finally {
+    if (switched) {
+      await switchToNative().catch(() => {});
+    }
+  }
+}
+
+/**
+ * Очищает WebStorage (localStorage, IndexedDB, CacheStorage):
+ * - Android: `window.androidJsHandler.debugDeleteWebStorage()`
+ * - iOS: `nativeRpc("debug.deleteWebStorage")` -> `WKWebsiteDataStore.default().removeData(...)`
+ */
+export async function deleteWebStorage(): Promise<boolean> {
+  if (isAndroid()) {
+    return browser.execute(function () {
+      var h = (window as any).androidJsHandler;
+      if (h && typeof h.debugDeleteWebStorage === "function") {
+        h.debugDeleteWebStorage();
+        return true;
+      }
+      return false;
+    });
+  }
+  const res = await sendNativeRpc<{ cleared?: boolean }>("debug.deleteWebStorage");
+  return Boolean(res && res.cleared);
+}
+
+/**
+ * Эмулирует офлайн/онлайн внутри WKWebView (navigator.onLine, fetch, XHR) для iOS-симулятора,
+ * где нет системного авиарежима без отключения Wi-Fi хоста macOS.
+ */
+async function setWebViewSimulatedOffline(offline: boolean): Promise<void> {
+  const prevCtx = (await browser.getContext().catch(() => "NATIVE_APP")) as string;
+  if (!prevCtx.toUpperCase().includes("WEBVIEW")) return;
+  await browser.execute(function (isOff: boolean) {
+    var w = window as any;
+    if (!w.__e2eOfflinePatched) {
+      w.__e2eOfflinePatched = true;
+      w.__e2eSimulatedOffline = false;
+      var origFetch = window.fetch ? window.fetch.bind(window) : null;
+      var origXhrOpen = XMLHttpRequest.prototype.open;
+      var origXhrSend = XMLHttpRequest.prototype.send;
+
+      try {
+        Object.defineProperty(Navigator.prototype, "onLine", {
+          configurable: true,
+          get: function () {
+            return !w.__e2eSimulatedOffline;
+          },
+        });
+      } catch (_e) {
+        try {
+          Object.defineProperty(navigator, "onLine", {
+            configurable: true,
+            get: function () {
+              return !w.__e2eSimulatedOffline;
+            },
+          });
+        } catch (_e2) {
+          // ignore
+        }
+      }
+
+      if (origFetch) {
+        var boundFetch = origFetch;
+        window.fetch = function (input: any, init?: any) {
+          var urlStr = typeof input === "string" ? input : (input && input.url) || "";
+          if (w.__e2eSimulatedOffline && /^https?:\/\//i.test(urlStr)) {
+            return Promise.reject(new TypeError("Failed to fetch (e2e simulated offline)"));
+          }
+          return boundFetch(input, init);
+        };
+      }
+
+      XMLHttpRequest.prototype.open = function (method: string, url: string | URL) {
+        (this as any).__e2eUrl = String(url || "");
+        return origXhrOpen.apply(this, arguments as any);
+      };
+      XMLHttpRequest.prototype.send = function () {
+        var urlStr = String((this as any).__e2eUrl || "");
+        if (w.__e2eSimulatedOffline && /^https?:\/\//i.test(urlStr)) {
+          var self = this;
+          setTimeout(function () {
+            self.dispatchEvent(new Event("error"));
+            self.dispatchEvent(new Event("loadend"));
+          }, 10);
+          return;
+        }
+        return origXhrSend.apply(this, arguments as any);
+      };
+    }
+
+    var changed = Boolean(w.__e2eSimulatedOffline) !== Boolean(isOff);
+    w.__e2eSimulatedOffline = Boolean(isOff);
+    if (changed) {
+      window.dispatchEvent(new Event(isOff ? "offline" : "online"));
+    }
+  }, offline);
+}
+
 export async function setOffline(offline: boolean): Promise<void> {
   if (isBrowserStack()) {
     await browser.execute(
@@ -85,7 +257,10 @@ export async function setOffline(offline: boolean): Promise<void> {
     return;
   }
 
-  throw new Error("Offline toggle on local iOS simulator is not supported via Appium; use BrowserStack or a proxy.");
+  // iOS (Debug-сборка): переводим нативный OfflineCoordinator/BackgroundTransfer и WKWebView в офлайн/онлайн
+  await sendNativeRpc("debug.setOffline", { offline }).catch(() => null);
+  await setWebViewSimulatedOffline(offline).catch(() => {});
+  await browser.pause(800);
 }
 
 export async function setSystemDarkMode(enabled: boolean): Promise<void> {
@@ -136,48 +311,61 @@ export async function setSystemDarkMode(enabled: boolean): Promise<void> {
     return;
   }
   await browser.execute("mobile: setAppearance", { style: enabled ? "dark" : "light" });
-  await browser.pause(800);
+  await browser.pause(1000);
 }
 
 /**
  * Android: читает mScreenBrightnessOverrideFromWindowManager из `dumpsys power`.
- * Значение "-1" (или "NaN" на Android 14/15+) означает системную яркость.
- * На iOS возвращает null (проверка только на живом устройстве).
+ * iOS (Debug): читает `activeReadingBrightness` из `ViewController` через `debug.getBrightness`.
+ * Значение -1 означает системную яркость (override сброшен).
  */
 export async function getWindowBrightnessOverride(): Promise<number | null> {
-  if (!isAndroid() || isBrowserStack()) return null;
-  const out = await adbShell("dumpsys", ["power"]);
-  const m = out.match(/mScreenBrightnessOverrideFromWindowManager=([-\d.]+|NaN)/);
-  if (!m) return null;
-  return m[1] === "NaN" ? -1 : Number(m[1]);
+  if (isBrowserStack()) return null;
+  if (isAndroid()) {
+    const out = await adbShell("dumpsys", ["power"]);
+    const m = out.match(/mScreenBrightnessOverrideFromWindowManager=([-\d.]+|NaN)/);
+    if (!m) return null;
+    return m[1] === "NaN" ? -1 : Number(m[1]);
+  }
+  const res = await sendNativeRpc<{ screen?: number; activeReading?: number | null }>("debug.getBrightness");
+  if (!res) return null;
+  return typeof res.activeReading === "number" ? res.activeReading : -1;
 }
 
-/** Android: флаги system UI (для проверки п. 19: Показаны / Скрыть статус-бар / Полный экран). */
+/**
+ * Android: флаги system UI (для проверки п. 19: Показаны / Скрыть статус-бар / Полный экран).
+ * iOS (Debug): состояние `prefersStatusBarHidden` (`sb=true` / `sb=false`).
+ */
 export async function getSystemUiFlags(): Promise<string | null> {
-  if (!isAndroid() || isBrowserStack()) return null;
-  const out = await adbShell("dumpsys", ["window", "windows"]);
-  const lines = out.split(/\r?\n/);
-  const idx = lines.findIndex((l) => l.includes(`${APP_PACKAGE}/`));
-  if (idx !== -1) {
-    const block = lines.slice(idx, idx + 45).join(" ");
-    const m = block.match(/vsysui=(?:0x)?([0-9a-fA-F]+)/);
-    if (m) return `0x${m[1].toLowerCase()}`;
-  }
-  // Android 15+ (edge-to-edge): vsysui отсутствует у приложения, читаем фактическую видимость StatusBar и NavigationBar/Taskbar
-  const findBarVisible = (pattern: RegExp): string => {
-    const barIdx = lines.findIndex((l) => pattern.test(l));
-    if (barIdx === -1) return "?";
-    for (let i = barIdx + 1; i < lines.length; i++) {
-      if (/^\s*Window #\d+/.test(lines[i])) break;
-      const vis = lines[i].match(/isVisible=(true|false)/);
-      if (vis) return vis[1];
+  if (isBrowserStack()) return null;
+  if (isAndroid()) {
+    const out = await adbShell("dumpsys", ["window", "windows"]);
+    const lines = out.split(/\r?\n/);
+    const idx = lines.findIndex((l) => l.includes(`${APP_PACKAGE}/`));
+    if (idx !== -1) {
+      const block = lines.slice(idx, idx + 45).join(" ");
+      const m = block.match(/vsysui=(?:0x)?([0-9a-fA-F]+)/);
+      if (m) return `0x${m[1].toLowerCase()}`;
     }
-    return "?";
-  };
-  const sb = findBarVisible(/Window\{[^\n]*StatusBar/i);
-  const nb = findBarVisible(/Window\{[^\n]*(?:NavigationBar|Taskbar)/i);
-  if (sb !== "?" || nb !== "?") return `sb=${sb},nb=${nb}`;
-  return null;
+    // Android 15+ (edge-to-edge): vsysui отсутствует у приложения, читаем фактическую видимость StatusBar и NavigationBar/Taskbar
+    const findBarVisible = (pattern: RegExp): string => {
+      const barIdx = lines.findIndex((l) => pattern.test(l));
+      if (barIdx === -1) return "?";
+      for (let i = barIdx + 1; i < lines.length; i++) {
+        if (/^\s*Window #\d+/.test(lines[i])) break;
+        const vis = lines[i].match(/isVisible=(true|false)/);
+        if (vis) return vis[1];
+      }
+      return "?";
+    };
+    const sb = findBarVisible(/Window\{[^\n]*StatusBar/i);
+    const nb = findBarVisible(/Window\{[^\n]*(?:NavigationBar|Taskbar)/i);
+    if (sb !== "?" || nb !== "?") return `sb=${sb},nb=${nb}`;
+    return null;
+  }
+  const res = await sendNativeRpc<{ hidden?: boolean }>("debug.getStatusBarHidden");
+  if (!res || typeof res.hidden !== "boolean") return null;
+  return res.hidden ? "sb=false" : "sb=true";
 }
 
 export async function pressVolumeKey(direction: "up" | "down"): Promise<void> {
@@ -227,6 +415,19 @@ export async function queryAndroidCalendarReminderMinutes(): Promise<number[]> {
   return values;
 }
 
+export async function queryCalendarEventsSummary(): Promise<{ count: number; alarmCount: number }> {
+  if (isAndroid()) {
+    const events = await queryAndroidCalendarEvents();
+    const reminders = await queryAndroidCalendarReminderMinutes();
+    return { count: events.count, alarmCount: reminders.length };
+  }
+  const res = await sendNativeRpc<{ count?: number; alarmCount?: number }>("debug.getCalendarEvents");
+  return {
+    count: Number(res?.count ?? 0),
+    alarmCount: Number(res?.alarmCount ?? 0),
+  };
+}
+
 export async function openDeepLink(
   url: string,
   explicitAndroidComponent = false,
@@ -255,8 +456,13 @@ export async function openDeepLink(
   } else {
     if (coldStart) {
       await browser.terminateApp(IOS_BUNDLE_ID);
+      await browser.pause(600);
     }
-    await browser.url(url);
+    try {
+      await browser.execute("mobile: deepLink", { url, bundleId: IOS_BUNDLE_ID });
+    } catch {
+      await browser.url(url);
+    }
   }
 
   await browser.pause(coldStart ? 3500 : 1500);

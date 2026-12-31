@@ -14,9 +14,8 @@ import {
   tapBookmarkCorner,
 } from "../src/app.js";
 import {
-  APP_PACKAGE,
-  isAndroid,
-  isBrowserStack,
+  deleteWebStorage,
+  getAppId,
   setOffline,
   swipeCssPoints,
   swipeRatio,
@@ -30,24 +29,17 @@ describe("29–31. Сохранность данных (избранное, пр
   });
 
   after(async () => {
-    if (isAndroid() || isBrowserStack()) {
-      await setOffline(false).catch(() => {});
-    }
+    await setOffline(false).catch(() => {});
   });
 
   async function wipeWebStorageAndRestart(): Promise<void> {
-    if (!isAndroid()) return;
-    await browser.execute(function () {
-      var h = (window as any).androidJsHandler;
-      if (h && typeof h.debugDeleteWebStorage === "function") {
-        h.debugDeleteWebStorage();
-      }
-    });
+    await deleteWebStorage();
     await browser.pause(1200);
+    const appId = getAppId();
     await switchToNative();
-    await browser.terminateApp(APP_PACKAGE);
+    await browser.terminateApp(appId);
     await browser.pause(1200);
-    await browser.activateApp(APP_PACKAGE);
+    await browser.activateApp(appId);
     await browser.pause(2500);
     await ensureWebViewReady();
   }
@@ -382,29 +374,27 @@ describe("29–31. Сохранность данных (избранное, пр
     await browser.pause(500);
 
     // 3. Офлайн-поиск: отключаем сеть, ждём navigator.onLine === false, проверяем локальный индекс
-    if (isAndroid() || isBrowserStack()) {
-      await setOffline(true);
-      await browser
-        .waitUntil(
-          async () => browser.execute(function () { return navigator.onLine === false; }),
-          { timeout: 6000 }
-        )
-        .catch(() => {});
-      await runGlobalSearch("Утренние", true);
-      const offlineNotice = await browser.execute(function () {
-        var n = document.querySelector(".tab-active .page-current.search-page .search-notice") as HTMLElement | null;
-        return n ? (n.innerText || "").trim() : "";
-      });
-      assert.match(
-        offlineNotice,
-        /Нет связи с сервером|только по названиям/i,
-        `В офлайн-поиске должно появиться уведомление о локальном поиске, получено: ${offlineNotice}`
-      );
-      const offlineCards = await browser.execute(function () {
-        return document.querySelectorAll(".tab-active .page-current.search-page .search-card").length;
-      });
-      assert.ok(offlineCards > 0, "Офлайн-поиск по «Утренние» должен находить результаты из локального индекса");
-      await setOffline(false);
-    }
+    await setOffline(true);
+    await browser
+      .waitUntil(
+        async () => browser.execute(function () { return navigator.onLine === false; }),
+        { timeout: 6000 }
+      )
+      .catch(() => {});
+    await runGlobalSearch("Утренние", true);
+    const offlineNotice = await browser.execute(function () {
+      var n = document.querySelector(".tab-active .page-current.search-page .search-notice") as HTMLElement | null;
+      return n ? (n.innerText || "").trim() : "";
+    });
+    assert.match(
+      offlineNotice,
+      /Нет связи с сервером|только по названиям/i,
+      `В офлайн-поиске должно появиться уведомление о локальном поиске, получено: ${offlineNotice}`
+    );
+    const offlineCards = await browser.execute(function () {
+      return document.querySelectorAll(".tab-active .page-current.search-page .search-card").length;
+    });
+    assert.ok(offlineCards > 0, "Офлайн-поиск по «Утренние» должен находить результаты из локального индекса");
+    await setOffline(false);
   });
 });

@@ -302,7 +302,7 @@ describe("4–13. Читалка", () => {
   });
 
   it("12) Яркость экрана через настройки текста", async function () {
-    if (!isAndroid() || isBrowserStack()) this.skip();
+    if (isBrowserStack()) this.skip();
 
     await openTextSettingsSheet();
     await browser.execute(function () {
@@ -332,7 +332,7 @@ describe("4–13. Читалка", () => {
   });
 
   it("13) Яркость свайпом по левому краю", async function () {
-    if (!isAndroid() || isBrowserStack()) this.skip();
+    if (isBrowserStack()) this.skip();
 
     await openMenuItem("menu-settings");
     await browser.execute(function () {

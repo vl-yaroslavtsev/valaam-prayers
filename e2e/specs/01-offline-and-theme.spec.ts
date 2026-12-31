@@ -13,7 +13,6 @@ import {
 import {
   getAndroidApiLevel,
   isAndroid,
-  isBrowserStack,
   setOffline,
   setSystemDarkMode,
 } from "../src/platform.js";
@@ -24,15 +23,11 @@ describe("1–3. Начальная загрузка, офлайн-скачив�
   });
 
   after(async () => {
-    if (isAndroid() || isBrowserStack()) {
-      await setOffline(false).catch(() => {});
-    }
+    await setOffline(false).catch(() => {});
   });
 
   it("1) Начальная загрузка с seed без сети: книги, календарь, О приложении, О монастыре", async () => {
-    if (isAndroid() || isBrowserStack()) {
-      await setOffline(true);
-    }
+    await setOffline(true);
 
     await openFavoriteByTitle("молитвы утренние");
     assert.match((await currentReaderProgress()) || "", /\d+ из \d+/, "Утренние молитвы должны открыться с пагинацией");
@@ -75,12 +70,9 @@ describe("1–3. Начальная загрузка, офлайн-скачив�
     assert.ok((await activePageText()).includes("Валаам"), "Раздел «О монастыре» должен открыться");
   });
 
+  // Скачивание ~427 МБ (иконы святых + календаря + святые) на эмуляторе может занимать больше стандартных 180 с.
+  // В WDIO v9 timeout читается из runnable._timeout до запуска колбэка, поэтому задаём через .timeout() на it(), а не this.timeout().
   it("2) Офлайн-скачивание (святые, иконы календаря, иконы святых) и проверка без сети", async function () {
-    // Скачивание ~427 МБ (иконы святых + календаря + святые) на эмуляторе может занимать больше стандартных 180 с
-    this.timeout(480_000);
-    if (!isAndroid() && !isBrowserStack()) {
-      this.skip();
-    }
     if (process.env.SKIP_LARGE_OFFLINE_DOWNLOAD === "true") {
       this.skip();
     }
@@ -185,7 +177,7 @@ describe("1–3. Начальная загрузка, офлайн-скачив�
     } finally {
       await setOffline(false);
     }
-  });
+  }).timeout(480_000);
 
   it("3) Тема приложения (светлая / тёмная / системная)", async () => {
     await openMenuItem("menu-settings");

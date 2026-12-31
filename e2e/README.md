@@ -14,14 +14,13 @@ npx appium driver install xcuitest             # для iOS (только macOS)
 ## Подготовка приложений
 
 * **Android**: соберите `app-debug.apk` (в нём уже включён `WEB_VIEW_DEBUG_ENABLED = true` и тестовый режим YooKassa).
-* **iOS (16.4+)**: для доступа Appium к `WKWebView` добавьте в `valaam-prayers-ios/Valaam/ViewController.swift` (под `#if DEBUG`):
-  ```swift
-  #if DEBUG
-  if #available(iOS 16.4, *) {
-      webView.isInspectable = true
-  }
-  #endif
+* **iOS**: соберите `Valaam` в конфигурации **Debug** (в `ViewController.swift` под `#if DEBUG` уже включён `webView.isInspectable = true` для iOS 16.4+, а в `NativeRpcHandler.swift` — отладочные RPC `debug.*` для очистки WebStorage, имитации офлайна и заполненного диска, чтения яркости/статус-бара/EventKit).
+
+  Для симулятора:
+  ```bash
+  xcodebuild -project ../valaam-prayers-ios/Valaam.xcodeproj -scheme Valaam -configuration Debug -sdk iphonesimulator build
   ```
+  `run-ios-matrix.mjs` автоматически находит свежий `Valaam.app` в `~/Library/Developer/Xcode/DerivedData/Valaam-*/Build/Products/Debug-iphonesimulator/Valaam.app` (либо задайте `APP_PATH` явно).
 
 ## Запуск
 
@@ -82,10 +81,22 @@ npm run e2e:appium   # из корня (или npm run appium из e2e/)
 
 *(Для тестов яркости на реальном телефоне отключите автояркость.)*
 
-### 3. iOS (macOS / Xcode)
+### 3. Локальный запуск iOS (macOS / Xcode, автоматрица устройств)
+Скрипт `scripts/run-ios-matrix.mjs` сам поднимает Appium (если он ещё не запущен), по очереди запускает нужные симуляторы iOS (и останавливает только те, которые запустил сам), выдаёт разрешение `calendar` и печатает сводку `PASS`/`FAIL`:
 ```bash
-APP_PATH=/path/to/Valaam.app PLATFORM_VERSION=17.5 npm run test:ios:smoke
+npm run e2e:ios:smoke    # smoke (01–03) на latest iOS + iOS 15.4
+npm run e2e:ios:full     # полный прогон (01–10) на USB iPhone (если подключён) + iOS 15.4 + iOS 17.x + latest iOS
+npm run e2e:ios:offline  # стресс-тесты офлайн-загрузки (11: офлайн, terminate, перезагрузка симулятора, малый диск) на iOS 15.4 + iOS 17.x + latest iOS (только симуляторы)
 ```
+Переменные окружения для iOS:
+* `E2E_IOS_SIMULATORS` — переопределить матрицу симуляторов, например `E2E_IOS_SIMULATORS="iPhone 13:15.4,iPhone 15:17.5,iPhone 16:latest"`
+* `E2E_SKIP_USB=true` — пропустить подключённый по USB реальный iPhone в `e2e:ios:full`
+* `UDID` — прогон только на одном конкретном симуляторе или реальном устройстве
+* `APP_PATH` — путь к `Valaam.app` для симулятора (если не задан, ищется в `DerivedData`)
+* `IOS_DEVICE_APP_PATH` — путь к `Valaam.app` (Debug-iphoneos) для реального USB-устройства
+* `XCODE_ORG_ID` / `XCODE_SIGNING_ID` — параметры подписи WebDriverAgent для реального iOS-устройства
+
+*(Для прогона `09-widget.spec.ts` на iOS 17+ предварительно добавьте виджет «Валаам - виджет (Большой)» на домашний экран симулятора — на iOS нет программного API для закрепления виджета. На iOS 15.4 тест виджета пропускается автоматически, т.к. таргет виджета — iOS 17.0+.)*
 
 ### 4. BrowserStack (Android и iOS)
 ```bash

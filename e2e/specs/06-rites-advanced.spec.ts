@@ -6,12 +6,13 @@ import {
   setInputValue,
 } from "../src/app.js";
 import {
-  isAndroid,
   openDeepLink,
-  pressBackKey,
-  switchToNative,
-  switchToWebView,
 } from "../src/platform.js";
+import {
+  cancelYooKassaPayment,
+  payWithYooKassaCard,
+  waitForYooKassaSdkScreen,
+} from "../src/yookassa.js";
 
 const DEEP_LINK_HOST = process.env.RITES_LINK_HOST || "valaam.ru";
 const HISTORY_URL = `https://${DEEP_LINK_HOST}/rites/my/?EMAIL=vl.yaroslavtsev@gmail.com%7C7d78cb3ba261cf6efa541e75f271aa17`;
@@ -121,163 +122,20 @@ describe("25–28. Записки: расширенные сценарии оп�
     });
   }
 
-  async function waitForYooKassaSdkScreen(): Promise<void> {
-    await switchToNative();
-    await browser.waitUntil(
-      async () => {
-        const src = await browser.getPageSource();
-        return /Банковская карта|Bank card|Новая карта|New card|Способ оплаты|Payment method|Номер карты|Card number|yoomoney/i.test(
-          src
-        );
-      },
-      { timeout: 25_000, timeoutMsg: "Нативный экран оплаты ЮKassa SDK не открылся" }
-    );
-  }
-
-  async function payWithCardOnAndroid(cardNumber: string): Promise<void> {
-    await waitForYooKassaSdkScreen();
-    await browser.pause(600);
-
-    try {
-      const cardOptionSelectors = [
-        'android=new UiSelector().textContains("Банковская карта")',
-        'android=new UiSelector().textContains("Bank card")',
-        'android=new UiSelector().textContains("Новая карта")',
-        'android=new UiSelector().textContains("New card")',
-      ];
-      const tapCardOptionIfPresent = async (): Promise<void> => {
-        for (const sel of cardOptionSelectors) {
-          const opt = await $(sel);
-          if (await opt.isExisting()) {
-            await opt.click();
-            await browser.pause(800);
-            return;
-          }
-        }
-      };
-
-      await tapCardOptionIfPresent();
-
-      await browser.waitUntil(
-        async () => {
-          const edits = await $$('android=new UiSelector().className("android.widget.EditText")');
-          if ((await edits.length) >= 1) return true;
-          await tapCardOptionIfPresent();
-          return false;
-        },
-        { timeout: 20_000, interval: 1000, timeoutMsg: "Поля ввода карты ЮKassa не появились" }
-      );
-
-      const cardInput = await $('android=new UiSelector().className("android.widget.EditText").instance(0)');
-      await cardInput.click();
-      await cardInput.setValue(cardNumber);
-      await browser.pause(500);
-
-      await browser.waitUntil(
-        async () => {
-          const edits = await $$('android=new UiSelector().className("android.widget.EditText")');
-          return (await edits.length) >= 3;
-        },
-        { timeout: 10_000, timeoutMsg: "Поля срока действия и CVC не появились" }
-      );
-
-      const edits = await $$('android=new UiSelector().className("android.widget.EditText")');
-      await edits[1].click();
-      await edits[1].setValue(CARD_EXPIRY);
-      await browser.pause(300);
-
-      await edits[2].click();
-      await edits[2].setValue(CARD_CVC);
-      await browser.pause(400);
-
-      await browser.hideKeyboard().catch(() => {});
-      await browser.pause(300);
-
-      const payButtonSelectors = [
-        'android=new UiSelector().textContains("Заплатить")',
-        'android=new UiSelector().textContains("Продолжить")',
-        'android=new UiSelector().textContains("Далее")',
-        'android=new UiSelector().textContains("Оплатить")',
-        'android=new UiSelector().textMatches("(?i)^(Next|Pay|Continue).*")',
-      ];
-      let clickedPay = false;
-      for (const sel of payButtonSelectors) {
-        const btn = await $(sel);
-        if (await btn.isExisting()) {
-          await btn.click();
-          clickedPay = true;
-          break;
-        }
-      }
-      assert.equal(clickedPay, true, "Не найдена кнопка оплаты на экране ввода карты ЮKassa");
-
-      const deadline = Date.now() + 60_000;
-      let returnedToMain = false;
-      while (Date.now() < deadline) {
-        const act = await browser.getCurrentActivity().catch(() => "");
-        if (act && act.includes("MainActivity")) {
-          await browser.pause(2500);
-          const actAfter = await browser.getCurrentActivity().catch(() => "");
-          if (actAfter && actAfter.includes("MainActivity")) {
-            returnedToMain = true;
-            break;
-          }
-          continue;
-        }
-        const confirmSelectors = [
-          'android=new UiSelector().textContains("Заплатить")',
-          'android=new UiSelector().textMatches("(?i)^Pay\\b.*")',
-          'android=new UiSelector().textContains("Подтвердить")',
-          'android=new UiSelector().textMatches("(?i)^Confirm.*")',
-          'android=new UiSelector().textMatches("(?i)^(Close|Done|OK|Понятно|Закрыть|Готово)$")',
-        ];
-        for (const sel of confirmSelectors) {
-          const btn = await $(sel);
-          if (await btn.isExisting()) {
-            await btn.click();
-            await browser.pause(1200);
-            break;
-          }
-        }
-        await browser.pause(800);
-      }
-      assert.equal(returnedToMain, true, "После оплаты картой не произошёл возврат в MainActivity");
-    } finally {
-      for (let i = 0; i < 3; i++) {
-        const act = await browser.getCurrentActivity().catch(() => "");
-        if (!act || act.includes("MainActivity")) break;
-        await pressBackKey().catch(() => {});
-        await browser.pause(600);
-      }
-      await switchToWebView().catch(() => {});
-    }
-  }
-
   it("25) Отмена оплаты в ЮKassa SDK: корзина сохраняется, кнопка разблокируется, повторная оплата проходит", async function () {
-    if (!isAndroid()) this.skip();
-
     await openTab("rites");
     await waitForRitesCartReady();
     await addRiteToCart("Димитрия");
     await setInputValue(".tab-active .page-current input[name='email']", TEST_EMAIL);
     await browser.pause(300);
 
-    // Открываем ЮKassa SDK и отменяем оплату кнопкой «Назад»
+    // Открываем ЮKassa SDK и отменяем оплату
     await browser.execute(function () {
       var pay = document.querySelector(".tab-active .page-current .rites-pay") as HTMLElement | null;
       if (pay) pay.click();
     });
     await waitForYooKassaSdkScreen();
-    await pressBackKey();
-
-    await browser.waitUntil(
-      async () => {
-        const act = await browser.getCurrentActivity().catch(() => "");
-        return Boolean(act && act.includes("MainActivity"));
-      },
-      { timeout: 15_000, timeoutMsg: "После отмены оплаты не произошёл возврат в MainActivity" }
-    );
-    await switchToWebView();
+    await cancelYooKassaPayment();
     await browser.pause(600);
 
     // Записка осталась в корзине, а кнопка «Пожертвовать» разблокирована
@@ -293,7 +151,7 @@ describe("25–28. Записки: расширенные сценарии оп�
       var pay = document.querySelector(".tab-active .page-current .rites-pay") as HTMLElement | null;
       if (pay) pay.click();
     });
-    await payWithCardOnAndroid(SUCCESS_CARD);
+    await payWithYooKassaCard(SUCCESS_CARD, CARD_EXPIRY, CARD_CVC);
 
     await $(".dialog.modal-in").waitForExist({ timeout: 45_000 });
     const dlgText = await browser.execute(function () {
@@ -310,8 +168,6 @@ describe("25–28. Записки: расширенные сценарии оп�
   });
 
   it("26) Отклонённая тестовая карта ЮKassa: ошибка оплаты, записка остаётся в корзине", async function () {
-    if (!isAndroid()) this.skip();
-
     await openTab("rites");
     await switchRitesSubtab("В корзине");
     await waitForRitesCartReady();
@@ -323,7 +179,7 @@ describe("25–28. Записки: расширенные сценарии оп�
       var pay = document.querySelector(".tab-active .page-current .rites-pay") as HTMLElement | null;
       if (pay) pay.click();
     });
-    await payWithCardOnAndroid(DECLINED_CARD);
+    await payWithYooKassaCard(DECLINED_CARD, CARD_EXPIRY, CARD_CVC);
 
     // После отклонённой карты не должно быть диалога успеха — может показаться тост/диалог ошибки или pending,
     // а записка «Сергия» должна остаться в корзине
@@ -350,8 +206,6 @@ describe("25–28. Записки: расширенные сценарии оп�
   });
 
   it("27) Редактирование, дублирование и частичная оплата в корзине", async function () {
-    if (!isAndroid()) this.skip();
-
     await openTab("rites");
     await switchRitesSubtab("В корзине");
     await waitForRitesCartReady();
@@ -464,7 +318,7 @@ describe("25–28. Записки: расширенные сценарии оп�
       var pay = document.querySelector(".tab-active .page-current .rites-pay") as HTMLElement | null;
       if (pay) pay.click();
     });
-    await payWithCardOnAndroid(SUCCESS_CARD);
+    await payWithYooKassaCard(SUCCESS_CARD, CARD_EXPIRY, CARD_CVC);
 
     await $(".dialog.modal-in").waitForExist({ timeout: 45_000 });
     await browser.execute(function () {

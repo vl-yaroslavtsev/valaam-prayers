@@ -1,6 +1,16 @@
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
-import { closeSync, existsSync, mkdtempSync, openSync, readFileSync, rmSync, statSync } from "node:fs";
+import {
+  closeSync,
+  copyFileSync,
+  existsSync,
+  mkdtempSync,
+  openSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  statSync,
+} from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
@@ -12,7 +22,16 @@ import {
   openTab,
   waitForImagesLoaded,
 } from "./app.js";
-import { APP_ACTIVITY, APP_PACKAGE, switchToNative, switchToWebView } from "./platform.js";
+import {
+  APP_ACTIVITY,
+  APP_PACKAGE,
+  IOS_BUNDLE_ID,
+  isIOS,
+  sendNativeRpc,
+  setOffline,
+  switchToNative,
+  switchToWebView,
+} from "./platform.js";
 
 export type OfflineTestModuleId = "saints" | "calendarIcons";
 
@@ -65,6 +84,57 @@ export function hostAdb(
   }
 }
 
+export function hostSimctl(
+  args: string[],
+  options: { allowFail?: boolean; timeoutMs?: number } = {}
+): string {
+  try {
+    return execFileSync("xcrun", ["simctl", ...args], {
+      encoding: "utf8",
+      timeout: options.timeoutMs ?? 30_000,
+      maxBuffer: 16 * 1024 * 1024,
+      stdio: ["ignore", "pipe", "pipe"],
+    }).trim();
+  } catch (err) {
+    if (options.allowFail) return "";
+    throw err;
+  }
+}
+
+function getIosDataContainer(): string {
+  const udid = getTargetUdid();
+  return hostSimctl(["get_app_container", udid, IOS_BUNDLE_ID, "data"], { allowFail: true });
+}
+
+function getIosAppGroupContainer(groupId = "group.ru.valaam.tour.app"): string {
+  const udid = getTargetUdid();
+  const out = hostSimctl(["get_app_container", udid, IOS_BUNDLE_ID, "groups"], { allowFail: true });
+  for (const line of out.split(/\r?\n/)) {
+    const trimmed = line.trim();
+    if (trimmed.startsWith(groupId)) {
+      const parts = trimmed.split(/\s+/);
+      if (parts.length >= 2) return parts.slice(1).join(" ");
+    }
+  }
+  return "";
+}
+
+function listFilesRecursive(dir: string, rootDir = dir): string[] {
+  if (!dir || !existsSync(dir)) return [];
+  const results: string[] = [];
+  for (const entry of readdirSync(dir, { withFileTypes: true })) {
+    const full = path.join(dir, entry.name);
+    if (entry.isDirectory()) {
+      results.push(...listFilesRecursive(full, rootDir));
+    } else if (entry.isFile()) {
+      results.push(path.relative(rootDir, full).replace(/\\/g, "/"));
+    }
+  }
+  return results;
+}
+
+let iosCrashCheckSinceMs = Date.now();
+
 function streamAdbExecOutToFile(args: string[], destPath: string, timeoutMs = 90_000): boolean {
   const udid = getTargetUdid();
   const fd = openSync(destPath, "w");
@@ -104,15 +174,42 @@ function queryDeviceSqlite3(sql: string): string | null {
 }
 
 export function getHostApiLevel(): number {
+  if (isIOS()) return 0;
   const raw = hostAdb(["shell", "getprop", "ro.build.version.sdk"], { allowFail: true });
   return Number.parseInt(raw.trim(), 10) || 0;
 }
 
 export function clearLogcat(): void {
+  if (isIOS()) {
+    iosCrashCheckSinceMs = Date.now();
+    return;
+  }
   hostAdb(["logcat", "-c"], { allowFail: true });
 }
 
 export function assertNoCrashOrAnr(contextLabel: string): void {
+  if (isIOS()) {
+    const reportsDir = path.join(os.homedir(), "Library", "Logs", "DiagnosticReports");
+    if (!existsSync(reportsDir)) return;
+    const crashes: string[] = [];
+    for (const name of readdirSync(reportsDir)) {
+      if (!/^Valaam.*\.(ips|crash)$/i.test(name)) continue;
+      const full = path.join(reportsDir, name);
+      try {
+        if (statSync(full).mtimeMs >= iosCrashCheckSinceMs) {
+          crashes.push(name);
+        }
+      } catch {
+        // ignore
+      }
+    }
+    assert.equal(
+      crashes.length,
+      0,
+      `[${contextLabel}] Обнаружены крэш-отчёты Valaam в DiagnosticReports: ${crashes.join(", ")}`
+    );
+    return;
+  }
   const dump = hostAdb(["logcat", "-d", "-v", "time"], { allowFail: true, timeoutMs: 30_000 });
   if (!dump) return;
   const lines = dump.split(/\r?\n/);
@@ -142,6 +239,7 @@ export function assertNoCrashOrAnr(contextLabel: string): void {
 }
 
 export function setEmulatorNetworkSpeed(speed: string, delay = "none", apiLevel = 0): void {
+  if (isIOS()) return;
   const udid = getTargetUdid();
   if (!udid.startsWith("emulator-")) return;
   // На Android 8.0 (API 26) QEMU network speed rate-limiter вешает TLS-сокеты к app.valaam.ru
@@ -158,6 +256,17 @@ function hasActiveDefaultNetwork(): boolean {
 }
 
 export async function setAirplaneMode(enabled: boolean, apiLevel: number): Promise<void> {
+  if (isIOS()) {
+    const udid = getTargetUdid();
+    // Сохраняем флаг в UserDefaults симулятора, чтобы состояние пережило перезагрузку (тест 3б)
+    hostSimctl(
+      ["spawn", udid, "defaults", "write", IOS_BUNDLE_ID, "e2e_debug_offline", "-bool", enabled ? "true" : "false"],
+      { allowFail: true }
+    );
+    await setOffline(enabled).catch(() => {});
+    await sleep(800);
+    return;
+  }
   const state = enabled ? "disable" : "enable";
   const applyToggle = () => {
     if (apiLevel >= 30) {
@@ -239,7 +348,148 @@ export interface ContentDbMetrics {
   hasCheckpoint: boolean;
 }
 
+function readIosContentDbMetrics(moduleId: OfflineTestModuleId): ContentDbMetrics {
+  const dataContainer = getIosDataContainer();
+  const groupContainer = getIosAppGroupContainer();
+  const srcDbPath = dataContainer
+    ? path.join(dataContainer, "Library", "Application Support", "Offline", "Content", "content.sqlite")
+    : "";
+  const imageCacheDir = groupContainer ? path.join(groupContainer, "ImageCache") : "";
+
+  const tmpDir = mkdtempSync(path.join(os.tmpdir(), "valaam-e2e-ios-db-"));
+  try {
+    let saintDetailsCount = 0;
+    let saintDetailsDistinctCount = 0;
+    let calendarIconsDbCount = 0;
+    let calendarIconsDistinctPaths = 0;
+    let calendarIconsQueuePending = 0;
+    let calendarIconPaths: string[] = [];
+    let moduleState: ModuleStateSnapshot | null = null;
+    let lastSyncAt: string | null = null;
+    let hasCheckpoint = false;
+
+    if (srcDbPath && existsSync(srcDbPath)) {
+      for (let attempt = 1; attempt <= 5; attempt++) {
+        const dbPath = path.join(tmpDir, `content_${attempt}.sqlite`);
+        copyFileSync(srcDbPath, dbPath);
+        const srcWal = `${srcDbPath}-wal`;
+        if (existsSync(srcWal)) {
+          copyFileSync(srcWal, `${dbPath}-wal`);
+        }
+        let db: DatabaseSync | null = null;
+        try {
+          db = new DatabaseSync(dbPath);
+          const sRow = db
+            .prepare('SELECT COUNT(*) AS cnt, COUNT(DISTINCT id) AS dist FROM "saint-details"')
+            .get() as { cnt: number; dist: number };
+          saintDetailsCount = Number(sRow?.cnt ?? 0);
+          saintDetailsDistinctCount = Number(sRow?.dist ?? 0);
+
+          const iRow = db
+            .prepare(
+              "SELECT COUNT(*) AS cnt, COUNT(DISTINCT path) AS dist FROM icon_files WHERE module = 'calendarIcons'"
+            )
+            .get() as { cnt: number; dist: number };
+          calendarIconsDbCount = Number(iRow?.cnt ?? 0);
+          calendarIconsDistinctPaths = Number(iRow?.dist ?? 0);
+
+          if (
+            saintDetailsCount !== saintDetailsDistinctCount ||
+            calendarIconsDbCount !== calendarIconsDistinctPaths
+          ) {
+            throw new Error(
+              `Transient torn WAL snapshot (iOS): saints=${saintDetailsCount}/${saintDetailsDistinctCount}, icons=${calendarIconsDbCount}/${calendarIconsDistinctPaths}`
+            );
+          }
+
+          const qRow = db
+            .prepare("SELECT COUNT(*) AS cnt FROM icon_queue WHERE module = 'calendarIcons' AND done = 0")
+            .get() as { cnt: number };
+          calendarIconsQueuePending = Number(qRow?.cnt ?? 0);
+
+          const msRow = db.prepare("SELECT state FROM module_state WHERE module = ?").get(moduleId) as
+            | { state: string }
+            | undefined;
+          if (msRow?.state) {
+            try {
+              const parsed = JSON.parse(msRow.state);
+              moduleState = {
+                status: String(parsed.status || "idle"),
+                downloadedBytes: Number(parsed.downloadedBytes || 0),
+                totalBytes: Number(parsed.totalBytes || 0),
+                error: parsed.error ? String(parsed.error) : undefined,
+                waitingForNetwork: Boolean(parsed.waitingForNetwork),
+                updatedAt: parsed.updatedAt ? Number(parsed.updatedAt) : undefined,
+              };
+            } catch {
+              // ignore malformed JSON
+            }
+          }
+
+          const syncRow = db
+            .prepare("SELECT payload FROM metadata WHERE key = ?")
+            .get(`last_sync_download_${moduleId}`) as { payload: string } | undefined;
+          if (syncRow?.payload) {
+            try {
+              const parsed = JSON.parse(syncRow.payload);
+              if (parsed.value) lastSyncAt = String(parsed.value);
+            } catch {
+              // ignore
+            }
+          }
+
+          const ttRow = db
+            .prepare("SELECT COUNT(*) AS cnt FROM transfer_task WHERE module = ?")
+            .get(moduleId) as { cnt: number };
+          hasCheckpoint = Number(ttRow?.cnt ?? 0) > 0 || moduleState?.status === "downloading";
+
+          if (moduleId === "calendarIcons") {
+            const pathRows = db
+              .prepare("SELECT path FROM icon_files WHERE module = 'calendarIcons'")
+              .all() as Array<{ path: string }>;
+            calendarIconPaths = pathRows
+              .map((r) => String(r.path).replace(/^\/+/, ""))
+              .filter(Boolean);
+          }
+          break;
+        } catch (err) {
+          if (attempt === 5) throw err;
+          Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 1000);
+        } finally {
+          db?.close();
+        }
+      }
+    }
+
+    const files = listFilesRecursive(imageCacheDir);
+    const diskTmpFilesCount = files.filter((f) => f.includes(".tmp")).length;
+    const cacheRelSet = new Set(files.filter((f) => !f.includes(".tmp")));
+    const diskFilesCount =
+      moduleId === "calendarIcons" && calendarIconPaths.length > 0
+        ? calendarIconPaths.filter((p) => cacheRelSet.has(p)).length
+        : cacheRelSet.size;
+
+    return {
+      saintDetailsCount,
+      saintDetailsDistinctCount,
+      calendarIconsDbCount,
+      calendarIconsDistinctPaths,
+      calendarIconsQueuePending,
+      diskFilesCount,
+      diskTmpFilesCount,
+      moduleState,
+      lastSyncAt,
+      hasCheckpoint,
+    };
+  } finally {
+    rmSync(tmpDir, { recursive: true, force: true });
+  }
+}
+
 export function readContentDbMetrics(moduleId: OfflineTestModuleId): ContentDbMetrics {
+  if (isIOS()) {
+    return readIosContentDbMetrics(moduleId);
+  }
   const tmpDir = mkdtempSync(path.join(os.tmpdir(), "valaam-e2e-db-"));
   try {
     let saintDetailsCount = 0;
@@ -523,6 +773,7 @@ export function assertNoDuplicateConcurrentDownloads(
   apiLevel: number,
   contextLabel: string
 ): void {
+  if (isIOS()) return;
   const dump = hostAdb(["shell", "dumpsys", "jobscheduler"], { allowFail: true, timeoutMs: 20_000 });
   if (!dump) return;
 
@@ -557,6 +808,7 @@ export function assertNoDuplicateConcurrentDownloads(
 }
 
 export function hasActiveUidtJob(moduleId: OfflineTestModuleId): boolean {
+  if (isIOS()) return false;
   const dump = hostAdb(["shell", "dumpsys", "jobscheduler"], { allowFail: true, timeoutMs: 20_000 });
   if (!dump) return false;
   const activeSection =
@@ -566,6 +818,7 @@ export function hasActiveUidtJob(moduleId: OfflineTestModuleId): boolean {
 }
 
 export function hasDownloadNotification(): boolean {
+  if (isIOS()) return false;
   let dump = hostAdb(["shell", "dumpsys", "notification", "--noredact"], { allowFail: true });
   if (!dump || dump.includes("Unknown option")) {
     dump = hostAdb(["shell", "dumpsys", "notification"], { allowFail: true });
@@ -596,6 +849,7 @@ export function hasDownloadNotification(): boolean {
 }
 
 export async function waitForNotificationGone(contextLabel: string, timeoutMs = 15_000): Promise<void> {
+  if (isIOS()) return;
   const deadline = Date.now() + timeoutMs;
   while (Date.now() < deadline) {
     if (!hasDownloadNotification()) return;
@@ -609,11 +863,21 @@ export async function waitForNotificationGone(contextLabel: string, timeoutMs = 
 }
 
 export function isAppProcessRunning(): boolean {
+  if (isIOS()) {
+    const udid = getTargetUdid();
+    const out = hostSimctl(["spawn", udid, "launchctl", "list"], { allowFail: true });
+    return out.includes(IOS_BUNDLE_ID);
+  }
   const pid = hostAdb(["shell", "pidof", APP_PACKAGE], { allowFail: true });
   return pid.trim().length > 0;
 }
 
 export function stopAppUnderTest(apiLevel: number): { usedCommand: string } {
+  if (isIOS()) {
+    const udid = getTargetUdid();
+    hostSimctl(["terminate", udid, IOS_BUNDLE_ID], { allowFail: true });
+    return { usedCommand: "xcrun simctl terminate" };
+  }
   if (apiLevel >= 33) {
     const out = hostAdb(["shell", "cmd", "activity", "stop-app", APP_PACKAGE], { allowFail: true });
     if (!out.toLowerCase().includes("unknown command") && !out.toLowerCase().includes("error")) {
@@ -645,6 +909,15 @@ export async function swipeAppFromRecentsApi26(): Promise<void> {
 }
 
 export async function rebootEmulatorAndWait(): Promise<void> {
+  if (isIOS()) {
+    const udid = getTargetUdid();
+    hostSimctl(["shutdown", udid], { allowFail: true, timeoutMs: 30_000 });
+    await sleep(3000);
+    hostSimctl(["boot", udid], { allowFail: true, timeoutMs: 30_000 });
+    hostSimctl(["bootstatus", udid, "-b"], { allowFail: false, timeoutMs: 180_000 });
+    await sleep(3000);
+    return;
+  }
   hostAdb(["reboot"], { allowFail: true });
   await sleep(6000);
 
@@ -667,9 +940,15 @@ export async function rebootEmulatorAndWait(): Promise<void> {
 }
 
 export async function reconnectAppiumSession(): Promise<void> {
-  // После adb reboot текущая UiAutomator2-сессия мертва; reloadSession поднимает новую.
+  // После перезагрузки текущая сессия мертва; reloadSession поднимает новую.
   // В offline-suite запускаем с NO_RESET=true, чтобы reloadSession НЕ очищал данные приложения.
   await browser.reloadSession();
+  if (isIOS()) {
+    await browser.activateApp(IOS_BUNDLE_ID);
+    await sleep(3000);
+    await ensureWebViewReady();
+    return;
+  }
   hostAdb(["shell", "wm", "dismiss-keyguard"], { allowFail: true });
   hostAdb(["shell", "am", "start", "-W", "-n", `${APP_PACKAGE}/${APP_ACTIVITY}`], { allowFail: false });
   await sleep(3000);
@@ -677,6 +956,33 @@ export async function reconnectAppiumSession(): Promise<void> {
 }
 
 export async function resetAppDataAndLaunch(apiLevel: number, grantNotifications = true): Promise<void> {
+  if (isIOS()) {
+    const udid = getTargetUdid();
+    await switchToNative().catch(() => {});
+    hostSimctl(["terminate", udid, IOS_BUNDLE_ID], { allowFail: true });
+    await sleep(800);
+
+    const dataContainer = getIosDataContainer();
+    if (dataContainer) {
+      rmSync(path.join(dataContainer, "Library", "Application Support", "Offline"), {
+        recursive: true,
+        force: true,
+      });
+      rmSync(path.join(dataContainer, "Library", "WebKit"), { recursive: true, force: true });
+      rmSync(path.join(dataContainer, "Library", "Caches"), { recursive: true, force: true });
+    }
+    const groupContainer = getIosAppGroupContainer();
+    if (groupContainer) {
+      rmSync(path.join(groupContainer, "ImageCache"), { recursive: true, force: true });
+    }
+    hostSimctl(["spawn", udid, "defaults", "delete", IOS_BUNDLE_ID, "e2e_debug_offline"], { allowFail: true });
+    hostSimctl(["privacy", udid, "grant", "calendar", IOS_BUNDLE_ID], { allowFail: true });
+    clearLogcat();
+    await browser.activateApp(IOS_BUNDLE_ID);
+    await sleep(3000);
+    await ensureWebViewReady();
+    return;
+  }
   await switchToNative().catch(() => {});
   hostAdb(["shell", "wm", "dismiss-keyguard"], { allowFail: true });
   hostAdb(["shell", "pm", "clear", APP_PACKAGE], { allowFail: false });
@@ -694,6 +1000,12 @@ export async function resetAppDataAndLaunch(apiLevel: number, grantNotifications
 
 export async function openAppAndEnsureWebView(): Promise<void> {
   await switchToNative().catch(() => {});
+  if (isIOS()) {
+    await browser.activateApp(IOS_BUNDLE_ID);
+    await sleep(2500);
+    await ensureWebViewReady();
+    return;
+  }
   hostAdb(["shell", "am", "start", "-n", `${APP_PACKAGE}/${APP_ACTIVITY}`], { allowFail: false });
   await sleep(2500);
   await ensureWebViewReady();
@@ -701,11 +1013,22 @@ export async function openAppAndEnsureWebView(): Promise<void> {
 
 export async function sendAppToBackground(): Promise<void> {
   await switchToNative();
+  if (isIOS()) {
+    await browser.execute("mobile: pressButton", { name: "home" });
+    await sleep(1500);
+    return;
+  }
   hostAdb(["shell", "input", "keyevent", "3"], { allowFail: true });
   await sleep(1500);
 }
 
 export async function bringAppToForeground(): Promise<void> {
+  if (isIOS()) {
+    await browser.activateApp(IOS_BUNDLE_ID);
+    await sleep(2000);
+    await switchToWebView();
+    return;
+  }
   hostAdb(["shell", "am", "start", "-n", `${APP_PACKAGE}/${APP_ACTIVITY}`], { allowFail: false });
   await sleep(2000);
   await switchToWebView();
@@ -725,13 +1048,22 @@ export function getDataAvailableKb(): number {
   return availKb;
 }
 
-export function clearDiskFiller(): void {
+export async function clearDiskFiller(): Promise<void> {
+  if (isIOS()) {
+    await sendNativeRpc("debug.setFreeSpaceBytes", { bytes: null }).catch(() => null);
+    return;
+  }
   hostAdb(["shell", `rm -f ${DISK_FILLER_PREFIX}*.bin`], { allowFail: true });
   hostAdb(["shell", `run-as ${APP_PACKAGE} sh -c 'rm -f files/e2e_disk_filler_*.bin'`], { allowFail: true });
 }
 
-export function fillDataPartitionLeavingMb(leaveFreeMb: number): { beforeKb: number; afterKb: number } {
-  clearDiskFiller();
+export async function fillDataPartitionLeavingMb(leaveFreeMb: number): Promise<{ beforeKb: number; afterKb: number }> {
+  if (isIOS()) {
+    const targetBytes = leaveFreeMb * 1024 * 1024;
+    await sendNativeRpc("debug.setFreeSpaceBytes", { bytes: targetBytes });
+    return { beforeKb: 1024 * 1024, afterKb: leaveFreeMb * 1024 };
+  }
+  await clearDiskFiller();
   const beforeKb = getDataAvailableKb();
   let afterKb = beforeKb;
   let hitEnospc = false;
@@ -913,23 +1245,8 @@ export async function clickModuleAction(moduleId: OfflineTestModuleId): Promise<
 }
 
 export async function startModuleDownloadViaRpc(moduleId: OfflineTestModuleId): Promise<boolean> {
-  return browser.executeAsync(function (id: string, done: (ok: boolean) => void) {
-    var port = (window as any).valaamNativeRpcPort;
-    if (!port || typeof port.postMessage !== "function") {
-      done(false);
-      return;
-    }
-    port.postMessage(
-      JSON.stringify({
-        id: Math.floor(Math.random() * 1000000) + 500000,
-        method: "download.start",
-        params: { moduleId: id, imageSize: "s" },
-      })
-    );
-    setTimeout(function () {
-      done(true);
-    }, 500);
-  }, moduleId);
+  const res = await sendNativeRpc("download.start", { moduleId, imageSize: "s" });
+  return res !== null;
 }
 
 export async function waitForDownloadStarted(

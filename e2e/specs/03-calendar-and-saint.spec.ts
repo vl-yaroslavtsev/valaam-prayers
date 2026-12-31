@@ -11,10 +11,8 @@ import {
 } from "../src/app.js";
 import {
   getSystemUiFlags,
-  isAndroid,
   isBrowserStack,
-  queryAndroidCalendarEvents,
-  queryAndroidCalendarReminderMinutes,
+  queryCalendarEventsSummary,
   swipeRatio,
   tapCssPoint,
 } from "../src/platform.js";
@@ -25,7 +23,7 @@ describe("14–19. Напоминания, календарь, святой и �
   });
 
   it("14) Напоминания о праздниках: добавление и удаление в системном календаре", async function () {
-    if (!isAndroid() || isBrowserStack()) this.skip();
+    if (isBrowserStack()) this.skip();
 
     await openMenuItem("menu-reminders");
     await browser.execute(function () {
@@ -34,11 +32,9 @@ describe("14–19. Напоминания, календарь, святой и �
     });
     await browser.pause(2500);
 
-    const added = await queryAndroidCalendarEvents();
+    const added = await queryCalendarEventsSummary();
     assert.ok(added.count > 0, `Ожидались события праздников в календаре, получено ${added.count}`);
-
-    const minutes = await queryAndroidCalendarReminderMinutes();
-    assert.ok(minutes.length > 0, "У событий должны быть созданы записи reminders");
+    assert.ok(added.alarmCount > 0, "У событий должны быть созданы записи reminders/alarms");
 
     await browser.execute(function () {
       var chk = document.querySelector(".tab-active .page-current input[type='checkbox']") as HTMLInputElement | null;
@@ -46,7 +42,7 @@ describe("14–19. Напоминания, календарь, святой и �
     });
     await browser.pause(2500);
 
-    const removed = await queryAndroidCalendarEvents();
+    const removed = await queryCalendarEventsSummary();
     assert.equal(removed.count, 0, "После отключения напоминаний события должны удалиться из календаря");
   });
 
@@ -94,13 +90,28 @@ describe("14–19. Напоминания, календарь, святой и �
       var btns = [].slice.call(document.querySelectorAll("#view-calendar .navbar .button")) as HTMLElement[];
       if (btns[1]) btns[1].click();
     });
-    await browser.pause(600);
+    await browser.waitUntil(
+      async () =>
+        browser.execute(function () {
+          return document.querySelectorAll("#view-calendar li.week-item").length > 0;
+        }),
+      { timeout: 15_000, timeoutMsg: "В режиме «Неделя» не загрузились карточки дней" }
+    );
     const before = await activePageText();
     for (let i = 0; i < 4; i++) {
       await swipeRatio(0.5, 0.8, 0.5, 0.15, 200);
-      await browser.pause(250);
+      await browser.pause(300);
     }
-    const after = await activePageText();
+    let after = await activePageText();
+    if (after === before) {
+      await browser.waitUntil(
+        async () => {
+          after = await activePageText();
+          return after !== before;
+        },
+        { timeout: 15_000, interval: 500, timeoutMsg: "При прокрутке недели должна подгружаться следующая порция дней" }
+      );
+    }
     assert.notEqual(after, before, "При прокрутке недели должна подгружаться следующая порция дней");
   });
 
@@ -170,7 +181,7 @@ describe("14–19. Напоминания, календарь, святой и �
   });
 
   it("19) Настройки: системные панели (3 режима)", async function () {
-    if (!isAndroid() || isBrowserStack()) this.skip();
+    if (isBrowserStack()) this.skip();
 
     const modes = ["Показаны", "Скрыть статус-бар", "Полный экран"];
     const flags: Record<string, string | null> = {};

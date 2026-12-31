@@ -9,10 +9,10 @@ import {
   setInputValue,
 } from "../src/app.js";
 import {
-  APP_PACKAGE,
+  getAppId,
   isAndroid,
-  isBrowserStack,
   openDeepLink,
+  sendNativeRpc,
   setOffline,
   swipeRatio,
   switchToNative,
@@ -27,17 +27,11 @@ describe("32–36. Отказоустойчивость сети, офлайн-�
   });
 
   after(async () => {
-    if (isAndroid() || isBrowserStack()) {
-      await setOffline(false).catch(() => {});
-    }
-    if (isAndroid()) {
-      await browser.setOrientation("PORTRAIT").catch(() => {});
-    }
+    await setOffline(false).catch(() => {});
+    await browser.setOrientation("PORTRAIT").catch(() => {});
   });
 
   it("32) Записки без сети -> LoadErrorState -> возврат сети -> успешная загрузка", async function () {
-    if (!isAndroid() && !isBrowserStack()) this.skip();
-
     await setOffline(true);
     await browser
       .waitUntil(
@@ -85,7 +79,6 @@ describe("32–36. Отказоустойчивость сети, офлайн-�
 
   it("33) Прерывание и возобновление скачивания офлайн-пакета + удаление скачанного пакета", async function () {
     this.timeout(300_000);
-    if (!isAndroid()) this.skip();
 
     await setOffline(false);
     await openMenuItem("menu-settings");
@@ -172,38 +165,16 @@ describe("32–36. Отказоустойчивость сети, офлайн-�
   });
 
   it("34) Legacy-миграция: перенос ключа из localStorage в user-kv и однократный показ уведомления об обновлении", async function () {
-    if (!isAndroid()) this.skip();
-
     // Симулируем состояние со старой версии в localStorage (формат settings.ts — JSON.stringify):
     // 1) записываем в localStorage флаг legacy-update-notice = "pending" и тему "dark"
-    // 2) удаляем их из user-kv (если были) и делаем reload() — чтобы Chromium гарантированно
+    // 2) удаляем их из user-kv (если были) и делаем reload() — чтобы WebView гарантированно
     //    сохранил localStorage и повторно запустил initAppStorage() для переноса в нативную таблицу user-kv.
     await browser.execute(function () {
       localStorage.setItem("valaam-prayers-legacy-update-notice", JSON.stringify("pending"));
       localStorage.setItem("valaam-prayers-app-theme", JSON.stringify("dark"));
     });
-    await browser.executeAsync(function (done: (ok: boolean) => void) {
-      var port = (window as any).valaamNativeRpcPort;
-      if (port && typeof port.postMessage === "function") {
-        port.postMessage(
-          JSON.stringify({
-            id: 999901,
-            method: "db.delete",
-            params: { table: "user-kv", key: "valaam-prayers-legacy-update-notice" },
-          })
-        );
-        port.postMessage(
-          JSON.stringify({
-            id: 999902,
-            method: "db.delete",
-            params: { table: "user-kv", key: "valaam-prayers-app-theme" },
-          })
-        );
-        setTimeout(function () { done(true); }, 400);
-      } else {
-        done(false);
-      }
-    });
+    await sendNativeRpc("db.delete", { table: "user-kv", key: "valaam-prayers-legacy-update-notice" });
+    await sendNativeRpc("db.delete", { table: "user-kv", key: "valaam-prayers-app-theme" });
 
     await browser.execute(function () {
       location.reload();
@@ -243,10 +214,11 @@ describe("32–36. Отказоустойчивость сети, офлайн-�
     await browser.pause(1000);
 
     // Холодный перезапуск: уведомление НЕ должно показаться второй раз (однократный показ), а тема сохранилась в user-kv
+    const appId = getAppId();
     await switchToNative();
-    await browser.terminateApp(APP_PACKAGE);
+    await browser.terminateApp(appId);
     await browser.pause(1500);
-    await browser.activateApp(APP_PACKAGE);
+    await browser.activateApp(appId);
     await browser.pause(3000);
     await ensureWebViewReady();
 
@@ -263,7 +235,10 @@ describe("32–36. Отказоустойчивость сети, офлайн-�
   it("35) Холодный старт по deep link календаря/виджета и раздел «Праздники» (menu-holidays)", async () => {
     await ensureWebViewReady();
     // 1. Холодный старт по deep link виджета календаря на 19 декабря 2026 (свт. Николай)
-    await openDeepLink("widget_calendar://calendar_item/20261219", true, true);
+    const widgetDeepLink = isAndroid()
+      ? "widget_calendar://calendar_item/20261219"
+      : "valaam://open#/days/20261219";
+    await openDeepLink(widgetDeepLink, true, true);
     await browser.waitUntil(
       async () => {
         const txt = (await activePageText()).toLowerCase();
@@ -311,8 +286,6 @@ describe("32–36. Отказоустойчивость сети, офлайн-�
   });
 
   it("36) Поворот экрана (читалка сохраняет позицию и пересчитывает пагинацию) и планшетная раскладка записок", async function () {
-    if (!isAndroid()) this.skip();
-
     try {
       // 1. Читалка: открываем «Молитвы утренние», листаем на 2 страницы вперёд и поворачиваем экран в LANDSCAPE
       await openFavoriteByTitle("молитвы утренние");
