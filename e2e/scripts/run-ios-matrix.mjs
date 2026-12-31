@@ -5,10 +5,23 @@ import os from "node:os";
 import path from "node:path";
 
 const E2E_DIR = path.resolve(import.meta.dirname, "..");
+const WEB_DIR = path.resolve(E2E_DIR, "..");
 const BUNDLE_ID = process.env.BUNDLE_ID || "ru.valaam.tour";
 const modeArg = process.argv[2];
 const mode = modeArg === "full" || modeArg === "offline" ? modeArg : "smoke";
 const dryRun = process.argv.includes("--dry-run");
+const skipBuildFlag = process.argv.includes("--no-build") || process.env.E2E_SKIP_BUILD === "true";
+
+function resolveIosProjectDir() {
+  const candidates = [
+    process.env.IOS_PROJECT_DIR,
+    path.resolve(WEB_DIR, "../valaam-prayers-ios"),
+    path.resolve(WEB_DIR, "../../valaam-prayers-ios"),
+  ].filter(Boolean);
+  return candidates.find((p) => existsSync(path.join(p, "Valaam.xcodeproj"))) || candidates[0];
+}
+
+const IOS_PROJECT_DIR = resolveIosProjectDir();
 
 /**
  * Матрица устройств iOS (аналог Android-матрицы):
@@ -258,6 +271,76 @@ function resolveAppPath(isRealDevice) {
   return findLatestDerivedDataApp("Debug-iphonesimulator");
 }
 
+function getIosBuildPlan(cfg, targets) {
+  if (skipBuildFlag) {
+    return { build: false, buildSim: false, buildDevice: false, reason: "отключено флагом (--no-build / E2E_SKIP_BUILD)" };
+  }
+  if (cfg.noReset || baseEnv.NO_RESET === "true") {
+    return { build: false, buildSim: false, buildDevice: false, reason: "режим noReset / offline" };
+  }
+  const hasSim = targets.some((t) => !t.isRealDevice);
+  const hasDevice = targets.some((t) => t.isRealDevice);
+  const buildSim = hasSim && !baseEnv.APP_PATH;
+  const buildDevice = hasDevice && !baseEnv.IOS_DEVICE_APP_PATH && !baseEnv.APP_PATH;
+
+  if (!buildSim && !buildDevice) {
+    const explicitPath = baseEnv.IOS_DEVICE_APP_PATH || baseEnv.APP_PATH;
+    return {
+      build: false,
+      buildSim: false,
+      buildDevice: false,
+      reason: explicitPath ? `указан явный путь к .app (${explicitPath})` : "нет целевых устройств для сборки",
+    };
+  }
+  return { build: true, buildSim, buildDevice, reason: "" };
+}
+
+function buildIosDebugApps(plan) {
+  const xcodeproj = path.join(IOS_PROJECT_DIR, "Valaam.xcodeproj");
+  if (!existsSync(xcodeproj)) {
+    throw new Error(`Xcode-проект не найден: ${xcodeproj} (задайте IOS_PROJECT_DIR)`);
+  }
+
+  const sdks = [
+    ...(plan.buildSim ? ["iphonesimulator"] : []),
+    ...(plan.buildDevice ? ["iphoneos"] : []),
+  ];
+  const totalSteps = 1 + sdks.length;
+
+  console.log(`\n[e2e-ios-matrix] Шаг 1/${totalSteps}: Сборка веба и seed (npm run native:debug)...`);
+  execFileSync("npm", ["run", "native:debug"], {
+    cwd: WEB_DIR,
+    env: baseEnv,
+    stdio: "inherit",
+    shell: isWin,
+  });
+
+  sdks.forEach((sdk, idx) => {
+    const stepNum = idx + 2;
+    console.log(`\n[e2e-ios-matrix] Шаг ${stepNum}/${totalSteps}: Сборка iOS Debug (${sdk})...`);
+    const args = [
+      "-project",
+      xcodeproj,
+      "-scheme",
+      "Valaam",
+      "-configuration",
+      "Debug",
+      "-sdk",
+      sdk,
+      ...(sdk === "iphoneos" ? ["-allowProvisioningUpdates"] : []),
+      `WEB_PROJECT_DIR=${WEB_DIR}`,
+      "build",
+    ];
+    execFileSync("xcodebuild", args, {
+      cwd: IOS_PROJECT_DIR,
+      env: baseEnv,
+      stdio: "inherit",
+    });
+  });
+
+  console.log(`[e2e-ios-matrix] iOS Debug сборка завершена (${sdks.join(", ")}).\n`);
+}
+
 function isPortOpen(port, host = "127.0.0.1") {
   return new Promise((resolve) => {
     const socket = net.createConnection({ port, host });
@@ -385,19 +468,28 @@ async function main() {
   // Если явно передан UDID — запускаем только на одном выбранном устройстве (обратная совместимость)
   if (baseEnv.UDID) {
     const isRealDevice = baseEnv.IS_REAL_DEVICE === "true";
-    const appPath = resolveAppPath(isRealDevice);
     const target = {
       kind: "explicit",
       udid: baseEnv.UDID,
       deviceName: baseEnv.DEVICE_NAME || baseEnv.UDID,
       platformVersion: baseEnv.PLATFORM_VERSION || "",
       isRealDevice,
-      appPath,
     };
+    const buildPlan = getIosBuildPlan(cfg, [target]);
     if (dryRun) {
-      console.log(`[dry-run] mode=${mode} suite=${cfg.suite} target=${JSON.stringify(target)}`);
+      const appPath = resolveAppPath(isRealDevice);
+      const sdks = [...(buildPlan.buildSim ? ["iphonesimulator"] : []), ...(buildPlan.buildDevice ? ["iphoneos"] : [])];
+      console.log(
+        `[dry-run] mode=${mode} suite=${cfg.suite} build=${buildPlan.build}${buildPlan.build ? ` (${sdks.join("+")})` : ` (${buildPlan.reason})`} target=${JSON.stringify({ ...target, appPath })}`
+      );
       return;
     }
+    if (buildPlan.build) {
+      buildIosDebugApps(buildPlan);
+    } else {
+      console.log(`[e2e-ios-matrix] Сборка .app пропущена: ${buildPlan.reason}.`);
+    }
+    const appPath = resolveAppPath(isRealDevice);
     const appiumProc = await ensureAppiumRunning();
     try {
       if (!isRealDevice) {
@@ -424,8 +516,14 @@ async function main() {
     : cfg.simulators;
 
   if (!isMac && dryRun) {
+    const mockTargets = [
+      ...(cfg.includeUsb && baseEnv.E2E_SKIP_USB !== "true" ? [{ isRealDevice: true }] : []),
+      ...requestedSpecs.map(() => ({ isRealDevice: false })),
+    ];
+    const buildPlan = getIosBuildPlan(cfg, mockTargets);
+    const sdks = [...(buildPlan.buildSim ? ["iphonesimulator"] : []), ...(buildPlan.buildDevice ? ["iphoneos"] : [])];
     console.log(
-      `[dry-run] mode=${mode} suite=${cfg.suite} includeUsb=${cfg.includeUsb && baseEnv.E2E_SKIP_USB !== "true"} requestedSimulators=${JSON.stringify(requestedSpecs)} noReset=${cfg.noReset}`
+      `[dry-run] mode=${mode} suite=${cfg.suite} includeUsb=${cfg.includeUsb && baseEnv.E2E_SKIP_USB !== "true"} requestedSimulators=${JSON.stringify(requestedSpecs)} noReset=${cfg.noReset} build=${buildPlan.build}${buildPlan.build ? ` (${sdks.join("+")})` : ` (${buildPlan.reason})`}`
     );
     return;
   }
@@ -483,13 +581,26 @@ async function main() {
     process.exit(1);
   }
 
+  const buildPlan = getIosBuildPlan(cfg, targets);
+  const buildSdks = [
+    ...(buildPlan.buildSim ? ["iphonesimulator"] : []),
+    ...(buildPlan.buildDevice ? ["iphoneos"] : []),
+  ];
+
   console.log(`[e2e-ios-matrix] Режим: ${mode} (suite="${cfg.suite}"), устройства (${targets.length}):`);
   for (const t of targets) {
     console.log(`  - ${t.deviceName} (iOS ${t.platformVersion || "?"}) [${t.kind}] (${t.udid})`);
   }
+  console.log(
+    `[e2e-ios-matrix] Сборка .app: ${buildPlan.build ? `да (native:debug + xcodebuild: ${buildSdks.join(", ")})` : `нет (${buildPlan.reason})`}`
+  );
 
   if (dryRun) {
     return;
+  }
+
+  if (buildPlan.build) {
+    buildIosDebugApps(buildPlan);
   }
 
   const appiumProc = await ensureAppiumRunning();

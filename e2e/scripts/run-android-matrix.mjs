@@ -4,9 +4,15 @@ import net from "node:net";
 import path from "node:path";
 
 const E2E_DIR = path.resolve(import.meta.dirname, "..");
+const WEB_DIR = path.resolve(E2E_DIR, "..");
+const ANDROID_PROJECT_DIR = path.resolve(
+  E2E_DIR,
+  "../../../../StudioProjects/valaam-prayers-android"
+);
 const modeArg = process.argv[2];
 const mode = modeArg === "full" || modeArg === "offline" ? modeArg : "smoke";
 const dryRun = process.argv.includes("--dry-run");
+const skipBuildFlag = process.argv.includes("--no-build") || process.env.E2E_SKIP_BUILD === "true";
 
 const DEFAULT_MATRICES = {
   smoke: {
@@ -217,10 +223,50 @@ async function stopAvd(serial) {
   }
 }
 
-const DEFAULT_APK = path.resolve(
-  E2E_DIR,
-  "../../../../StudioProjects/valaam-prayers-android/app/build/outputs/apk/debug/app-debug.apk"
+const DEFAULT_APK = path.join(
+  ANDROID_PROJECT_DIR,
+  "app",
+  "build",
+  "outputs",
+  "apk",
+  "debug",
+  "app-debug.apk"
 );
+
+function shouldBuildApk(cfg) {
+  if (skipBuildFlag) return { build: false, reason: "отключено флагом (--no-build / E2E_SKIP_BUILD)" };
+  if (cfg.noReset || baseEnv.NO_RESET === "true") return { build: false, reason: "режим noReset / offline" };
+  if (baseEnv.APK_PATH) return { build: false, reason: `указан явный APK_PATH (${baseEnv.APK_PATH})` };
+  return { build: true, reason: "" };
+}
+
+function buildDebugApk() {
+  console.log(`\n[e2e-matrix] Шаг 1/2: Сборка веба и seed (npm run native:debug)...`);
+  execFileSync("npm", ["run", "native:debug"], {
+    cwd: WEB_DIR,
+    env: baseEnv,
+    stdio: "inherit",
+    shell: isWin,
+  });
+
+  const gradleWrapper = path.join(ANDROID_PROJECT_DIR, isWin ? "gradlew.bat" : "gradlew");
+  if (!existsSync(gradleWrapper)) {
+    throw new Error(`Gradle wrapper не найден: ${gradleWrapper}`);
+  }
+
+  console.log(`\n[e2e-matrix] Шаг 2/2: Сборка Android debug APK (:app:assembleDebug)...`);
+  execFileSync(isWin ? "gradlew.bat" : "./gradlew", [":app:assembleDebug"], {
+    cwd: ANDROID_PROJECT_DIR,
+    env: baseEnv,
+    stdio: "inherit",
+    shell: isWin,
+  });
+
+  if (!existsSync(DEFAULT_APK)) {
+    throw new Error(`После сборки APK не найден по пути ${DEFAULT_APK}`);
+  }
+  console.log(`[e2e-matrix] APK готов: ${DEFAULT_APK}\n`);
+}
 
 function installDebugApkIfNeeded(serial) {
   if (baseEnv.NO_RESET === "true") return;
@@ -270,6 +316,7 @@ function runWdio({ suite, udid, deviceName, noReset = false }) {
 
 async function main() {
   const cfg = DEFAULT_MATRICES[mode];
+  const buildDecision = shouldBuildApk(cfg);
 
   // Если явно передан UDID — запускаем только на одном выбранном устройстве (обратная совместимость)
   if (baseEnv.UDID) {
@@ -279,8 +326,15 @@ async function main() {
       deviceName: baseEnv.DEVICE_NAME || baseEnv.UDID,
     };
     if (dryRun) {
-      console.log(`[dry-run] mode=${mode} suite=${cfg.suite} target=${JSON.stringify(target)}`);
+      console.log(
+        `[dry-run] mode=${mode} suite=${cfg.suite} build=${buildDecision.build}${buildDecision.reason ? ` (${buildDecision.reason})` : ""} target=${JSON.stringify(target)}`
+      );
       return;
+    }
+    if (buildDecision.build) {
+      buildDebugApk();
+    } else {
+      console.log(`[e2e-matrix] Сборка APK пропущена: ${buildDecision.reason}.`);
     }
     const appiumProc = await ensureAppiumRunning();
     try {
@@ -342,9 +396,16 @@ async function main() {
   for (const t of targets) {
     console.log(`  - ${t.deviceName} [${t.kind}]`);
   }
+  console.log(
+    `[e2e-matrix] Сборка APK: ${buildDecision.build ? "да (native:debug + :app:assembleDebug)" : `нет (${buildDecision.reason})`}`
+  );
 
   if (dryRun) {
     return;
+  }
+
+  if (buildDecision.build) {
+    buildDebugApk();
   }
 
   const appiumProc = await ensureAppiumRunning();
