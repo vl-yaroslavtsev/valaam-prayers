@@ -6,7 +6,7 @@ import type { Device } from "@/js/device/types";
 let device: Device;
 
 const isAndroid = "androidJsHandler" in window;
-const isIOS = window.webkit && "messageHandlers" in window.webkit;
+const isIOS = Boolean(window.webkit && "messageHandlers" in window.webkit);
 const isBrowser = !isAndroid && !isIOS;
 
 if (isAndroid) {

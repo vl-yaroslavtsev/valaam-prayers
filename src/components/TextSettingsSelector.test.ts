@@ -8,6 +8,20 @@ import { useSettingsStore } from "@/stores/settings";
 
 Framework7.use(Framework7Vue);
 
+const devicePlatform = vi.hoisted(() => ({
+  isBrowser: true,
+}));
+
+vi.mock("@/js/device", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/js/device")>();
+  return {
+    ...actual,
+    get isBrowser() {
+      return devicePlatform.isBrowser;
+    },
+  };
+});
+
 const sheetCloseMock = vi.fn();
 
 vi.mock("framework7-vue", async (importOriginal) => {
@@ -75,6 +89,7 @@ describe("TextSettingsSelector", () => {
 
   beforeEach(() => {
     setActivePinia(createPinia());
+    devicePlatform.isBrowser = true;
     sheetCloseMock.mockReset();
   });
 
@@ -82,6 +97,7 @@ describe("TextSettingsSelector", () => {
     while (unmounts.length > 0) {
       unmounts.pop()?.();
     }
+    vi.unstubAllEnvs();
     vi.restoreAllMocks();
   });
 
@@ -167,5 +183,39 @@ describe("TextSettingsSelector", () => {
     const selectEl = mounted.host.querySelector<HTMLSelectElement>('select[name="textTheme"]');
     expect(selectEl?.value).toBe("sepia");
     expect(setValue).toHaveBeenCalledWith("sepia");
+  });
+
+  it("в prod-версии веба скрывает переключатель и ползунок яркости", () => {
+    devicePlatform.isBrowser = true;
+    vi.stubEnv("PROD", true);
+
+    const pinia = createPinia();
+    setActivePinia(pinia);
+    const settingsStore = useSettingsStore();
+    settingsStore.setUseSystemBrightness(false);
+
+    const mounted = mountTextSettingsSelector(pinia);
+    unmounts.push(mounted.unmount);
+
+    expect(mounted.host.querySelector(".brightness-system-item")).toBeNull();
+    expect(mounted.host.querySelector(".brightness-slider-item")).toBeNull();
+
+    const titles = Array.from(mounted.host.querySelectorAll(".item-title")).map((el) =>
+      el.textContent?.trim()
+    );
+    expect(titles).not.toContain("Яркость как в системе");
+  });
+
+  it("в нативном приложении в prod показывает настройки яркости", () => {
+    devicePlatform.isBrowser = false;
+    vi.stubEnv("PROD", true);
+
+    const pinia = createPinia();
+    setActivePinia(pinia);
+
+    const mounted = mountTextSettingsSelector(pinia);
+    unmounts.push(mounted.unmount);
+
+    expect(mounted.host.querySelector(".brightness-system-item")).not.toBeNull();
   });
 });

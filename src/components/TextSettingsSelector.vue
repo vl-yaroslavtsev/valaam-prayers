@@ -11,7 +11,7 @@
     <f7-page-content>
       <f7-list dividers>
         <f7-list-item
-          v-if="!useSystemBrightness"
+          v-if="showBrightnessSettings && !useSystemBrightness"
           class="brightness-slider-item"
           :disabled="disabled"
         >
@@ -38,6 +38,7 @@
           </div>
         </f7-list-item>
         <f7-list-item
+          v-if="showBrightnessSettings"
           title="Яркость как в системе"
           class="brightness-system-item"
           data-testid="ts-brightness-system"
@@ -229,7 +230,7 @@ import { f7 } from 'framework7-vue';
 import { useSettingsStore, type AppSettings } from '@/stores/settings';
 import SvgIcon from '@/components/SvgIcon.vue';
 import { useTheme } from '@/composables/useTheme';
-import { device } from '@/js/device';
+import { device, isBrowser } from '@/js/device';
 import { Language } from '@/types/common';
 import type { SmartSelect } from 'framework7/types';
 
@@ -242,6 +243,8 @@ const { disabled = false, language } = defineProps<{
 
 const settingsStore = useSettingsStore();
 const { isDarkMode } = useTheme();
+
+const showBrightnessSettings = !(isBrowser && import.meta.env.PROD);
 
 const useSystemBrightness = computed({
   get: () => settingsStore.useSystemBrightness,
@@ -267,7 +270,7 @@ const syncCurrentBrightness = async () => {
 watch(
   [isOpened, () => settingsStore.useSystemBrightness, () => settingsStore.readingBrightness],
   ([opened, isSystem]) => {
-    if (!opened) {
+    if (!showBrightnessSettings || !opened) {
       isBrightnessTouching.value = false;
       return;
     }

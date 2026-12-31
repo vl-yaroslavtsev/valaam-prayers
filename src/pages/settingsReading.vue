@@ -2,60 +2,62 @@
   <f7-page name="settings-reading" :no-toolbar="fromReader">
     <f7-navbar large transparent title="Настройки чтения" back-link></f7-navbar>
 
-    <f7-block-title class="settings-group-title">Экран</f7-block-title>
-    <f7-list dividers class="settings-list">
-      <f7-list-item
-        title="Яркость свайпом по краю"
-        data-testid="sr-edge-brightness"
-        footer="Менять яркость свайпом вверх и вниз по левому краю экрана"
-      >
-        <template #after>
-          <f7-toggle small v-model:checked="edgeBrightnessSwipe" />
-        </template>
-        <template #media>
-          <SvgIcon icon="sun" :color="iconColor" :size="24" />
-        </template>
-      </f7-list-item>
+    <template v-if="showScreenSettings">
+      <f7-block-title class="settings-group-title">Экран</f7-block-title>
+      <f7-list dividers class="settings-list">
+        <f7-list-item
+          title="Яркость свайпом по краю"
+          data-testid="sr-edge-brightness"
+          footer="Менять яркость свайпом вверх и вниз по левому краю экрана"
+        >
+          <template #after>
+            <f7-toggle small v-model:checked="edgeBrightnessSwipe" />
+          </template>
+          <template #media>
+            <SvgIcon icon="sun" :color="iconColor" :size="24" />
+          </template>
+        </f7-list-item>
 
-      <f7-list-item
-        title="Не гасить экран"
-        footer="Оставлять экран включенным на 10 минут дольше"
-      >
-        <template #after>
-          <f7-toggle small v-model:checked="keepScreenOn" />
-        </template>
-        <template #media>
-          <SvgIcon icon="sun" :color="iconColor" :size="24" />
-        </template>
-      </f7-list-item>
+        <f7-list-item
+          title="Не гасить экран"
+          footer="Оставлять экран включенным на 10 минут дольше"
+        >
+          <template #after>
+            <f7-toggle small v-model:checked="keepScreenOn" />
+          </template>
+          <template #media>
+            <SvgIcon icon="sun" :color="iconColor" :size="24" />
+          </template>
+        </f7-list-item>
 
-      <f7-list-item
-        title="Системные панели"
-        data-testid="sr-system-bars"
-        class="system-bars-select"
-        smart-select
-        :smart-select-params="{
-          openIn: 'popover',
-          closeOnSelect: true,
-          cssClass: 'simple-select',
-        }"
-      >
-        <template #default>
-          <select name="readingSystemBars" v-model="currentReadingSystemBars">
-            <option
-              v-for="(label, mode) in readingSystemBarsLabels"
-              :value="mode"
-              :key="mode"
-            >
-              {{ label }}
-            </option>
-          </select>
-        </template>
-        <template #media>
-          <SvgIcon icon="fullscreen" :color="iconColor" :size="24" />
-        </template>
-      </f7-list-item>
-    </f7-list>
+        <f7-list-item
+          title="Системные панели"
+          data-testid="sr-system-bars"
+          class="system-bars-select"
+          smart-select
+          :smart-select-params="{
+            openIn: 'popover',
+            closeOnSelect: true,
+            cssClass: 'simple-select',
+          }"
+        >
+          <template #default>
+            <select name="readingSystemBars" v-model="currentReadingSystemBars">
+              <option
+                v-for="(label, mode) in readingSystemBarsLabels"
+                :value="mode"
+                :key="mode"
+              >
+                {{ label }}
+              </option>
+            </select>
+          </template>
+          <template #media>
+            <SvgIcon icon="fullscreen" :color="iconColor" :size="24" />
+          </template>
+        </f7-list-item>
+      </f7-list>
+    </template>
 
     <f7-block-title class="settings-group-title">Листание</f7-block-title>
     <f7-list dividers class="settings-list">
@@ -72,6 +74,7 @@
       </f7-list-item>
 
       <f7-list-item
+        v-if="showVolumeButtons"
         title="Кнопки громкости"
         data-testid="sr-volume-buttons"
         footer="Использовать кнопки громкости для листания страниц"
@@ -146,6 +149,7 @@ import { computed } from "vue";
 import type { Router } from "framework7/types";
 import SvgIcon from "@/components/SvgIcon.vue";
 import { useTheme } from "@/composables/useTheme";
+import { isBrowser, isIOS } from "@/js/device";
 import { useSettingsStore, type AppSettings } from "@/stores/settings";
 
 const props = defineProps<{
@@ -153,6 +157,11 @@ const props = defineProps<{
 }>();
 
 const fromReader = computed(() => props.f7route?.query?.from === "reader");
+
+const isProdWeb = isBrowser && import.meta.env.PROD;
+const showScreenSettings = !isProdWeb;
+const showFullscreenOption = !isIOS;
+const showVolumeButtons = !isIOS && !isProdWeb;
 
 const { isDarkMode } = useTheme();
 const settingsStore = useSettingsStore();
@@ -167,14 +176,23 @@ const keepScreenOn = computed({
   set: (value: boolean) => settingsStore.setKeepScreenOn(value),
 });
 
-const readingSystemBarsLabels: Record<AppSettings["readingSystemBars"], string> = {
-  normal: "Показаны",
-  "hide-status-bar": "Скрыть статус-бар",
-  fullscreen: "Полный экран",
-};
+const readingSystemBarsLabels: Partial<Record<AppSettings["readingSystemBars"], string>> =
+  showFullscreenOption
+    ? {
+        normal: "Показаны",
+        "hide-status-bar": "Скрыть статус-бар",
+        fullscreen: "Полный экран",
+      }
+    : {
+        normal: "Показаны",
+        "hide-status-bar": "Скрыть статус-бар",
+      };
 
 const currentReadingSystemBars = computed({
-  get: () => settingsStore.readingSystemBars,
+  get: () => {
+    const mode = settingsStore.readingSystemBars;
+    return !showFullscreenOption && mode === "fullscreen" ? "hide-status-bar" : mode;
+  },
   set: (value: AppSettings["readingSystemBars"]) => settingsStore.setReadingSystemBars(value),
 });
 
