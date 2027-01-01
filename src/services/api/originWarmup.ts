@@ -42,6 +42,13 @@ if (typeof window !== "undefined" && typeof window.addEventListener === "functio
   window.addEventListener("offline", resetOriginWarmup);
 }
 
+// Пока приложение свёрнуто, система закрывает сокеты: после возврата первый запрос снова идёт один.
+if (typeof document !== "undefined" && typeof document.addEventListener === "function") {
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "visible") resetOriginWarmup();
+  });
+}
+
 function createAbortError(signal?: AbortSignal | null): Error {
   if (signal?.reason instanceof Error) return signal.reason;
   const err = new Error("The operation was aborted.");

@@ -437,4 +437,28 @@ describe("originWarmup (warmedFetch)", () => {
     calls[2].deferred.resolve(makeResponse(200));
     await p3;
   });
+
+  it("после возврата приложения на экран снова пускает первым один запрос", async () => {
+    const resolvers: Array<(value: Response) => void> = [];
+    const fetchMock = vi.fn(() => new Promise<Response>((resolve) => resolvers.push(resolve)));
+    vi.stubGlobal("fetch", fetchMock);
+
+    const warm = warmedFetch("https://dev.valaam.ru/api/a");
+    resolvers[0](makeResponse());
+    await warm;
+
+    document.dispatchEvent(new Event("visibilitychange"));
+
+    const p1 = warmedFetch("https://dev.valaam.ru/api/b");
+    const p2 = warmedFetch("https://dev.valaam.ru/api/c");
+    await flushMicrotasks();
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+
+    resolvers[1](makeResponse());
+    await p1;
+    await flushMicrotasks();
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+    resolvers[2](makeResponse());
+    await p2;
+  });
 });
