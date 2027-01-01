@@ -36,6 +36,7 @@
     "e2e:ios:smoke": "npm --prefix e2e run test:ios:smoke",
     "e2e:ios:full": "npm --prefix e2e run test:ios:full",
     "e2e:ios:offline": "npm --prefix e2e run test:ios:offline",
+    "e2e:ios:connections": "npm --prefix e2e run test:ios:connections",
     "e2e:bs": "npm --prefix e2e run test:bs",
     "format": "prettier --write src/",
     "postinstall": "cpy --flat ./node_modules/material-icons/iconfont/*.* ./src/fonts/ && node scripts/generate-icon-types.js"

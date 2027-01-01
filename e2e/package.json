@@ -15,6 +15,7 @@
     "test:ios:smoke": "node scripts/run-ios-matrix.mjs smoke",
     "test:ios:full": "node scripts/run-ios-matrix.mjs full",
     "test:ios:offline": "node scripts/run-ios-matrix.mjs offline",
+    "test:ios:connections": "node scripts/run-ios-connections.mjs",
     "test:bs": "wdio run config/wdio.browserstack.conf.ts",
     "test:bs:smoke": "wdio run config/wdio.browserstack.conf.ts --suite smoke"
   },
@@ -28,6 +29,7 @@
     "@wdio/types": "^9.15.0",
     "appium": "^2.19.0",
     "appium-uiautomator2-driver": "^4.2.9",
+    "appium-xcuitest-driver": "^9.10.5",
     "tsx": "^4.19.4",
     "typescript": "^5.8.3",
     "webdriverio": "^9.15.0"

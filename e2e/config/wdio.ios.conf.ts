@@ -25,6 +25,9 @@ export const config = {
       ...(process.env.UPDATED_WDA_BUNDLE_ID
         ? { "appium:updatedWDABundleId": process.env.UPDATED_WDA_BUNDLE_ID }
         : {}),
+      ...(process.env.XCODE_ORG_ID
+        ? { "appium:allowProvisioningDeviceRegistration": true }
+        : {}),
     },
   ],
 };

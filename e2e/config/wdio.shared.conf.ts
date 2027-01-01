@@ -28,6 +28,9 @@ export const sharedConfig: Omit<Options.Testrunner, "capabilities"> = {
     offline: [
       "../specs/11-offline-download-resilience.spec.ts",
     ],
+    connections: [
+      "../specs/12-http2-single-connection.spec.ts",
+    ],
   },
   maxInstances: 1,
   logLevel: (process.env.LOG_LEVEL as Options.Testrunner["logLevel"]) || "warn",
