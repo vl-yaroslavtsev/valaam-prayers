@@ -9,6 +9,7 @@
     swipe-to-close
     swipe-handler=".swipe-handler"
     :style="{ '--rite-keyboard-inset': `${inset}px` }"
+    @sheet:open="onOpen"
     @sheet:opened="onOpened"
   >
     <div class="swipe-handler"></div>
@@ -117,7 +118,7 @@ import { computed, nextTick, onBeforeUnmount, ref, watch } from "vue";
 import { f7 } from "framework7-vue";
 import type { Autocomplete } from "framework7/types";
 import SvgIcon from "@/components/SvgIcon.vue";
-import { focusSheetInput, useSheetFocusScrollLock } from "@/composables/focusSheetInput";
+import { focusSheetInput, handoverSheetKeyboard, releaseSheetKeyboard, useSheetFocusScrollLock } from "@/composables/focusSheetInput";
 import { useKeyboardInset } from "@/composables/useKeyboardInset";
 import {
   EXPLANATION_HINT,
@@ -267,14 +268,12 @@ function syncEnterKeyHint(): void {
   explanationInput?.setAttribute("aria-label", `Пометка ${activeIndex.value + 1}`);
 }
 
-function focusName(): void {
-  void nextTick(() => {
-    if (!opened.value) return;
-    syncEnterKeyHint();
-    const input = inputOf(nameField.value);
-    focusSheetInput(input);
-    nameBaseline = usageKey(input?.value ?? row.value.name);
-  });
+function focusNameField(): void {
+  if (!opened.value) return;
+  syncEnterKeyHint();
+  const input = inputOf(nameField.value);
+  focusSheetInput(input);
+  nameBaseline = usageKey(input?.value ?? row.value.name);
 }
 
 function closeHints(): void {
@@ -392,11 +391,24 @@ onBeforeUnmount(() => {
   destroyHints();
 });
 
+function onOpen(): void {
+  if (!opened.value) return;
+  // Поле уже display:block: передаём клавиатуру до конца анимации, иначе F7 снимает фокус в body
+  syncEnterKeyHint();
+  handoverSheetKeyboard();
+}
+
+/** Подсказки слушают focus: после передачи клавиатуры поле уже в фокусе, список открываем сами */
+function focusNameWithHints(): void {
+  mountHints();
+  focusNameField();
+  reopenHints(nameHints, nameSuggestions(inputOf(nameField.value)?.value ?? ""));
+}
+
 function onOpened(): void {
   void nextTick(() => {
     if (!opened.value) return;
-    mountHints();
-    focusName();
+    focusNameWithHints();
   });
 }
 
@@ -404,8 +416,7 @@ watch(activeIndex, () => {
   if (!opened.value) return;
   if (!inputOf(nameField.value)?.closest(".sheet-modal.modal-in")) return;
   void nextTick(() => {
-    mountHints();
-    focusName();
+    focusNameWithHints();
   });
 });
 
@@ -413,6 +424,7 @@ watch(opened, (isOpen) => {
   if (isOpen) return;
   leaveRow();
   destroyHints();
+  releaseSheetKeyboard();
 });
 
 watch(inset, () => {

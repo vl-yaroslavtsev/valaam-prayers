@@ -9,6 +9,7 @@
     swipe-to-close
     swipe-handler=".swipe-handler"
     :style="{ '--rite-keyboard-inset': `${inset}px` }"
+    @sheet:open="onOpen"
     @sheet:opened="onOpened"
   >
     <div class="swipe-handler"></div>
@@ -96,7 +97,7 @@
 
 <script setup lang="ts">
 import { computed, nextTick, ref, watch } from "vue";
-import { focusSheetInput, useSheetFocusScrollLock } from "@/composables/focusSheetInput";
+import { focusSheetInput, handoverSheetKeyboard, releaseSheetKeyboard, useSheetFocusScrollLock } from "@/composables/focusSheetInput";
 import { useKeyboardInset } from "@/composables/useKeyboardInset";
 import {
   DONATE_BELOW_MIN,
@@ -174,8 +175,17 @@ function fillDraft(): void {
 }
 
 watch(opened, (isOpen) => {
-  if (isOpen) fillDraft();
+  if (isOpen) {
+    fillDraft();
+    return;
+  }
+  releaseSheetKeyboard();
 }, { flush: "sync" });
+
+function onOpen(): void {
+  if (!opened.value) return;
+  handoverSheetKeyboard();
+}
 
 /** Фокус после открытия: поле уже на экране, и бланк под попапом не уезжает */
 function onOpened(): void {
