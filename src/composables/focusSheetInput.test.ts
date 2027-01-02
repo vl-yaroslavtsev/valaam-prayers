@@ -1,6 +1,6 @@
 import { createApp, defineComponent, nextTick, ref } from "vue";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { useSheetFocusScrollLock } from "./focusSheetInput";
+import { handoverSheetKeyboard, primeSheetKeyboard, releaseSheetKeyboard, useSheetFocusScrollLock } from "./focusSheetInput";
 import { useKeyboardInset } from "./useKeyboardInset";
 
 vi.mock("framework7-vue", () => ({
@@ -177,5 +177,39 @@ describe("useSheetFocusScrollLock & useKeyboardInset", () => {
     expect(insetRef.value).toBe(334);
 
     app.unmount();
+  });
+
+  it("primeSheetKeyboard ставит фокус на служебное поле, пока настоящая шторка ещё закрыта", () => {
+    primeSheetKeyboard();
+    const primer = document.getElementById("sheet-keyboard-primer");
+    expect(primer).toBeInstanceOf(HTMLInputElement);
+    expect(document.activeElement).toBe(primer);
+    expect(primer?.getAttribute("inputmode")).toBe("text");
+
+    releaseSheetKeyboard();
+    expect(document.activeElement).not.toBe(primer);
+  });
+
+  it("primeSheetKeyboard передаёт inputmode поля суммы", () => {
+    primeSheetKeyboard("numeric");
+    expect(document.getElementById("sheet-keyboard-primer")?.getAttribute("inputmode")).toBe("numeric");
+    releaseSheetKeyboard();
+  });
+
+  it("handoverSheetKeyboard переносит фокус на видимое поле шторки", () => {
+    const sheet = document.createElement("div");
+    sheet.className = "rite-name-sheet";
+    const input = document.createElement("input");
+    input.name = "sheet-name";
+    sheet.append(input);
+    document.body.append(sheet);
+
+    input.getClientRects = () => [{ width: 10, height: 10 }] as unknown as DOMRectList;
+    primeSheetKeyboard();
+    handoverSheetKeyboard();
+    expect(document.activeElement).toBe(input);
+
+    sheet.remove();
+    releaseSheetKeyboard();
   });
 });

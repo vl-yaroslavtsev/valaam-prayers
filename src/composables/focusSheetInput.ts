@@ -58,6 +58,73 @@ export function focusSheetInput(input: HTMLInputElement | null): void {
   input.focus({ preventScroll: true });
 }
 
+const KEYBOARD_PRIMER_ID = "sheet-keyboard-primer";
+let holdingKeyboard = false;
+
+function visibleSheetInput(): HTMLInputElement | null {
+  for (const input of document.querySelectorAll<HTMLInputElement>(SHEET_INPUT)) {
+    if (input.getClientRects().length > 0) return input;
+  }
+  return null;
+}
+
+function keyboardPrimer(): HTMLInputElement {
+  const existing = document.getElementById(KEYBOARD_PRIMER_ID);
+  if (existing instanceof HTMLInputElement) return existing;
+  const input = document.createElement("input");
+  input.id = KEYBOARD_PRIMER_ID;
+  input.type = "text";
+  input.autocomplete = "off";
+  input.setAttribute("aria-hidden", "true");
+  input.setAttribute("enterkeyhint", "done");
+  // Поле должно оставаться видимым для iOS: иначе focus() не откроет клавиатуру.
+  // tabIndex=-1 и opacity:0 на части версий iOS тоже не поднимают клавиатуру.
+  input.style.cssText =
+    "position:fixed;left:0;bottom:0;width:100%;height:24px;opacity:0.02;border:0;padding:0;margin:0;font-size:16px;pointer-events:none;";
+  // Шторка F7 на время анимации снимает фокус в body. Пока клавиатуру держим,
+  // сразу возвращаем фокус на поле шторки или на служебное поле.
+  input.addEventListener("blur", () => {
+    if (!holdingKeyboard) return;
+    const next = visibleSheetInput();
+    if (next) {
+      next.focus({ preventScroll: true });
+      holdingKeyboard = false;
+      return;
+    }
+    input.focus({ preventScroll: true });
+  });
+  document.body.append(input);
+  return input;
+}
+
+/**
+ * iOS показывает клавиатуру только если focus() вызван синхронно в обработчике касания.
+ * Шторка в этот момент ещё display:none, поэтому сначала фокус на служебном поле.
+ * Когда откроется настоящее поле, фокус переходит на него и клавиатура остаётся.
+ */
+export function primeSheetKeyboard(inputMode = "text"): void {
+  holdingKeyboard = true;
+  const primer = keyboardPrimer();
+  // Та же раскладка, что у поля шторки: иначе iOS на мгновение покажет буквы перед цифрами.
+  primer.setAttribute("inputmode", inputMode);
+  primer.focus();
+}
+
+/** Переносит уже открытую клавиатуру на видимое поле шторки */
+export function handoverSheetKeyboard(): void {
+  const input = visibleSheetInput();
+  if (!input) return;
+  focusSheetInput(input);
+  holdingKeyboard = false;
+}
+
+/** Снимает фокус со служебного поля, если шторка закрылась до передачи фокуса */
+export function releaseSheetKeyboard(): void {
+  holdingKeyboard = false;
+  const input = document.getElementById(KEYBOARD_PRIMER_ID);
+  if (input instanceof HTMLInputElement && document.activeElement === input) input.blur();
+}
+
 let locks = 0;
 
 function onWindowFocus(event: FocusEvent): void {

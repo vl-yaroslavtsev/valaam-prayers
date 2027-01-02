@@ -244,6 +244,7 @@ import {
   mskDayStart,
 } from "@/services/rites/ritesDates";
 import { formatPrice, formatShortName, statusColor } from "@/services/rites/ritesFormat";
+import { primeSheetKeyboard } from "@/composables/focusSheetInput";
 import { useTheme } from "@/composables/useTheme";
 import { device } from "@/js/device";
 import { useSettingsStore } from "@/stores/settings";
@@ -477,6 +478,7 @@ function onExplanationChanged(index: number, value: string): void {
 }
 
 function openNameSheet(index: number): void {
+  primeSheetKeyboard();
   activeRowIndex.value = index;
   amountSheetOpened.value = false;
   nameSheetOpened.value = true;
@@ -484,6 +486,7 @@ function openNameSheet(index: number): void {
 
 function openAmountSheet(): void {
   if (strict.value) return;
+  primeSheetKeyboard("numeric");
   nameSheetOpened.value = false;
   amountSheetOpened.value = true;
 }
