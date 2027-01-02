@@ -94,9 +94,25 @@ async function payWithCardOnAndroid(cardNumber: string, expiry: string, cvc: str
       { timeout: 20_000, interval: 1000, timeoutMsg: "Поля ввода карты ЮKassa не появились" }
     );
 
-    const cardInput = await $('android=new UiSelector().className("android.widget.EditText").instance(0)');
-    await cardInput.click();
-    await cardInput.setValue(cardNumber);
+    const fillEditText = async (instanceIdx: number, value: string): Promise<void> => {
+      const sel = `android=new UiSelector().className("android.widget.EditText").instance(${instanceIdx})`;
+      for (let attempt = 0; attempt < 3; attempt++) {
+        try {
+          const el = await $(sel);
+          await el.click();
+          await el.setValue(value);
+          return;
+        } catch (err) {
+          const msg = err instanceof Error ? err.message : String(err);
+          if (attempt === 2 || !/stale element|no longer attached/i.test(msg)) {
+            throw err;
+          }
+          await browser.pause(350);
+        }
+      }
+    };
+
+    await fillEditText(0, cardNumber);
     await browser.pause(500);
 
     await browser.waitUntil(
@@ -107,13 +123,10 @@ async function payWithCardOnAndroid(cardNumber: string, expiry: string, cvc: str
       { timeout: 10_000, timeoutMsg: "Поля срока действия и CVC не появились" }
     );
 
-    const edits = await $$('android=new UiSelector().className("android.widget.EditText")');
-    await edits[1].click();
-    await edits[1].setValue(expiry);
+    await fillEditText(1, expiry);
     await browser.pause(300);
 
-    await edits[2].click();
-    await edits[2].setValue(cvc);
+    await fillEditText(2, cvc);
     await browser.pause(400);
 
     await browser.hideKeyboard().catch(() => {});

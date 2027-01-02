@@ -313,13 +313,21 @@ describe("37–39. Виджет календаря (Large)", () => {
       assert.ok((await saintTexts.length) > 0, "В нижнем блоке большого виджета должны отображаться святые");
 
       // Перелистываем на следующий день -> число меняется, появляется кнопка «Сегодня»
+      // На реальном устройстве с уже закреплённым виджетом после pm clear (noReset: false)
+      // WidgetSeedManager может ещё дописывать seed-дни в Room БД — при необходимости повторяем тап.
       await nextBtn.click();
       await browser.waitUntil(
         async () => {
           const d = (await dayEl.getText().catch(() => "")).trim();
-          return d.length > 0 && d !== initialDay;
+          if (d.length > 0 && d !== initialDay) return true;
+          await nextBtn.click().catch(() => {});
+          return false;
         },
-        { timeout: 12_000, timeoutMsg: "Кнопка «Следующий день» на виджете не переключила дату без сети" }
+        {
+          timeout: 25_000,
+          interval: 2500,
+          timeoutMsg: "Кнопка «Следующий день» на виджете не переключила дату без сети",
+        }
       );
       const nextDay = (await dayEl.getText()).trim();
       const todayBtn = await $(todayBtnSel);

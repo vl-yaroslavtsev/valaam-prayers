@@ -25,6 +25,10 @@ describe("14–19. Напоминания, календарь, святой и �
   it("14) Напоминания о праздниках: добавление и удаление в системном календаре", async function () {
     if (isBrowserStack()) this.skip();
 
+    // На реальном устройстве в системном календаре уже могут быть личные события пользователя —
+    // фиксируем базовое количество до включения напоминаний и проверяем дельту.
+    const before = await queryCalendarEventsSummary();
+
     await openMenuItem("menu-reminders");
     await browser.execute(function () {
       var chk = document.querySelector(".tab-active .page-current input[type='checkbox']") as HTMLInputElement | null;
@@ -33,8 +37,14 @@ describe("14–19. Напоминания, календарь, святой и �
     await browser.pause(2500);
 
     const added = await queryCalendarEventsSummary();
-    assert.ok(added.count > 0, `Ожидались события праздников в календаре, получено ${added.count}`);
-    assert.ok(added.alarmCount > 0, "У событий должны быть созданы записи reminders/alarms");
+    assert.ok(
+      added.count > before.count,
+      `Ожидалось увеличение числа событий праздников в календаре (было ${before.count}, стало ${added.count})`
+    );
+    assert.ok(
+      added.alarmCount > before.alarmCount,
+      `У добавленных событий должны быть созданы записи reminders/alarms (было ${before.alarmCount}, стало ${added.alarmCount})`
+    );
 
     await browser.execute(function () {
       var chk = document.querySelector(".tab-active .page-current input[type='checkbox']") as HTMLInputElement | null;
@@ -43,7 +53,11 @@ describe("14–19. Напоминания, календарь, святой и �
     await browser.pause(2500);
 
     const removed = await queryCalendarEventsSummary();
-    assert.equal(removed.count, 0, "После отключения напоминаний события должны удалиться из календаря");
+    assert.equal(
+      removed.count,
+      before.count,
+      `После отключения напоминаний число событий должно вернуться к исходному (${before.count}), получено ${removed.count}`
+    );
   });
 
   it("15) Календарь месяц: переключение, свайп и переход к дню", async () => {

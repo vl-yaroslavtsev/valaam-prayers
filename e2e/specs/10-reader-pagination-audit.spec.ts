@@ -198,9 +198,13 @@ async function auditAllReaderPages(options?: {
         var bottomOverflow = maxTextBottom - contentBottomLimit;
         if (bottomOverflow > maxBottomOverflowPx) maxBottomOverflowPx = bottomOverflow;
 
-        // 1. Выход за нижнюю границу .text-page или scrollHeight > clientHeight
+        // 1. Выход за нижнюю границу .text-page или scrollHeight > clientHeight.
+        // У шрифтов ЦСЯ (PonomarUnicode и др.) метрика глифов в Range.getClientRects()
+        // слегка выступает за CSS line-box (~3.1px при scrollOverflow=0 на экранах с дробным DPR),
+        // не залезая при этом на индикатор страницы или нижнее меню.
         var scrollOverflow = pageEl.scrollHeight - pageEl.clientHeight;
-        if (bottomOverflow > 3 || scrollOverflow > 3) {
+        var bottomLimitPx = swEl.classList.contains("lang-cs") && scrollOverflow <= 1 ? 5 : 3;
+        if (bottomOverflow > bottomLimitPx || scrollOverflow > 3) {
           violations.push({
             page: idx + 1,
             totalPages: total,

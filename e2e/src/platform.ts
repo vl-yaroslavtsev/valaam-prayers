@@ -322,10 +322,18 @@ export async function setSystemDarkMode(enabled: boolean): Promise<void> {
 export async function getWindowBrightnessOverride(): Promise<number | null> {
   if (isBrowserStack()) return null;
   if (isAndroid()) {
-    const out = await adbShell("dumpsys", ["power"]);
-    const m = out.match(/mScreenBrightnessOverrideFromWindowManager=([-\d.]+|NaN)/);
-    if (!m) return null;
-    return m[1] === "NaN" ? -1 : Number(m[1]);
+    const powerOut = await adbShell("dumpsys", ["power"]);
+    const mPower = powerOut.match(/mScreenBrightnessOverrideFromWindowManager=([-\d.]+|NaN)/);
+    if (mPower) {
+      return mPower[1] === "NaN" ? -1 : Number(mPower[1]);
+    }
+    // Android 16+/17 (Samsung One UI): override переместился из dumpsys power в dumpsys display
+    const displayOut = await adbShell("dumpsys", ["display"]);
+    const mDisplay =
+      displayOut.match(/mWindowManagerBrightnessOverride=([-\d.]+|NaN)/) ||
+      displayOut.match(/screenBrightnessOverride=([-\d.]+|NaN)/);
+    if (!mDisplay) return null;
+    return mDisplay[1] === "NaN" ? -1 : Number(mDisplay[1]);
   }
   const res = await sendNativeRpc<{ screen?: number; activeReading?: number | null }>("debug.getBrightness");
   if (!res) return null;
@@ -341,13 +349,16 @@ export async function getSystemUiFlags(): Promise<string | null> {
   if (isAndroid()) {
     const out = await adbShell("dumpsys", ["window", "windows"]);
     const lines = out.split(/\r?\n/);
+    let vsysui: string | null = null;
     const idx = lines.findIndex((l) => l.includes(`${APP_PACKAGE}/`));
     if (idx !== -1) {
       const block = lines.slice(idx, idx + 45).join(" ");
       const m = block.match(/vsysui=(?:0x)?([0-9a-fA-F]+)/);
-      if (m) return `0x${m[1].toLowerCase()}`;
+      if (m) vsysui = `0x${m[1].toLowerCase()}`;
     }
-    // Android 15+ (edge-to-edge): vsysui отсутствует у приложения, читаем фактическую видимость StatusBar и NavigationBar/Taskbar
+    // На Android 11+ (WindowInsetsController, в т.ч. Samsung One UI / API 35–37) vsysui может
+    // оставаться константой (например 0x2000 = LIGHT_STATUS_BAR) при скрытии панелей,
+    // поэтому приоритетно читаем фактическую видимость StatusBar и NavigationBar/Taskbar.
     const findBarVisible = (pattern: RegExp): string => {
       const barIdx = lines.findIndex((l) => pattern.test(l));
       if (barIdx === -1) return "?";
@@ -360,8 +371,10 @@ export async function getSystemUiFlags(): Promise<string | null> {
     };
     const sb = findBarVisible(/Window\{[^\n]*StatusBar/i);
     const nb = findBarVisible(/Window\{[^\n]*(?:NavigationBar|Taskbar)/i);
-    if (sb !== "?" || nb !== "?") return `sb=${sb},nb=${nb}`;
-    return null;
+    if (sb !== "?" || nb !== "?") {
+      return vsysui ? `sb=${sb},nb=${nb},vsysui=${vsysui}` : `sb=${sb},nb=${nb}`;
+    }
+    return vsysui;
   }
   const res = await sendNativeRpc<{ hidden?: boolean }>("debug.getStatusBarHidden");
   if (!res || typeof res.hidden !== "boolean") return null;
